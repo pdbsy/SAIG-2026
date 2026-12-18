@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f8f6">
+  <title>豚豚互助 · 校园带饭</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></symbol>
+    <symbol id="log" viewBox="0 0 24 24"><path d="M4 17V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4zM8 8h8m-8 4h5"/></symbol>
+    <symbol id="people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20q1-6 7-6t7 6m0-16q7 4 0 8m2 3q3 1 4 5"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v7q0 6-8 10-8-4-8-10V5zM8.5 12l2.5 2.5L16 9"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#ffd15a" stroke="#eb9e23"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" stroke="#eb9e23"/></symbol>
+    <symbol id="swap" viewBox="0 0 24 24"><path d="M3 8h17l-4-4m5 12H4l4 4"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+    <symbol id="pen" viewBox="0 0 24 24"><path d="m4 15 12-12 5 5-12 12-6 1 1-6ZM13 6l5 5"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m6 7-5 5 5 5m12-10 5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10q0 5-8 12-8-7-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></symbol>
+  </svg>
+  <header><nav class="wrap">
+    <div class="logo"><svg aria-hidden="true"><use href="/avatars.svg#mark"/></svg><span>豚豚互助</span></div>
+    <div class="tabs"><a href="/01" data-order-link>互助单</a><a href="/map"><svg class="icon"><use href="#pin"/></svg>地图与课表</a></div>
+    <div class="nav-actions">
+      <span class="mode" id="mode">连接中</span>
+      <button data-do="log" aria-label="消息记录"><svg class="icon"><use href="#log"/></svg><span>消息记录</span></button>
+      <button data-do="reset" aria-label="重新演示"><svg class="icon"><use href="#refresh"/></svg><span>重新演示</span></button>
+    </div>
+  </nav></header>
+  <main class="wrap">
+    <a id="incoming" class="to-map" href="/01" data-order-link hidden></a>
+    <div id="order-view">
+    <section class="banner">
+      <div class="weekday"><svg class="icon"><use href="#sun"/></svg> 12 月 18 日 <b>11:30</b><i></i>模拟校园</div>
+      <h1>豚豚，帮我带饭<span>！</span></h1>
+      <p>豚豚先核对接单规则，合适再问主人。</p>
+    </section>
+    <div class="layout">
+      <div class="order-column">
+        <section class="panel" id="work" aria-label="互助单">
+          <div id="account" class="account-strip"></div>
+          <div id="task-switch" hidden></div>
+          <ol id="steps"></ol>
+          <div id="stage" aria-live="polite">正在连接豚豚…</div>
+        </section>
+        <section class="panel" id="side" aria-label="在线同学"></section>
+      </div>
+      <aside class="profile-column" aria-label="个人资料">
+        <section class="panel" id="personal" aria-label="个人设置" hidden>
+          <div class="row"><h2>告诉我的豚豚</h2><small>仅修改本人</small></div>
+          <form id="personal-form">
+            <textarea aria-label="用一句话修改个人设置" id="personal-text" maxlength="240" rows="2" placeholder="不接奶茶单，11:30 到 13:00 请假了"></textarea>
+            <div class="personal-examples">
+              <button type="button" data-say="不接奶茶单">拒接奶茶单</button>
+              <button type="button" data-say="今天11点半到下午1点请假了">午间请假</button>
+              <button type="button" data-say="我喜欢面食和点心">改喜好</button>
+            </div>
+            <div class="row personal-controls">
+              <small>本地识别 · 免费</small>
+              <button type="button" class="link" id="profile-cloud" hidden>云端识别（计费）</button>
+              <button class="primary" type="submit" id="profile-check" disabled>预览修改</button>
+            </div>
+            <small id="profile-cloud-hint" hidden>云端仅发送本次输入，请只用虚构内容。</small>
+          </form>
+          <div id="profile-preview" role="status" hidden></div>
+          <div id="bio"></div>
+        </section>
+      </aside>
+    </div>
+    </div>
+    <section id="campus" aria-label="地图与课表" hidden></section>
+    <footer><svg class="icon"><use href="#shield"/></svg>仅限虚拟同学与虚拟积分，单笔上限 50 积分，不涉及真实支付</footer>
+  </main>
+  <dialog id="popup" aria-labelledby="dialog-title"></dialog>
+  <div id="notice" role="alert" hidden></div>
+</body>
+</html>

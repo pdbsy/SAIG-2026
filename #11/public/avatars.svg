@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <g id="face" stroke="#184841" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path fill="currentColor" d="M15 38q-9 3-10 11 6 1 11-2m32-9q10 3 11 11-6 1-11-2"/>
+      <path fill="currentColor" d="M14 54Q4 23 28 17l-3-8q9 .2 13 8 22 7 12 37-15 12-36 0Z"/>
+      <path fill="#fffdf4" stroke="none" d="M15.5 52c2-24 30-24 33 0q-15 13-33 0"/>
+      <g fill="#184841"><ellipse cx="23" cy="32" rx="1.4" ry="2.4"/><ellipse cx="41" cy="32" rx="1.4" ry="2.4"/></g>
+      <path d="M28 39q4 5 8 0" fill="none"/>
+      <path d="M17 38h3m24 0h3" stroke="#ff9382" stroke-width="4"/>
+    </g>
+  </defs>
+  <symbol id="A" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="32" fill="#d6f3e8"/>
+    <use href="#face" color="#55c9b1"/>
+    <g fill="none" stroke="#184841" stroke-width="1.7">
+      <circle cx="23" cy="31.5" r="6"/><circle cx="41" cy="31.5" r="6"/>
+      <path d="M29 31h6m-18 0h-5m35 0h5"/>
+    </g>
+  </symbol>
+  <symbol id="B" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="32" fill="#fff0c9"/>
+    <use href="#face" color="#ffb75d"/>
+    <g stroke="#654531" fill="#fa7655" stroke-width="1.7" stroke-linejoin="round">
+      <path d="M13 24Q16 5 34 10q10 1 14 10-19 0-35 4Z"/>
+      <path d="M28 21q26-8 29-2-4 4-18 5Z"/>
+      <path d="M28 11q-2-5 4-4t2 4"/>
+    </g>
+  </symbol>
+  <symbol id="C" viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="32" fill="#e6ebff"/>
+    <use href="#face" color="#97aff5"/>
+    <g stroke="#184841" stroke-width="1.8" stroke-linejoin="round" fill="#a3d66c">
+      <path d="M35 19q-8-5-6-13 8 4 6 13m0 0Q36 5 48 8q-1 10-13 11"/>
+    </g>
+  </symbol>
+  <symbol id="mark" viewBox="0 0 48 48">
+    <path d="M8 28C2 15 18 7 29 9l4-6q4 3 3 9c10 6 10 19-1 25-6 4-14 4-20 1l-9 2 3-7-6-5Z" fill="#138672"/>
+    <path d="M10 28c3-8 14-7 20-4q10 4 10-2c4 15-22 20-30 6" fill="#edfff8"/>
+    <path d="M18 29q7 3 11-1" fill="none" stroke="#124a43" stroke-width="2" stroke-linecap="round"/>
+    <ellipse cx="17" cy="18" rx="2" ry="2.6" fill="#103b37"/>
+    <circle cx="12.3" cy="22" r="2.7" fill="#ffb082"/>
+    <path d="M8 11Q2 9 4 4q5 1 4 7" fill="#37bda3"/>
+  </symbol>
+</svg>

@@ -1,0 +1,7 @@
+{
+  "name":"saig-11-tuntun",
+  "private":true,
+  "type":"module",
+  "engines":{"node":">=20"},
+  "scripts":{"start":"node server.mjs","test":"node --test test/*.test.mjs"}
+}
