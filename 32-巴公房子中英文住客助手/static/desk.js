@@ -20,7 +20,7 @@ function deskError(key) {
   inbox.errorTimer=setTimeout(()=>$('deskError').hidden=true,4500);
 }
 function sessionMeta(row) {
-  const naming={local:'localTitle',qwen:'qwenTitle',pending:'pendingTitle'};
+  const naming={unavailable:'titleUnavailable',qwen:'qwenTitle',pending:'pendingTitle'};
   return ['#'+row.number,row.language==='zh'?'中文':'English',naming[row.naming]?t(naming[row.naming]):''].filter(Boolean).join(' · ');
 }
 function deskState(row) {
@@ -48,7 +48,7 @@ function showIncoming(waiting) {
   $('incomingMeta').textContent=sessionMeta(first);
   $('incomingText').textContent=deskPreview(first.last);
   if (first.last?.translation?.text) {
-    const label=t(first.last.translation.state==='qwen'?'translatedCloud':'translatedLocal');
+    const label=t('translatedCloud');
     $('incomingMeta').textContent+=' · '+label;
   }
   $('pickUp').disabled=inbox.sending;
@@ -160,7 +160,7 @@ function drawDesk(force=false) {
       row.append(node('div','message-meta',t(m.from==='desk'?'front':'guest')+' · '+messageTime(m)),node('div','message-body'));
       log.append(row);
     }
-    if (renderMessageText(row.lastElementChild,m,chat.translationMode)) edited=true;
+    if (renderMessageText(row.lastElementChild,m)) edited=true;
   });
   if (changed || force || (edited && atEnd) || (start<chat.messages.length && chat.last?.from==='desk')) log.scrollTop=log.scrollHeight;
 }

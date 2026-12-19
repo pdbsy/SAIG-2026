@@ -58,66 +58,38 @@ def requested_photo(question):
     return matches[0] if len(matches) == 1 else None
 
 
-def answer_for(intent, language, mode, question='', previous=None):
-    photo = requested_photo(question) if question else None
-    if photo:
-        intent = photo
-    item = ITEMS[intent]
-    engine = 'demo'
-    reason = ''
-    handoff = False
-    corrected = set()
-    parts = {intent: item['answer'][language]}
-    if mode == 'cloud':
-        engine = 'fallback'
-        reason = 'disabled'
-        if qwen.available():
-            try:
-                answers, handoff, corrected = qwen.generate(
-                    ITEMS, question or item['question'][language], language, previous or [])
-                # Keep a verified photo request usable if the model returns no photo
-                # or confuses a facility with an unrelated service at the same location.
-                if (photo
-                        and not any(ITEMS[key].get('album') for key in answers)
-                        and (not answers or all(ITEMS[key].get('photo') == item['photo'] for key in answers))):
-                    answers = {intent: item['answer'][language]}
-                    corrected = {intent}
-                    handoff = False
-                if photo in answers and all(ITEMS[key].get('album') for key in answers):
-                    handoff = False
-                if item.get('city') and (not answers or intent in answers or
-                         all(ITEMS[k].get('city') or k in ('T01','T03','N03','BISTRO') for k in answers)):
-                    if intent not in answers:
-                        corrected.add(intent)
-                    answers = {intent: item['answer'][language], **answers}
-                # Keep unrelated service answers in mixed requests, never repeat boilerplate
-                # about taxis, reception or hotel dining after selecting a specific map topic.
-                if any(ITEMS[key].get('city') for key in answers):
-                    remove = {'T01','T03'} if 'T02' in answers or 'BUS' in answers else set()
-                    if any(k in answers for k in ('NOODLES','BEEF','SWEET')):
-                        remove.update(('N04','N03'))
-                        if not re.search(r'小酒馆|bistro|marchand', question, re.I):
-                            remove.add('BISTRO')
-                    answers = {k:v for k,v in answers.items() if k not in remove}
-                    corrected.intersection_update(answers)
-                    if all(ITEMS[k].get('city') for k in answers):
-                        handoff = False
-                parts = answers or {'UNKNOWN': ITEMS['UNKNOWN']['answer'][language]}
-                engine = 'cloud' if answers else 'insufficient'
-                reason = ''
-                if corrected:
-                    engine = 'mixed' if len(corrected) < len(answers) else 'fallback'
-                    reason = 'invalid'
-            except qwen.Unavailable as exc:
-                reason = str(exc)
+def answer_for(language, question, previous=None):
+    """Only a validated model selection can produce a guest answer."""
+    if not qwen.available():
+        raise qwen.Unavailable('disabled')
+    parts, handoff = qwen.generate(ITEMS, question, language, previous or [])
+    photo = requested_photo(question)
+    if parts and photo and photo not in parts and all(
+            ITEMS[k].get('album') or ITEMS[k].get('photo') == ITEMS[photo]['photo'] for k in parts):
+        raise qwen.Unavailable('invalid')
+    # De-duplicate travel suggestions without inventing or adding an answer.
+    if any(ITEMS[k].get('city') for k in parts):
+        remove = {'T01', 'T03'} if 'T02' in parts or 'BUS' in parts else set()
+        if any(k in parts for k in ('NOODLES', 'BEEF', 'SWEET')):
+            remove.update(('N04', 'N03'))
+            if not re.search(r'小酒馆|bistro|marchand', question, re.I):
+                remove.add('BISTRO')
+        parts = {k: v for k, v in parts.items() if k not in remove}
+    engine = 'cloud' if parts else 'insufficient'
+    if not parts:
+        # An explicit out-of-scope result is distinct from a model/network failure.
+        parts = {'UNKNOWN': ITEMS['UNKNOWN']['answer'][language]}
+        handoff = True
+    elif all(ITEMS[k].get('city') or ITEMS[k].get('album') for k in parts):
+        handoff = False
     first = next(iter(parts))
     primary = ITEMS[first]
-    handoff = handoff or any(ITEMS[key].get('handoff') for key in parts)
     return {'id': first, 'category': primary['category'], 'text': '\n'.join(parts.values()),
-            'parts': [{'id': code, 'text': answer, 'local': code in corrected} for code, answer in parts.items()],
+            'parts': [{'id': code, 'text': answer} for code, answer in parts.items()],
             'source': primary.get('source'), 'locator': primary.get('locator', {}).get(language),
-            'handoff': handoff, 'limited': any(bool(ITEMS[key].get('limited')) for key in parts),
-            'engine': engine, 'reason': reason, 'model': qwen.MODEL if engine in ('cloud','mixed','insufficient') else None}
+            'handoff': handoff or any(ITEMS[k].get('handoff') for k in parts),
+            'limited': any(bool(ITEMS[k].get('limited')) for k in parts),
+            'engine': engine, 'model': qwen.MODEL}
 
 
 CONFIRM_SECONDS = 30
@@ -125,24 +97,13 @@ ACTIVE = {'waiting', 'accepted', 'confirming'}
 DESK_VISIBLE = ACTIVE | {'resolved'}
 TOPICS = {c['id']: {k: c[k] for k in LANGUAGES} for c in CATALOG['categories']}
 TOPICS['general'] = {'zh': '住客咨询', 'en': 'Guest enquiry'}
-LOCAL_TITLES = [
-    (r'退房|check[ -]?out', '退房咨询', 'Checkout'),
-    (r'入住|check[ -]?in', '入住咨询', 'Check-in'),
-    (r'早餐|早饭|breakfast', '早餐安排', 'Breakfast'),
-    (r'行李|luggage|baggage', '行李服务', 'Luggage'),
-    (r'健身|gym|fitness', '健身中心', 'Fitness centre'),
-    (r'地铁|路线|metro|station', '出行路线', 'Directions'),
-    (r'停车|车位|parking', '停车咨询', 'Parking'),
-    (r'毛巾|打扫|清洁|cleaning|towel', '客房服务', 'Housekeeping'),
-]
 
 
 def finish_translations(ticket):
     for index, message in enumerate(ticket.get('messages', [])):
         translation = message.get('translation', {})
         if translation.get('state') == 'pending':
-            fallback = local_translation(message['text'], translation['target'])
-            ticket['messages'][index] = {**message, 'translation': fallback}
+            ticket['messages'][index] = {**message, 'translation': {**translation, 'state': 'unavailable'}}
             ticket['revision'] += 1
 
 
@@ -173,42 +134,11 @@ def name_connection(key, question, category):
         if ticket and ticket['status'] in ACTIVE:
             if title:
                 ticket['title'] = title
-            ticket['naming'] = 'qwen' if title else 'local'
+            ticket['naming'] = 'qwen' if title else 'unavailable'
 
 
-# The offline demo only translates exact bilingual entries, never guesses a reply.
-PHRASES = [
-    ('您好', 'Hello'), ('你好', 'Hi'), ('谢谢', 'Thank you'), ('非常感谢', 'Thank you very much'),
-    ('不客气', "You're welcome"), ('请稍等', 'Please wait a moment'),
-    ('请稍等，我帮您确认一下。', 'One moment, please. Let me check for you.'),
-    ('我可以帮您确认一下。', 'I can check that for you.'),
-    ('可以延迟退房吗？', 'Can I check out late?'),
-    ('早餐几点开始？', 'What time does breakfast start?'),
-    ('可以寄存行李吗？', 'Can I leave my luggage here?'),
-    ('可以帮我叫车吗？', 'Could you call a taxi for me?'),
-    ('我需要两条毛巾。', 'I need two towels.'),
-    ('请问您想几点退房？', 'What time would you like to check out?'),
-    ('早餐可以打包吗？', 'Can I get breakfast to go?'),
-    ('早餐从早上七点开始。', 'Breakfast starts at seven in the morning.'),
-    ('请问您还需要其他帮助吗？', 'Is there anything else I can help you with?')
-]
-PHRASES.extend((item['question']['zh'], item['question']['en']) for item in ITEMS.values()
-               if not item.get('album') and item.get('source'))
 TRANSLATORS = ThreadPoolExecutor(max_workers=2, thread_name_prefix='hotel-translation')
 TRANSLATION_SLOTS = threading.BoundedSemaphore(24)
-
-
-def phrase_key(text):
-    return text.strip().casefold().rstrip('。！？.!?').replace('，', ',').replace('’', "'")
-
-
-def local_translation(text, target):
-    key = phrase_key(text)
-    for zh, en in PHRASES:
-        source, result = (en, zh) if target == 'zh' else (zh, en)
-        if phrase_key(source) == key:
-            return {'state': 'local', 'target': target, 'text': result}
-    return {'state': 'unavailable', 'target': target}
 
 
 def translate_in_background(key, index, target):
@@ -222,7 +152,7 @@ def translate_in_background(key, index, target):
             result = qwen.translate_message(original['text'], target, CATALOG['guards'])
             translation = {'state': 'qwen', 'target': target, 'text': result}
         except (qwen.Unavailable, ValueError):
-            translation = local_translation(original['text'], target)
+            translation = {'state': 'unavailable', 'target': target}
         with TICKET_LOCK:
             ticket = TICKETS.get(key)
             if ticket and ticket['status'] in ACTIVE and ticket['messages'][index] is original:
@@ -247,11 +177,11 @@ def translate_if_needed(ticket, message):
         target = 'en'
     else:
         return
-    if ticket['cloud'] and qwen.available() and TRANSLATION_SLOTS.acquire(blocking=False):
+    if qwen.available() and TRANSLATION_SLOTS.acquire(blocking=False):
         message['translation'] = {'state': 'pending', 'target': target}
         TRANSLATORS.submit(translate_in_background, ticket['id'], len(ticket['messages']) - 1, target)
     else:
-        message['translation'] = local_translation(text, target)
+        message['translation'] = {'state': 'unavailable', 'target': target}
 
 
 def add_message(ticket, sender, text, now):
@@ -262,12 +192,8 @@ def add_message(ticket, sender, text, now):
         return
     if re.fullmatch(r'(你好|您好|在吗|人工|转人工|联系前台|前台|hello|hi|help|front desk)[！!？?。,.， ]*', text, re.I):
         return
-    ticket['naming'] = 'local'
-    for pattern, zh, en in LOCAL_TITLES:
-        if re.search(pattern, text, re.I):
-            ticket['title'] = {'zh': zh, 'en': en}
-            break
-    if ticket['cloud'] and qwen.available():
+    ticket['naming'] = 'unavailable'
+    if qwen.available():
         ticket['naming'] = 'pending'
         threading.Thread(target=name_connection, args=(ticket['id'], text, ticket['category']), daemon=True).start()
 
@@ -282,12 +208,12 @@ def ticket_view(ticket, desk=False, summary=False):
         data['confirmUntil'] = ticket['confirm_until']
     if ticket['status'] == 'resolved':
         data['resolvedBy'] = ticket['resolved_by']
-    data['translationMode'] = ('qwen' if ticket['cloud'] else 'local') if ticket['language'] == 'en' else None
+    data['translationMode'] = 'qwen' if ticket['language'] == 'en' else None
     if desk:
         data.update(title=ticket['title'], naming=ticket['naming'], count=len(ticket['messages']),
                     last=ticket['messages'][-1] if ticket['messages'] else None)
     if not desk:
-        data['awaitingTopic'] = ticket['cloud'] and ticket['naming'] == 'untitled'
+        data['awaitingTopic'] = ticket['naming'] == 'untitled'
     if not summary:
         data['messages'] = ticket['messages'].copy()
     return data
@@ -310,7 +236,7 @@ def handle_ticket(path, payload):
     if create:
         if (not {'category', 'language'} <= payload.keys() <= {'category', 'language', 'mode', 'text'}
                 or payload['category'] not in CATEGORIES or payload['language'] not in LANGUAGES
-                or payload.get('mode', 'demo') not in ('cloud', 'demo')):
+                or payload.get('mode', 'cloud') != 'cloud'):
             return error
     elif action == 'message':
         if set(payload) != {'action', 'text'}:
@@ -330,7 +256,7 @@ def handle_ticket(path, payload):
         desk_id = uuid4().hex
         ticket = {'id': uuid4().hex, 'desk_id': desk_id, 'number': desk_id[:6].upper(),
                   'category': category, 'language': payload['language'], 'status': 'waiting',
-                  'cloud': payload.get('mode') == 'cloud' and qwen.available(), 'revision': 0, 'title': TOPICS[category],
+                  'revision': 0, 'title': TOPICS[category],
                   'naming': 'untitled', 'messages': [], 'created': now, 'updated': now}
         TICKETS[ticket['id']] = ticket
         if 'text' in payload:
@@ -420,7 +346,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(404, {'error': 'no_local_photo'})
             self.send_bytes(200, image, 'image/jpeg')
         elif self.path == '/api/config':
-            self.send_json(200, {'cloudAvailable': qwen.available(), 'model': qwen.MODEL if qwen.available() else None, 'waitSeconds': TICKET_LIFETIME})
+            self.send_json(200, {'cloudAvailable': qwen.available(), 'model': qwen.MODEL if qwen.available() else None, 'waitSeconds': TICKET_LIFETIME,
+                                 'photos': [p.stem for p in PHOTO_ROUTES.values() if p.is_file()]})
         elif self.path == '/api/frontdesk' or self.path.startswith(('/api/tickets/', '/api/frontdesk/')):
             host = self.headers.get('Host', '')
             if (host not in {f'{local}:{self.server.server_port}' for local in ('localhost', '127.0.0.1')}
@@ -459,26 +386,25 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, RecursionError):
             return self.bad_request()
         if self.path == '/api/answer':
-            if payload.get('mode') == 'cloud' and 'question' in payload and 'intent' not in payload:
-                payload['intent'] = payload.pop('fallback', 'UNKNOWN')
-                payload.setdefault('previous', '')
-            fields = {'intent', 'language', 'mode'}
-            mode = payload.get('mode')
-            if mode == 'cloud' and 'question' in payload:
-                fields.update(('question', 'previous'))
-            if (set(payload) != fields or payload['intent'] not in ITEMS or payload['language'] not in LANGUAGES
-                    or mode not in {'demo', 'cloud'}):
+            if (not {'language', 'question'} <= payload.keys() <= {'language', 'question', 'previous', 'mode'}
+                    or payload['language'] not in LANGUAGES or payload.get('mode', 'cloud') != 'cloud'):
                 return self.bad_request()
             previous = payload.get('previous', '').split()
             if len(previous) > 4 or any(key not in ITEMS for key in previous):
                 return self.bad_request()
-            question = ''
-            if 'question' in payload:
-                try:
-                    question = qwen.normalize_question(payload['question'], CATALOG['guards'])
-                except ValueError:
-                    return self.send_json(422, {'error': 'private_or_invalid'})
-            return self.send_json(200, answer_for(payload['intent'], payload['language'], mode, question, previous))
+            try:
+                question = qwen.normalize_question(payload['question'], CATALOG['guards'])
+            except ValueError:
+                return self.send_json(422, {'error': 'private_or_invalid'})
+            try:
+                result = answer_for(payload['language'], question, previous)
+            except qwen.Unavailable as exc:
+                reason = str(exc)
+                codes = {'busy': 429, 'disabled': 503, 'network': 502, 'auth': 502, 'invalid': 502}
+                if reason not in codes:
+                    reason = 'invalid'
+                return self.send_json(codes[reason], {'error': reason})
+            return self.send_json(200, result)
         if self.path == '/api/tickets' or self.path.startswith(('/api/tickets/', '/api/frontdesk/')):
             with TICKET_LOCK:
                 status, result = handle_ticket(self.path, payload)
@@ -490,6 +416,8 @@ def main():
     parser = argparse.ArgumentParser(description='Bagong House guest demo')
     parser.add_argument('--port', type=int, default=8732)
     args = parser.parse_args()
+    if not qwen.available():
+        parser.error('Qwen authorization required. Run launcher.py to configure access.')
     with HotelServer(('127.0.0.1', args.port), Handler) as server:
         print(f'Bagong House demo: http://127.0.0.1:{args.port}/', flush=True)
         try:
