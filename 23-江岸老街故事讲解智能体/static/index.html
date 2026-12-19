@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f7f7">
+<title>江岸拾遗 · 老街故事导览</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body class="walk">
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="i-logo" viewBox="0 0 32 32"><path d="M4 28V12L16 5l12 7v16M1 28h30M2 11l14-8 14 8M12 28V17a4 4 0 018 0v11M8 15v4m16-4v4M8 23v2m16-2v2"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0116 0z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+<symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M4 10a8 8 0 118 10 8 8 0 01-7-4"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z" fill="currentColor"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4M9 22h6"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="i-next" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+<symbol id="i-out" viewBox="0 0 24 24"><path d="M5 19L19 5M6 5h13v13"/></symbol>
+<symbol id="i-bubble" viewBox="0 0 24 24"><path d="M21 11a9 8 0 01-9 8 10 9 0 01-4-.8L3 20l1.6-4.5A9 8 0 1121 11z"/><path d="M8 11h.2m3.8 0h.2m3.8 0h.2" stroke-width="2.5"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1" stroke-width="2.1"/></symbol>
+<symbol id="i-vol" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 010 8M19 5a10 10 0 010 14"/></symbol>
+</svg>
+<header><div class="wrap top">
+<div class="brand"><span class="seal"><svg><use href="#i-logo"/></svg></span>江岸拾遗<small id="subtitle">老街故事导览</small></div>
+<div class="tools">
+  <div class="switch" role="group" aria-label="Language / 语言"><button lang="zh-CN" id="zh-toggle" aria-pressed="true">中文</button><button lang="en" id="en-toggle" aria-pressed="false">EN</button></div>
+  <a id="sources" href="./sources" target="_blank" rel="noopener"><svg><use href="#i-book"/></svg><span>出处清单</span></a>
+  <button id="reset"><svg><use href="#i-reset"/></svg><span>重置</span></button>
+<saig-appearance data-saig-switch></saig-appearance></div>
+</div></header>
+<main class="wrap">
+<aside>
+  <div class="directory"><h2 id="directory-title">建筑名录</h2><span id="coverage">10 栋</span></div>
+  <nav id="building-list" aria-label="建筑名录"></nav>
+</aside>
+<section class="main">
+  <div class="mobile-row">
+    <label><svg><use href="#i-list"/></svg><span id="picker-name" aria-hidden="true" style="display:none"></span><select id="picker" aria-label="切换建筑"></select><svg class="down"><use href="#i-next"/></svg></label>
+    <a href="#reading" id="jump">读故事 ↓</a>
+  </div>
+  <section class="hero" aria-labelledby="building-name">
+    <div class="hero-body">
+      <div class="location"><svg><use href="#i-pin"/></svg><span id="zone"></span></div>
+      <h1 id="building-name" aria-live="polite">江岸拾遗</h1>
+      <p id="english-name"></p>
+      <div class="tour-actions">
+        <button class="primary" id="speak-story"><svg><use href="#i-play"/></svg><span>听讲解</span></button>
+        <div class="turn" style="display:none">
+          <button id="previous-site" aria-label="上一栋"><svg><use href="#i-next"/></svg></button>
+          <span id="site-index"></span>
+          <button id="next-site" aria-label="下一栋"><svg><use href="#i-next"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <figure class="illustration" style="display:none"><img src="/street.svg" alt="" width="760" height="320"><figcaption id="art-label">江岸街景示意</figcaption></figure>
+  </section>
+  <div class="status" role="status" id="speech-status" hidden></div>
+  <div class="columns">
+    <section class="qa panel" id="qa" aria-labelledby="qa-title">
+      <div class="heading">
+        <h2><svg><use href="#i-bubble"/></svg><span id="qa-title">问问导览员</span></h2>
+      </div>
+      <p id="guide-info"></p>
+      <form id="ask-form">
+        <div class="compose">
+          <textarea id="question" aria-describedby="guide-info notice" rows="2" maxlength="250" aria-label="提问" placeholder="关于巴公房子，你想知道什么？"></textarea>
+          <div class="actions">
+            <div class="voice-actions">
+              <button type="button" id="speak-input" aria-describedby="mic-status"><svg><use href="#i-mic"/></svg><span>语音输入</span></button>
+              <button type="button" id="cancel-input" hidden>取消</button>
+              <button type="button" id="choose-audio" hidden>选录音</button>
+              <input id="voice-file" type="file" accept="audio/*,.m4a,.wav,.mp3" hidden>
+            </div>
+            <button type="submit" class="primary" id="ask"><span>提问</span><svg><use href="#i-arrow"/></svg></button>
+          </div>
+        </div>
+      </form>
+      <div class="status" id="mic-status" role="status" hidden></div>
+      <div class="status" id="notice" role="status" hidden></div>
+      <section id="answer" aria-live="polite"></section>
+      <div id="samples">
+        <div class="sample-head"><span id="try">试着问</span><button id="refresh"><svg><use href="#i-reset"/></svg><span>换一组</span></button></div>
+        <div id="suggestions"></div>
+      </div>
+    </section>
+    <section class="panel reading" id="reading" tabindex="-1" aria-labelledby="story-title">
+      <div class="heading"><h2><svg><use href="#i-book"/></svg><span id="story-title">老街故事</span></h2><span id="fact-count"></span></div>
+      <div id="story"></div>
+      <div class="story-actions">
+        <button id="expand-story" aria-controls="story" aria-expanded="false"></button>
+        <a id="ask-again" href="#question" style="display:none">去提问 ↑</a>
+      </div>
+    </section>
+  </div>
+</section>
+</main>
+<footer class="wrap"><span id="footnote">史实据公开资料整理，演示问句为虚构样例。英文为项目译文。</span><a id="manual" href="./guide" target="_blank" rel="noopener">使用说明 ↗</a></footer>
+</body>
+</html>
