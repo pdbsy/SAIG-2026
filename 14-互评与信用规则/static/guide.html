@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>同行 · 新手使用说明</title>
+  <link rel="stylesheet" href="print.css">
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+<main><div class="saig-guide-switch"><saig-appearance data-saig-switch></saig-appearance></div>
+  <header><strong>同行　/　校园互助</strong><span>新手使用说明　·　14</span></header>
+  <h1>第一次使用互助信用台账</h1>
+  <p class="lead">同一浏览器下，/00 是控制台，/01 至 /60 是虚拟用户，/rule 是公开规则。先在控制台点「重置演示」。</p>
+  <section>
+    <h2><em>01</em> 轮流给对方评分</h2>
+    <p>在控制台点「打开用户页」进入 /01。同学甲在 #184 给同学戊 4 星，点「提交 4 星」。对方暂时看不到星级，分数不变。</p>
+    <p>点「演示切换到 /02 回评」，给同学甲 3 星。提交后回到 /00 看两份评价。个人页只展示本人的订单和信用。</p>
+    <aside>同学甲的信用分从 64.7 变为 70.5，履约率从 66.7% 变为 75.0%。展开「逐单计分明细」，核对 3 单完成和 1 单本人违约。</aside>
+  </section>
+  <section>
+    <h2><em>02</em> 试一次正常互评，再触发四类异常</h2>
+    <p>点「演示四类异常」，四组案例回到最后一单待回评，其他订单保留。每次提交后点「查看异常复核」。</p>
+    <table>
+      <thead><tr><th>打开订单</th><th>本次操作</th><th>预期现象</th></tr></thead>
+      <tbody>
+        <tr><td>#192</td><td>先给 3 星，回到复核页再重演并给 4 星</td><td>先未触发，再暂停 3 单</td></tr>
+        <tr><td>#164</td><td>回评 4 星，查看跨 135 天的 4 单</td><td>双边占比均 100%，暂停 4 单</td></tr>
+        <tr><td>#197</td><td>给 4 星，完成第 5 位对方的回评</td><td>集中送分，暂停 5 单</td></tr>
+        <tr><td>#200</td><td>给 4 星，补齐三人关系的最后一单</td><td>三人环刷，暂停 3 单</td></tr>
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2><em>03</em> 查证据，模拟复核</h2>
+    <p>点「查看未触发的对照组」，同样互给四星，但各占 40%。回到「异常复核 → 待复核」，对重复互刷点「排除误报」，暂停计分从 15 单减至 12 单。切到「已处理」点「确认异常」，回到 15 单。</p>
+    <p>单独重演一组会还原该组的最后一笔回评和相应决定。重置演示会清空本次操作。手机先展示详情，可点「查看订单列表」选单。</p>
+  </section>
+  <footer>仅限校内互助场景 · 虚构数据 · 本机规则计算　｜　详见《一页信用规则》</footer>
+</main>
+</body>
+</html>

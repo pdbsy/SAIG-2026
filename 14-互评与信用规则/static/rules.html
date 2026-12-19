@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>同行 · 一页信用规则</title>
+  <link rel="stylesheet" href="print.css">
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+<main><div class="saig-guide-switch"><saig-appearance data-saig-switch></saig-appearance></div>
+  <header><strong>同行　/　校园互助</strong><span>互评与信用规则　·　v1.1</span></header>
+  <h1>一页信用规则</h1>
+  <p class="lead">信用分只用于校内互助台账，禁止对外提供。所有人都能查看以下规则。演示使用固定生成的 200 笔虚构订单，分数由本机程序计算。</p>
+  <section>
+    <h2>什么订单可以计分？</h2>
+    <p>订单完成后，发起人和帮助者各给对方评 1–5 星，每人限评一次。双方提交后才互见星级并结算。自评、代评、重复提交均无效。本人责任违约计 0 分，另一方不受影响。</p>
+    <p>进行中、取消、待互评、待复核、确认异常的订单不计入分子或分母。</p>
+  </section>
+  <section>
+    <h2>如何计算履约率和信用分？</h2>
+    <p>C 为有效双评完成单数，B 为本人违约单数，S 为上述有效订单中<strong>收到</strong>的星数总和。</p>
+    <aside><b>履约率 = C ÷ (C + B) × 100%</b><br><b>信用分 = (70 × C + 6 × S) ÷ (C + B)</b></aside>
+    <p>满分 100 分。分母为 0 显示“暂无记录”。按原始总数计算，最后四舍五入到一位小数。</p>
+    <p><strong>虚构算例</strong>　收到 5、4、3 星，另有本人违约 1 单。履约率为 3 ÷ 4 = 75.0%，信用分为 (70 × 3 + 6 × 12) ÷ 4 = 70.5。</p>
+  </section>
+  <section>
+    <h2>何时暂停计分？</h2>
+    <table>
+      <thead><tr><th>线索</th><th>触发条件</th></tr></thead>
+      <tbody>
+        <tr><td>重复互刷</td><td>同两人 7 天内至少 3 单双方均给 4 或 5 星，交换角色也算。</td></tr>
+        <tr><td>长期集中互评</td><td>同两人累计至少 4 单双方均给 4 或 5 星，首末跨度超过 7 天，且这些订单各占双方全部双评完成单的至少 60%。统计全历史，分母含暂停计分订单。</td></tr>
+        <tr><td>集中送分</td><td>同一人 10 分钟内给至少 5 位不同同学五星。</td></tr>
+        <tr><td>三人环刷</td><td>24 小时内，三笔不同订单中出现甲给乙、乙给丙、丙给甲五星。</td></tr>
+      </tbody>
+    </table>
+    <p>按双评完成时间滚动判断，起止时刻都算。命中时整组暂停并重算，有共同订单的同类线索合并复核。所有相关线索均排除误报才恢复，确认异常则继续排除。复核保留证据与决定。</p>
+  </section>
+  <footer>虚拟同学 · 模拟复核 · 云端问答仅解释固定公开规则</footer>
+</main>
+</body>
+</html>

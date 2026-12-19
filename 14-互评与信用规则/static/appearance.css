@@ -1,0 +1,205 @@
+/* A single native radio group. Controls are isolated from order and review forms. */
+@media screen {
+  html[data-saig-tone] saig-appearance[data-saig-switch] {
+    display:inline-flex; flex:0 0 auto!important; align-items:stretch; box-sizing:border-box;
+    width:138px!important; min-width:138px!important; max-width:138px!important;
+    height:46px!important; min-height:46px!important; padding:0!important;
+    border:1px solid var(--af-border-control); border-radius:7px!important;
+    color:var(--af-text); background:var(--af-surface) padding-box;
+    border-image:var(--af-journal-frame-panel-control) 24 / 14px / 3px stretch;
+    vertical-align:middle; isolation:isolate; font-family:var(--af-font-body);
+    position:relative; margin-block:0; box-shadow:none; line-height:1;
+  }
+  html[data-saig-tone] saig-appearance[data-saig-switch]:focus-within{outline:none}
+}
+@media print{
+  html saig-appearance[data-saig-switch], .saig-guide-switch {display:none!important}
+  :root {color-scheme:light!important}
+}
+
+/* AF Crayon Hand 0.5. See AF-Crayon-NOTICE.txt and OFL-Xiaolai.txt. */
+@font-face{font-family:"AF Crayon Hand";font-style:normal;font-weight:400;font-display:swap;src:url("af-crayon-hand.woff2") format("woff2")}
+@font-face{font-family:"AF Crayon Latin";font-style:normal;font-weight:400;font-display:swap;src:url("af-crayon-hand.woff2") format("woff2");unicode-range:U+0000-024F,U+2000-206F,U+20A0-20CF}
+@media screen {
+  :root {
+    --af-canvas:#f7f7f7; --af-surface:#fff; --af-surface-subtle:#f0f0f0; --af-surface-hover:#e8e8e8;
+    --af-text:#242424; --af-text-secondary:#606060; --af-border:#d4d4d4; --af-border-control:#858585;
+    --af-primary:#303030; --af-primary-hover:#151515; --af-on-primary:#fff;
+    --af-selected:#eaeaea; --af-selected-text:#151515;
+    --af-font-body:"AF Crayon Latin","AF Crayon Hand","Segoe Print","Bradley Hand","Kaiti SC",STKaiti,"PingFang SC","Microsoft YaHei",sans-serif;
+    --af-font-display:var(--af-font-body); --af-font-data:var(--af-font-body);
+    --af-size-page-title:32px; --af-leading-page-title:42px; --af-size-section-title:22px; --af-leading-section-title:32px;
+    --af-size-body:16px; --af-leading-body:24px; --af-size-ui:16px; --af-leading-ui:24px; --af-size-meta:14px; --af-leading-meta:20px;
+    --af-radius-panel:12px; --af-radius-control:6px; --af-radius-segment:3px;
+    --af-space-2:8px; --af-space-4:16px; --af-space-6:24px; --af-line-control:1px; --af-line-subtle:.5px;
+    --af-journal-frame-panel-control:url("af-frame.svg"); --af-rule:url("af-rule.svg");
+    --saig-control-bg:var(--af-surface); --saig-control-fg:var(--af-text); --saig-control-edge:var(--af-border-control);
+    color-scheme:light;
+  }
+  :root[data-saig-tone="dark"] {
+    color-scheme:dark;
+    --af-canvas:#151515; --af-surface:#202020; --af-surface-subtle:#2b2b2b; --af-surface-hover:#383838;
+    --af-text:#f2f2f2; --af-text-secondary:#c2c2c2; --af-border:#505050; --af-border-control:#989898;
+    --af-primary:#ededed; --af-primary-hover:#fff; --af-on-primary:#171717; --af-selected:#414141; --af-selected-text:#fff;
+  }
+  html[data-saig-tone], html[data-saig-tone] body {
+    font-family:var(--af-font-body); font-kerning:normal; color:var(--af-text); background-color:var(--af-canvas);
+  }
+  :where(html[data-saig-tone]) :where(input,textarea,select,option,dialog){background-color:var(--af-surface); color:var(--af-text)}
+  :where(html[data-saig-tone]) :where(button,a){color:inherit}
+  html[data-saig-tone] :where(input,textarea)::placeholder{color:var(--af-text-secondary);opacity:1}
+  html[data-saig-tone] :where(button,a,input,textarea,select,summary,[tabindex]):focus-visible,
+  html[data-saig-tone] summary:focus-visible{outline:2px solid var(--af-text);outline-offset:3px}
+  html[data-saig-tone] :where(button,select,input,textarea){accent-color:var(--af-primary)}
+  html[data-saig-tone] :where(time,td,output,.amount,.price,.number){font-variant-numeric:tabular-nums}
+  html[data-saig-tone] :where(h1,h2,h3,h4){letter-spacing:normal;text-wrap:pretty}
+  html[data-saig-tone] :where(button,select,textarea,input:not([type=radio],[type=checkbox],[type=range]),saig-appearance){border-radius:6px}
+  html[data-saig-tone] :where(hr){height:5px;background:var(--af-rule) center / 100% 5px no-repeat;border:0}
+  .saig-guide-switch{display:flex;justify-content:flex-end;margin-bottom:10px}
+  @media(forced-colors:active) {
+    html[data-saig-tone] :is(button,select,input,textarea,dialog,saig-appearance,section,article,aside,[role=tab]){border-image:none!important;border-color:CanvasText!important}
+    html[data-saig-tone] :focus-visible{outline:2px solid Highlight!important}
+  }
+}
+@media print{.saig-guide-switch{display:none!important}}
+
+@media screen {
+:root:where([data-saig-tone]){font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) body{color:var(--af-text);background:var(--af-canvas)}
+:where(html[data-saig-tone]) small,:where(html[data-saig-tone]) .small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) a{color:inherit}
+:where(html[data-saig-tone]) button,:where(html[data-saig-tone]) input,:where(html[data-saig-tone]) select{color:inherit;background:none}
+:where(html[data-saig-tone]) button:focus-visible,:where(html[data-saig-tone]) a:focus-visible,:where(html[data-saig-tone]) select:focus-visible,:where(html[data-saig-tone]) input:focus-visible,:where(html[data-saig-tone]) summary:focus-visible{outline:3px solid var(--af-border-control)}
+:where(html[data-saig-tone]) .icon{stroke:currentColor;fill:none}
+:where(html[data-saig-tone]) .primary{background:var(--af-primary);color:var(--af-on-primary);box-shadow:inset 0 -2px 0 color-mix(in srgb,var(--af-border-control) 14.51%,transparent)}
+:where(html[data-saig-tone]) .primary:hover{background:var(--af-primary)}
+:where(html[data-saig-tone]) .outline{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .outline:hover:not(:disabled){background:var(--af-surface-subtle);border-color:var(--af-border)}
+:where(html[data-saig-tone]) .danger{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .danger:hover:not(:disabled){background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .link{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) header{background:var(--af-surface);border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .brand span{color:var(--af-text-secondary);border-left:1px solid var(--af-border)}
+:where(html[data-saig-tone]) nav button{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) nav button.active{color:var(--af-text-secondary);border-color:var(--af-border-control)}
+:where(html[data-saig-tone]) #risk-badge{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .tools>*{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .eyebrow{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .eyebrow i{background:var(--af-primary)}
+:where(html[data-saig-tone]) .eyebrow span{color:var(--af-text-secondary);border-left:1px solid var(--af-border)}
+:where(html[data-saig-tone]) #notice{background:var(--af-primary);color:var(--af-on-primary);box-shadow:none}
+:where(html[data-saig-tone]) #notice.error{background:var(--af-primary)}
+:where(html[data-saig-tone]) #metrics,:where(html[data-saig-tone]) .panel{border:1px solid var(--af-border);background:var(--af-surface);box-shadow:none}
+:where(html[data-saig-tone]) .metric{border-right:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .metric span{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .metric .icon,:where(html[data-saig-tone]) .activity .icon,:where(html[data-saig-tone]) .risk-icon{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .metric:hover strong,:where(html[data-saig-tone]) .metric[aria-pressed=true] strong{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .valid .icon,:where(html[data-saig-tone]) .risk-icon.pair{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .awaiting .icon,:where(html[data-saig-tone]) .risk-icon.cycle{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .paused .icon,:where(html[data-saig-tone]) .risk-icon.burst{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .other .icon{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #result-count{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .search .icon{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) select,:where(html[data-saig-tone]) input[type=search]{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) input[type=search]{background:var(--af-surface)}
+:where(html[data-saig-tone]) .column-labels{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .record{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .record:hover{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .record.selected{background:var(--af-surface-subtle);box-shadow:inset 4px 0 var(--green)}
+:where(html[data-saig-tone]) .activity .icon{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .record:nth-child(4n/**/+2) .icon{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .record:nth-child(4n/**/+3) .icon{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .record:nth-child(4n) .icon{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .record.selected .icon{background:var(--af-surface);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .progress{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .tag{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .tag:before{background:currentColor}
+:where(html[data-saig-tone]) .tag.valid,:where(html[data-saig-tone]) .tag.cleared,:where(html[data-saig-tone]) .tag.safe{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .tag.awaiting,:where(html[data-saig-tone]) .tag.ready{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .tag.breach,:where(html[data-saig-tone]) .tag.confirmed{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .tag.held,:where(html[data-saig-tone]) .tag.pending{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .pagination{border-top:1px solid var(--af-border);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .pagination button{border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .order-id{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .avatar{background:var(--af-selected);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .side:last-child .avatar{color:var(--af-text-secondary);background:var(--af-selected)}
+:where(html[data-saig-tone]) .participants>.icon{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .rating{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .rating b,:where(html[data-saig-tone]) .star.chosen{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .rating-form{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .star{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .completion{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .score-banner{color:var(--af-on-primary);background:radial-gradient(ellipse at 96% 110%,var(--af-primary),transparent 68%),var(--af-primary)}
+:where(html[data-saig-tone]) .score-banner:after{background:repeating-radial-gradient(ellipse at center,transparent 0 10px,color-mix(in srgb,var(--af-text) 16.08%,transparent) 11px 12px)}
+:where(html[data-saig-tone]) .switch{color:var(--af-on-primary);border:1px solid color-mix(in srgb,var(--af-border-control) 45.88%,transparent);background:var(--af-primary)}
+:where(html[data-saig-tone]) .score-values>div+div{border-left:1px solid color-mix(in srgb,var(--af-border-control) 51.37%,transparent)}
+:where(html[data-saig-tone]) .score-values small{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .score-values strong{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .before{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .calc{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .calc strong{color:var(--af-text)}
+:where(html[data-saig-tone]) .entries{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .entries summary{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .entry-row,:where(html[data-saig-tone]) .evidence-row{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .entry-row b,:where(html[data-saig-tone]) .evidence-row b{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .entry-row:hover,:where(html[data-saig-tone]) .evidence-row:hover{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) #risk-desc{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .threshold{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .evidence{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .risk-bottom{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .risk-bottom p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .audit-row{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .audit-row strong{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .empty{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .rule-text p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .formula,:where(html[data-saig-tone]) .example{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .formula h3{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) dt{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .rule-text details{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) footer{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .user-link{color:var(--af-text-secondary);text-decoration-color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .risk-icon.history{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .history-evidence{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .history-evidence p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .my-order{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .my-order p:not(.small){color:var(--af-text-secondary)}
+}
+@media screen and (max-width:535px) {
+ html[data-saig-tone] body header :is(.header-inner,.person-nav) {
+   display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto auto;
+   align-items:center;height:auto;column-gap:10px;row-gap:0;padding-top:6px;
+ }
+ html[data-saig-tone] body header :is(.header-inner,.person-nav) .brand{grid-area:1/1/2/3;white-space:nowrap;gap:6px}
+ html[data-saig-tone] body header .header-inner .brand svg{display:block;flex:none}
+ html[data-saig-tone] body header .tools{display:contents}
+ html[data-saig-tone] body header .tools saig-appearance {grid-area:1/2/2/4;justify-self:end}
+ html[data-saig-tone] body header .tools a:first-child{grid-area:2/1/3/2;white-space:nowrap;justify-self:start}
+ html[data-saig-tone] body header .tools :is(button,a:nth-child(2)){grid-area:2/2/3/4;justify-self:end;white-space:nowrap}
+ html[data-saig-tone] body header .header-inner nav{grid-area:3/1/4/4}
+}
+@media screen {
+:root:where([data-saig-tone]):has(.saig-guide-switch){font-family:var(--af-font-body);color:var(--af-text);background:var(--af-canvas)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) main{background:var(--af-surface)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) header{border-bottom:2px solid var(--af-border-control);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) header span,:where(html[data-saig-tone]):has(.saig-guide-switch) footer{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) h2{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) h2 em{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .lead{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) aside{color:var(--af-text);background:var(--af-surface-subtle);border-left:3px solid var(--af-border-control)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) th,:where(html[data-saig-tone]):has(.saig-guide-switch) td{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) th{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) footer{border-top:1px solid var(--af-border)}
+}
+@media screen {
+:root:where([data-saig-tone]):has(.saig-guide-switch){font-family:var(--af-font-body);color:var(--af-text);background:var(--af-canvas)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) main{background:var(--af-surface)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) header{border-bottom:2px solid var(--af-border-control);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) header span,:where(html[data-saig-tone]):has(.saig-guide-switch) footer{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) h2{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) h2 em{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .lead{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) aside{color:var(--af-text);background:var(--af-surface-subtle);border-left:3px solid var(--af-border-control)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) th,:where(html[data-saig-tone]):has(.saig-guide-switch) td{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) th{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) footer{border-top:1px solid var(--af-border)}
+}
