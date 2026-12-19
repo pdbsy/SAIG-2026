@@ -13,9 +13,22 @@
   <link rel="stylesheet" href="/appearance.css">
 </head>
 <body>
-  <header>
+  <section id="review-login" class="shell" hidden>
+    <div class="panel review-card">
+      <h1>模拟后台登录</h1>
+      <p>输入本次启动窗口显示的随机访问码。</p>
+      <form id="review-form">
+        <label for="review-code">后台访问码</label>
+        <input id="review-code" type="password" autocomplete="off" required>
+        <button class="primary" type="submit">进入模拟后台</button>
+      </form>
+      <p id="review-error" role="alert"></p>
+      <a href="/">返回个人页</a>
+    </div>
+  </section>
+  <header id="workspace-header" hidden>
     <div class="shell header-inner">
-      <a href="/00" class="brand" aria-label="同行互助信用台账">
+      <a href="/" class="brand" aria-label="同行互助信用台账">
         <svg viewBox="0 0 40 40" width="38" height="38" fill="none" aria-hidden="true"><rect width="40" height="40" rx="13" fill="#006957"/><path d="M11 26L22 15a5.5 5.5 0 0 1 8 8l-5 5" stroke="#adf5cc" stroke-width="4.6" stroke-linecap="round"/><path d="M29 14L18 25a5.5 5.5 0 1 1-8-8l5-5" stroke="white" stroke-width="4.6" stroke-linecap="round"/></svg>
         同行 <span>校园互助</span>
       </a>
@@ -24,11 +37,11 @@
         <button data-tab="risks">异常复核 <span id="risk-badge"></span></button>
         <button data-tab="rules">公开规则</button>
       </nav>
-      <div class="tools"><a href="/guide" data-icon="book" target="_blank" rel="noopener">使用说明</a><button id="reset" data-icon="reset">重置演示</button><saig-appearance data-saig-switch></saig-appearance></div>
+      <div class="tools"><a href="/guide" data-icon="book" target="_blank" rel="noopener">使用说明</a><button id="reset" data-icon="reset">重置演示</button><button id="review-logout">退出后台</button><saig-appearance data-saig-switch></saig-appearance></div>
     </div>
   </header>
 
-  <main class="shell">
+  <main class="shell" id="workspace-main" hidden>
     <div class="intro">
       <div><div class="eyebrow"><i></i> <b id="view-label">00 控制台</b> · 虚构样本 <span>仅限校内互助使用</span></div><h1 id="heading">互助信用台账</h1></div>
       <div class="actions" id="shortcuts">

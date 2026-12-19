@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 PROJECT = "14"
 TITLE = "互评与信用规则"
-PAGES = [('复核台', '/00'), ('同学甲', '/01'), ('同学戊', '/02')]
+PAGES = [('同学甲', '/01'), ('同学戊', '/02')]
 DEFAULT_PORT = 8714
 MODELS = ('qwen3.8-flash',)
 REQUIRED = (
@@ -152,6 +152,7 @@ def serve(port, show, cloud):
         worker = threading.Thread(target=service.serve_forever, args=(0.2,), daemon=True)
         worker.start()
         try:
+            service.show_review_access()
             ready(service.server_port, paths, show)
             while worker.is_alive():
                 worker.join(0.3)

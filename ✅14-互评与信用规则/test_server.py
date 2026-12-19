@@ -149,7 +149,7 @@ class CreditTests(unittest.TestCase):
 class HttpTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.http = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        cls.http = server.LocalServer(("127.0.0.1", 0), server.Handler)
         cls.base = f"http://127.0.0.1:{cls.http.server_address[1]}"
         cls.thread = threading.Thread(target=cls.http.serve_forever, daemon=True)
         cls.thread.start()
@@ -162,8 +162,40 @@ class HttpTests(unittest.TestCase):
 
     def setUp(self):
         self.session = None
-        self.start = self.request("/api/session", {})
+        self.start = self.admin_login()
         self.session = self.start["session"]
+
+    def admin_login(self, room=None):
+        headers = {"X-SAIG14-View": "00", "X-SAIG14-Review-Code": self.http.review_code}
+        if room:
+            headers["X-SAIG14-Room"] = room
+        return self.request("/api/session", {}, headers)
+
+    def test_admin_access_code_and_logout(self):
+        self.assertIn("我的互助", self.request("/"))
+        self.session = None
+        personal = self.request("/api/session", {})
+        self.assertEqual(personal["state"]["code"], "01")
+        self.session = personal["session"]
+        for supplied in ("", "incorrect"):
+            self.denied("/api/session", {}, 403, {"X-SAIG14-View": "00",
+                "X-SAIG14-Review-Code": supplied, "X-SAIG14-Room": personal["room"]})
+        self.denied("/api/review", {"finding_id": "fake", "decision": "confirmed"})
+        admin = self.admin_login(personal["room"])
+        self.session = admin["session"]
+        self.assertIn("findings", self.request("/api/state"))
+        self.request("/api/logout", {})
+        self.denied("/api/state", code=403)
+        self.session = personal["session"]
+        self.assertIn("profile", self.request("/api/state"))
+        affected = self.request("/api/session", {}, {"X-SAIG14-View": "03",
+            "X-SAIG14-Room": personal["room"]})["state"]
+        self.assertEqual(set(affected), {"profile", "orders", "code", "rule_version"})
+        self.assertTrue(any(row["effective"] == "excluded" for row in affected["orders"]))
+        for row in affected["orders"] + affected["profile"]["entries"]:
+            self.assertNotIn(row["effective"], ("held", "confirmed"))
+            self.assertNotIn("findings", row)
+
 
     def request(self, path, body=None, headers=None):
         kwargs = {"headers": {"X-SAIG14-Session": self.session} if self.session else {}}
@@ -192,7 +224,7 @@ class HttpTests(unittest.TestCase):
         return {"order_id": order_id, **item["turn"], "stars": stars}
 
     def test_local_ui_routes_and_mutation(self):
-        self.assertIn("互助信用台账", self.request("/"))
+        self.assertIn("我的互助", self.request("/"))
         self.assertIn("renderDetail", self.request("/app.js"))
         self.assertIn("@media", self.request("/style.css"))
         self.assertIn("互评", self.request("/guide"))
@@ -249,7 +281,7 @@ class HttpTests(unittest.TestCase):
         self.session = None
         self.denied("/api/state", code=403)
         self.denied("/api/rate", body, 403)
-        self.session = self.request("/api/session", {})["session"]
+        self.session = self.admin_login()["session"]
         self.denied("/api/rate", body)
         self.denied("/api/state", code=403, headers={"Origin":"https://example.invalid"})
         self.denied("/api/state", code=403, headers={"Host":"other.invalid"})

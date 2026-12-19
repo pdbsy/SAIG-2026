@@ -1,7 +1,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const role = location.pathname.slice(1);
-const labels = {valid:"已计入", awaiting:"待互评", held:"待复核", confirmed:"确认异常",
+const role = location.pathname.slice(1) || "01";
+const labels = {valid:"已计入", awaiting:"待互评", excluded:"未计入",
   breach:"责任违约", cancelled:"已取消", active:"进行中"};
 let timer, pending = false;
 function el(tag,text,cls) {

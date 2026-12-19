@@ -23,9 +23,10 @@ const demo = (() => {
     if (result.state && path !== "session") channel?.postMessage("changed");
     return result;
   }
-  async function connect(role) {
+  async function connect(role, code) {
     const open = async () => {
       const headers = {"X-SAIG14-View":role};
+      if (code) headers["X-SAIG14-Review-Code"] = code;
       const existing = localStorage.getItem(roomKey);
       if (existing) headers["X-SAIG14-Room"] = existing;
       const result = await api("session",{},headers);

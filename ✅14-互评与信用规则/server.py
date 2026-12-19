@@ -11,6 +11,7 @@ from pathlib import Path
 import random
 import secrets
 import threading
+import sys
 from urllib.error import URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
@@ -391,6 +392,8 @@ class DemoSession:
                 continue
             other = parties[1] if parties[0] == user else parties[0]
             row = {k: order[k] for k in ("id", "activity", "scheduled_at", "status", "effective")}
+            if row["effective"] in ("held", "confirmed"):
+                row["effective"] = "excluded"
             row.update(other=self.ledger.names[other], other_code=ROUTES[other],
                        other_submitted=other in order["ratings"],
                        role="发起人" if parties[0] == user else "帮助者",
@@ -399,6 +402,9 @@ class DemoSession:
                 row["turn"] = order["turn"]
             mine.append(row)
         profile = data["profiles"][user]
+        for entry in profile["entries"]:
+            if entry["effective"] in ("held", "confirmed"):
+                entry["effective"] = "excluded"
         return {"profile": profile, "orders": mine, "code": role, "rule_version": VERSION}
 
     def clear_turns(self, order_id):
@@ -434,16 +440,15 @@ class DemoSession:
         return message
 
 
-SESSIONS = OrderedDict()
 MAX_SESSIONS = 48
 SCHEMAS = {
-    "/api/session": set(), "/api/stage": set(), "/api/reset": {"mode"}, "/api/replay": {"order_id"},
+    "/api/session": set(), "/api/logout": set(), "/api/stage": set(), "/api/reset": {"mode"}, "/api/replay": {"order_id"},
     "/api/rate": {"order_id", "reviewer", "target", "stars", "permit"},
     "/api/review": {"finding_id", "decision"}, "/api/cloud": {"question_id"},
 }
 
 LOCK = threading.RLock()
-STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8"),
+STATIC = {"/": ("user.html", "text/html; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8"),
           "/00": ("index.html", "text/html; charset=utf-8"),
           "/rule": ("index.html", "text/html; charset=utf-8"),
           "/user.js": ("user.js", "application/javascript; charset=utf-8"),
@@ -460,6 +465,16 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/style.css": ("style
 class LocalServer(ThreadingHTTPServer):
     # 多个浏览器窗口会同时请求首屏脚本、样式和图片。
     request_queue_size = 64
+
+    def __init__(self, *args, **kwargs):
+        self.review_code = secrets.token_urlsafe(18)
+        self.sessions = OrderedDict()
+        super().__init__(*args, **kwargs)
+
+    def show_review_access(self):
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            print(f"模拟后台 http://127.0.0.1:{self.server_port}/00  本次访问码 {self.review_code}", flush=True)
+
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -491,10 +506,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def session(self):
         token = self.headers.get("X-SAIG14-Session")
-        for key, room in SESSIONS.items():
+        for key, room in self.server.sessions.items():
             for role, allowed in room.access.items():
                 if token == allowed:
-                    SESSIONS.move_to_end(key)
+                    self.server.sessions.move_to_end(key)
                     return room, role
         return None, None
 
@@ -529,22 +544,33 @@ class Handler(BaseHTTPRequestHandler):
                 raise DemoError("请求参数无效")
             with LOCK:
                 if self.path == "/api/session":
-                    role = self.headers.get("X-SAIG14-View", "00")
+                    role = self.headers.get("X-SAIG14-View", "01")
                     if role not in ("00", "rule") and role not in USERS:
                         raise DemoError("未知的虚拟用户")
+                    if role == "00":
+                        supplied = self.headers.get("X-SAIG14-Review-Code", "")
+                        if not secrets.compare_digest(supplied.encode(), self.server.review_code.encode()):
+                            return self.send(403, {"error": "请输入本次启动窗口中显示的后台访问码"})
                     key = self.headers.get("X-SAIG14-Room")
-                    if key not in SESSIONS:
+                    if key not in self.server.sessions:
                         key = secrets.token_urlsafe(32)
-                        if len(SESSIONS) >= MAX_SESSIONS:
-                            SESSIONS.popitem(last=False)
-                        SESSIONS[key] = DemoSession()
-                    SESSIONS.move_to_end(key)
-                    session = SESSIONS[key]
+                        if len(self.server.sessions) >= MAX_SESSIONS:
+                            self.server.sessions.popitem(last=False)
+                        self.server.sessions[key] = DemoSession()
+                    self.server.sessions.move_to_end(key)
+                    session = self.server.sessions[key]
+                    if role == "00":
+                        session.access.pop("00", None)
                     return self.send(200, {"session": session.token(role), "room": key,
                                            "state": session.state(role)})
                 session, role = self.session()
                 if not session:
                     return self.send(403, {"error": "演示会话已结束，请刷新页面"})
+                if self.path == "/api/logout":
+                    if role != "00":
+                        return self.send(403, {"error": "当前角色无后台权限"})
+                    session.access.pop("00", None)
+                    return self.send(200, {"message": "已退出后台"})
                 if self.path != "/api/cloud":
                     message = session.change(self.path, body, role)
                     return self.send(200, {"message": message, "state": session.state(role)})
@@ -559,6 +585,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     server = LocalServer(("127.0.0.1", args.port), Handler)
     print(f"互助信用模拟演示 http://127.0.0.1:{server.server_address[1]}/", flush=True)
+    server.show_review_access()
     try:
         server.serve_forever()
     except KeyboardInterrupt:

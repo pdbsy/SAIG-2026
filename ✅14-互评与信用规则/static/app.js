@@ -85,14 +85,7 @@ async function mutate(path, data, done) {
   finally { busy = false; }
 }
 function switchTab(tab) {
-  if (publicPage && tab !== "rules") {
-    location.assign("/00"+(tab === "risks" ? "#risks" : ""));
-    return;
-  }
-  if (!publicPage && tab === "rules") {
-    location.assign("/rule");
-    return;
-  }
+  if (publicPage && tab !== "rules") return;
   if (!publicPage) history.replaceState(null,"","/00"+(tab === "risks" ? "#risks" : ""));
   currentTab = tab;
   for (const id of ["ledger","risks","rules"]) $(id).hidden = id !== tab;
@@ -475,7 +468,7 @@ for (const btn of document.querySelectorAll("[data-queue]")) btn.onclick = () =>
 $("reset").onclick = () => reset("start");
 $("dual").onclick = () => replay("184");
 $("staged").onclick = $("staged-risk").onclick = () => reset("staged");
-$("example").onclick = () => location.assign("/00");
+$("example").onclick = () => { if (!publicPage) goTo("184"); };
 $("all").onclick = () => {
   if (category === "all" && filter === "all" && !query) return goTo("184");
   setFilters();
@@ -505,7 +498,7 @@ $("cloud-request").onclick = async () => {
   $("cloud-request").disabled = $("cloud-opt").disabled = $("cloud-question").disabled = true;
   $("cloud-status").textContent = "正在请求公开规则解释…";
   try {
-    await demo.connect("rule");
+    if (publicPage) await demo.connect("rule");
     const result = await api("cloud",{question_id:$("cloud-question").value});
     output.textContent = result.label+"\n"+result.answer;
     output.hidden = false;
@@ -515,9 +508,13 @@ $("cloud-request").onclick = async () => {
     $("cloud-opt").checked = $("cloud-opt").disabled = $("cloud-question").disabled = false;
   }
 };
-async function start() {
+async function start(code) {
   if (publicPage) {
     $("reset").hidden = true;
+    $("review-logout").hidden = true;
+    $("example").hidden = true;
+    document.querySelector('a[href="/guide"]').hidden = true;
+    document.querySelectorAll('[data-tab="ledger"],[data-tab="risks"]').forEach(button => button.hidden = true);
     $("view-label").textContent = "公开规则";
     $("risk-badge").hidden = true;
     document.title = "公开规则 · 同行";
@@ -526,7 +523,7 @@ async function start() {
     renderRules();
   } else {
     switchTab(location.hash === "#risks" ? "risks" : "ledger");
-    state = await demo.connect("00");
+    state = await demo.connect("00",code);
     for (const [id,code] of Object.entries(state.routes)) {
       const option = node("option","/"+code+"　"+name(id));
       option.value = code;
@@ -534,6 +531,7 @@ async function start() {
     }
     $("user-select").onchange = () => { $("open-user").href = "/"+$("user-select").value; };
     showOrder(order("184"));
+    renderRules();
     render();
     demo.watch(updated => {
       if (busy) return;
@@ -544,6 +542,27 @@ async function start() {
       render();
     },message => notice(message,true));
   }
+  $("workspace-header").hidden = $("workspace-main").hidden = false;
+  $("review-login").hidden = true;
   notice("");
 }
-start().catch(() => notice("台账加载失败，请检查本机服务并刷新页面。",true));
+$("review-logout").onclick = async () => {
+  try { await api("logout",{}); location.replace("/"); }
+  catch (error) { notice(error.message,true); }
+};
+if (publicPage) {
+  start().catch(() => notice("台账加载失败，请检查本机服务并刷新页面。",true));
+} else {
+  $("review-login").hidden = false;
+  const form = $("review-form");
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const input = $("review-code");
+    const code = input.value.trim();
+    input.value = "";
+    form.querySelector("button").disabled = true;
+    try { await start(code); }
+    catch (error) { $("review-error").textContent = error.message; input.focus(); }
+    finally { form.querySelector("button").disabled = false; }
+  };
+}

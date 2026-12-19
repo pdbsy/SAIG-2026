@@ -613,3 +613,25 @@ footer .icon { width:14px }
     html[data-saig-tone] .detail-end { align-items:start; flex-direction:column }
   }
 }
+
+@media screen {
+  html[data-saig-tone] .review-card {
+    max-width: 480px;
+    margin: 32px auto;
+    padding: 24px;
+  }
+  html[data-saig-tone] #review-form {
+    display: grid;
+    gap: 12px;
+    margin-block: 20px;
+  }
+  html[data-saig-tone] #review-code {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px;
+    color: var(--af-text);
+    border: 1px solid var(--af-border-control);
+    border-radius: 6px;
+    background: var(--af-surface);
+  }
+}
