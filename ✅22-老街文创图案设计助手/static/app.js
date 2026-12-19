@@ -42,10 +42,10 @@ const names=['明信片','帆布包','冰箱贴']
 const short=['card','tote','magnet']
 const freshSpecs=()=>[[148,100],[200,240],[60,60]].map(([width,height],i)=>({product:short[i],width,height,bleed:3,safe:3,dpi:300}))
 let specs=freshSpecs(),selected=0,proof=false,shop=''
-let design={theme:$('#theme').value,ideas:structuredClone(defaults),seed:0,imports:[],created:new Date().toISOString(),model:'',openAssets:[]}
+let design={theme:$('#theme').defaultValue,ideas:structuredClone(defaults),seed:0,imports:[],created:new Date().toISOString(),model:'',openAssets:[]}
 const freshReview=()=>({author:'江岸印社项目（项目署名）',rights:'本地排版、水墨及复古改绘用于文创打样，内置原创示意图及装饰组件按来源记录使用。',ok:false})
 let review=freshReview()
-let connection={configured:false},preview,notice,working=false
+let connection=null,preview,notice,working=false
 let printFontReady=false
 let defaultOpenAssets=[]
 
@@ -86,6 +86,7 @@ async function lock(button,fn,onError=failure){
     controls.forEach(control=>control.disabled=false)
     button.removeAttribute('aria-busy')
     working=false
+    $('#generate').disabled=!printFontReady||!connection?.configured
     if(document.activeElement===document.body&&controls.includes(before)){
       if(before.isConnected&&before.getClientRects().length)before.focus({preventScroll:true})
       else if(button.closest('#importForm'))$('#libraryImport').focus({preventScroll:true})
@@ -275,16 +276,23 @@ async function api(route,body) {
   return data
 }
 
-if(location.protocol!=='file:')api('status').then(data=>{
-  connection=data
-  if(!data.configured)$('#modelState').textContent='模型未配置。当前展示预置样稿，生成新图案需配置比赛 API。'
-}).catch(()=>{})
+function updateGeneration(){
+  if(!printFontReady)return
+  $('#generate').disabled=working||!connection?.configured
+  $('#modelState').textContent=!connection?'正在检查生成服务，可先导出预置样稿。'
+    :connection.configured?'仅提交公开主题，生成时请求一次模型，可能计费。'
+    :connection.unavailable?'生成服务连接失败，请刷新重试。仍可导出预置样稿。'
+    :'模型未配置。可导出预置样稿，生成新图案需配置比赛 API。'
+}
+if(location.protocol==='file:')connection={configured:false}
+else api('status').then(data=>{connection=data}).catch(()=>{
+  connection={configured:false,unavailable:true}
+}).finally(updateGeneration)
 $('#create').onsubmit=async event=>{
   event.preventDefault()
   const theme=$('#theme').value.trim()
   if(!theme){notify('请先填写创作主题');return}
-  if(!printFontReady){notify('正在准备素材，请稍候');return}
-  if(!connection.configured){$('#modelState').textContent='生成未开始。请检查服务端授权并重新载入，原稿已保留。';return}
+  if($('#generate').disabled)return
   await lock($('#generate'),async()=>{
     const seed=theme===design.theme?design.seed+1:0
     const presetSelections=automaticTheme(theme)
@@ -314,8 +322,9 @@ $('#create').onsubmit=async event=>{
   })
 }
 all('[data-theme]').forEach(button=>button.onclick=()=>{
-  if(working)return
+  if(working||button.disabled)return
   $('#theme').value=button.dataset.theme
+  if($('#generate').disabled)return
   $('#modelState').textContent='已填入主题，点「生成三套图案」后提交给模型，可能计费。'
   $('#generate').focus({preventScroll:true})
 })
@@ -594,6 +603,7 @@ function validateSpec(s,i) {
 }
 $('#specsForm').onsubmit=e=>{
   e.preventDefault()
+  if($('#saveSpecs').disabled)return
   const values=readSpecs()
   for(const [i,s] of values.entries()){
     const error=validateSpec(s,i)
@@ -847,7 +857,8 @@ function clearFile(){
   if(link.hasAttribute('href'))URL.revokeObjectURL(link.href)
   link.removeAttribute('href')
   $('#fileReady').hidden=true
-  $('#reading').textContent=$('#exportError').textContent=''
+  if(printFontReady)$('#reading').textContent=''
+  $('#exportError').textContent=''
 }
 function exportOptions(){
   clearFile()
@@ -922,6 +933,9 @@ window.addEventListener('pageshow',event=>{
   if(event.persisted&&!localDevice)location.reload()
 })
 printSettings()
+function startupStatus(message){
+  $('#modelState').textContent=$('#reading').textContent=$('#previewStatus').textContent=message
+}
 async function startPrintFont(){
   try{
     const faces=await document.fonts.load('bold 24px "'+typeface+'"','江岸老街印 WUHAN · CHINA')
@@ -936,6 +950,7 @@ async function startPrintFont(){
       // Credits are preserved as Unicode metadata and in a companion file.
       return {...asset,image,verified:true}
     }
+    startupStatus('正在校验原创素材，预览就绪后可生成和导出。')
     // Bound peak decoded image memory and concurrent network requests on small devices.
     for(let i=0;i<manifest.openAssets.length;i+=4){
       defaultOpenAssets.push(...await Promise.all(manifest.openAssets.slice(i,i+4).map(verifiedImage)))
@@ -944,16 +959,20 @@ async function startPrintFont(){
       const photos=ids.map(id=>defaultOpenAssets.find(a=>a.id===id))
       if(photos.some(p=>!p)||new Set(photos.map(p=>p.sha256)).size!==3)throw Error('主题的三张原创主体不全或重复')
     }
+    startupStatus('正在准备 3D 预览，请稍候…')
+    // Let the loading message paint before the synchronous first render.
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
     design.openAssets=defaultOpenAssets
     $('#openStorage').hidden=!localDevice
     design.presetSelections=automaticTheme(design.theme)
     printFontReady=true
     updated()
+    // renderPreview has installed either the 3D scene or the static fallback.
+    for(const button of all('#export,#csv,#saveSpecs,#test,[data-theme]'))button.disabled=false
+    updateGeneration()
   }catch(e){
     printFontReady=false
-    for(const button of all('#export,#csv,#generate,#saveSpecs,#test'))button.disabled=true
-    notify('印刷字体或原创主体素材加载失败，请检查项目文件。')
-    $('#previewStatus').textContent='印刷资源未加载，已停用导出。'+e.message
+    startupStatus('加载失败，已停用生成和导出。请重新加载工作台。'+e.message)
     $('#picture').replaceChildren()
     const retry=document.createElement('button')
     retry.className='secondary'
