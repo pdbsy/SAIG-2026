@@ -10,7 +10,7 @@ def project_dir(n, *, required=True):
     if not re.fullmatch(r"[0-9]{2}", n):
         raise ValueError("题号格式不正确。")
     launch = "server.mjs" if n == "11" else "server.py"
-    matches = [p for p in [WORK / n, ROOT / ("#" + n), *ROOT.glob(n + "-*")]
+    matches = [p for p in [WORK / n, ROOT / ("#" + n), *ROOT.glob(n + "-*"), *ROOT.glob("✅" + n + "-*")]
                if p.is_dir() and (p / launch).is_file()]
     if not matches and not required:
         return WORK / n

@@ -8,7 +8,7 @@
 
 ## 快速启动
 
-1. **下载或克隆仓库**。下载 ZIP 时先完整解压。进入 `32-巴公房子中英文住客助手` 文件夹，确认能看到 `launcher.py` 和 `static/`。安装 [Python 3.11 或更新版本](https://www.python.org/downloads/)，Windows 安装时启用 Python 启动器或把 Python 加入 PATH。
+1. **下载或克隆仓库**。下载 ZIP 时先完整解压。进入 `✅32-巴公房子中英文住客助手` 文件夹，确认能看到 `launcher.py` 和 `static/`。安装 [Python 3.11 或更新版本](https://www.python.org/downloads/)，Windows 安装时启用 Python 启动器或把 Python 加入 PATH。
 2. **双击对应脚本**。macOS 打开 [Start.command](Start.command)，Windows 打开 [Start.bat](Start.bat)。首次使用时，核对终端显示的服务域名，在隐藏输入提示下粘贴自己的 API Key 并按回车。输入时屏幕上不会出现字符。关闭后密钥不会保存到项目文件。
 3. **保留终端窗口**。启动器检查模型服务，随后打开住客和前台两个页面。将窗口并排即可演示。浏览器未自动打开时，复制终端显示的两个地址。按 `Ctrl+C` 停止服务并清空临时会话。
 
