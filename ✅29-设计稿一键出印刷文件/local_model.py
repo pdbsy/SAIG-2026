@@ -44,7 +44,7 @@ str ::= "\"" [^"\\\x00-\x1F]{0,70} "\""'''
 
 def infer(specs):
     if not ready():
-        raise ValueError("本机未准备 Qwen 7B 和 llama.cpp，请按运行说明配置，或选择 CSV 导入。")
+        raise ValueError("本机未准备 Qwen 7B 和 llama.cpp，请按运行说明恢复本机模型，并重新提取留言。")
     if not WORKER.acquire(blocking=False):
         raise ValueError("本地模型正在处理另一批规格，请稍后再试。")
     started = time.monotonic()

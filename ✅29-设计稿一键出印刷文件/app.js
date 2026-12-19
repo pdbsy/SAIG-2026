@@ -22,7 +22,7 @@ const jobs = [
 const missingBrief="开幕邀请卡用300克铜版纸，宽9厘米、高54毫米，四边留一点出血。";
 const header="物料编号,部件名称,文件名,宽,高,单位,出血,出血单位,材质\r\n";
 const properties={width:"width_mm",height:"height_mm",bleed:"bleed_mm",material:"material"};
-const placeholder=()=>({autoQuantity:true,file:null,preview:null,px:[],sample:null,problem:"",brief:"",dirty:false});
+const placeholder=()=>({autoQuantity:true,file:null,preview:null,px:[],sample:null,problem:"",brief:"",verifiedBrief:null,dirty:false});
 let active=placeholder(), sheetMode=false, files=[], csv=null, pending=null;
 let busy=false, current=0, rows=[], unmatched=[], result=null, selected=new Set();
 let zoom=1, generation=0;
@@ -72,8 +72,12 @@ function update() {
   $("delivery").hidden=sheetMode || !result;
   $("manifest").hidden=!sheetMode || !rows.length;
   $("fill-brief").hidden=!sameBrief();
+  $("infer-brief").hidden=sameBrief() || document.documentElement.hasAttribute("data-hosted");
   const needsSpecs=Object.keys(properties).every(id=>!$(id).value.trim());
   $("writer").classList.toggle("needs-specs",needsSpecs && !!$("brief").value.trim());
+  const text=$("brief").value.trim();
+  $("use-brief").firstChild.textContent=(isSample() || text) && active.verifiedBrief!==text
+    ?"模型解析规格 ":"确认规格并预检 ";
   $("next").textContent=isSample()?"下一笔来单 →":"新建工单 →";
   $("title").textContent=sheetMode?(csv?.name || "按尺寸表制版"):isSample()?jobs[active.sample].slice(0,2).join(" · "):
     (active.file?.name.replace(/\.[^.]+$/,"") || "新建印刷工单");
@@ -219,6 +223,7 @@ $("repair").onclick=()=>run(async()=>{
     writerStatus("已换成客户补发的高清原图，请重新预检。");
   } else {
     active.brief=missingBrief+"\n客户补充：每边出血3毫米。";
+    active.verifiedBrief=null;
     $("brief").value=active.brief;
     setFields();writerStatus("客户补充了每边出血 3 毫米。请按更新后的留言重新提取或填写。");
   }
@@ -268,6 +273,7 @@ for (const id of ["drop","preview"]) {
 }
 $("brief").oninput=()=>{
   if (rows.length) {clearRows();rawPreview();}
+  active.verifiedBrief=null;
   if ($("spec-origin").textContent!=="手动填写") setFields();
   if (active.autoQuantity) $("quantity").value="";
   active.dirty=true;writerStatus();message();update();
@@ -282,35 +288,54 @@ for (const field of document.querySelectorAll(".fields input")) field.oninput=()
   if (rows.length) {clearRows();rawPreview();}
   message();update();
 };
-$("fill-brief").onclick=()=>run(async()=>{
-  if (!sameBrief()) return;
-  clearRows();rawPreview();
-  const response=await fetch("/samples.csv");
-  if (!response.ok) throw new Error("无法读取随单尺寸表。");
-  const row=Sheet.parse(await response.text()).find(r=>r.id===jobID(active.sample));
-  if (!validRow(row)) throw new Error("随单规格无法读取。");
-  if (active.problem==="missing") row.bleed_mm=null;
-  setFields(row,"随单表格");
-  if (active.autoQuantity) $("quantity").value=jobs[active.sample][2];
-  writerStatus(row.bleed_mm?"已按示例尺寸表填写，请对照客户留言核对。":"已填入随单规格，未注明的参数保留空白。");
-});
-$("infer-brief").onclick=()=>run(async()=>{
+function fixedCase(){
+  if(!sameBrief())return null;
+  if(active.problem)return active.problem;
+  return active.sample===0?"one":"item-"+(active.sample+1);
+}
+async function parseFixed(caseName){
+  const response=await fetch("/api/parse",{
+    method:"POST",redirect:"error",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({case:caseName})
+  });
+  const data=await response.json();
+  if(!response.ok || !["local","cloud"].includes(data.mode) || !data.model || !Array.isArray(data.rows))
+    throw new Error(data.error||"模型未返回可核对的固定规格。");
+  return data;
+}
+async function extractBrief(){
   clearRows();rawPreview();
   const text=$("brief").value.trim();
-  if (!text) return writerStatus("请先填写一条含成品宽高、出血和材质的留言。",true);
-  writerStatus("Qwen 7B 正在本机提取规格…");
+  if (!text) throw new Error("请填写客户留言，或者新建仅使用结构化规格的工单。");
+  const preset=fixedCase();
+  writerStatus(preset?"模型正在解析固定虚构规格…":"Qwen 7B 正在本机提取客户留言…");
   try {
-    const response=await fetch("/api/local-spec",{
-      method:"POST",redirect:"error",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})
-    });
-    const data=await response.json();
-    if (!response.ok || data.mode!=="local") throw new Error(data.error || "本地模型未返回有效结果");
-    setFields(data.row,"本地大模型");
+    let data,row;
+    if(preset){
+      data=await parseFixed(preset);
+      if(data.rows.length!==1)throw new Error("预置样例的模型结果数量不符。");
+      row=data.rows[0];
+    }else{
+      const response=await fetch("/api/local-spec",{
+        method:"POST",redirect:"error",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({text})
+      });
+      data=await response.json();
+      if (!response.ok || data.mode!=="local") throw new Error(data.error || "本地模型未返回有效结果");
+      row=data.row;data.model=data.inference.model;
+    }
+    setFields(row,data.model+(data.mode==="cloud"?" · API":" · 本机"));
+    active.verifiedBrief=text;
     const printRun=Sheet.printRun(text);
     if (active.autoQuantity && (printRun || !sameBrief())) $("quantity").value=printRun;
-    writerStatus(data.inference.model+" · 本机推理 "+(data.inference.elapsed_ms/1000).toFixed(1)+" 秒，请核对下方参数。");
-  } catch (err) {writerStatus(err.message+" 可手动填写。",true);}
-});
+    writerStatus(data.model+(data.mode==="cloud"?" · API":" · 本机推理")+" · 规格已提取。请核对参数、补齐未知项，再确认预检。");
+  } catch (err) {
+    writerStatus(err.message+" 留言已保留，请检查模型后重试。",true);
+    throw err;
+  }
+  return $("width");
+}
+$("fill-brief").onclick=$("infer-brief").onclick=()=>run(extractBrief);
 function invalid(field,text) {
   throw Object.assign(new Error(text),{field});
 }
@@ -334,14 +359,22 @@ $("try-batch").onclick=()=>switchJob(async()=>{
     if(!response.ok)throw new Error("无法读取样件，请重试。");
     return new File([await response.blob()],name,{type:response.headers.get("Content-Type")});
   };
+  message("模型正在解析十款固定虚构规格…");
+  const parsedModel=await parseFixed("ten");
   const table=await fetchFile("/samples.csv","十款虚构物料.csv"), images=[];
+  const canonical=Sheet.parse(await table.text());
+  if(parsedModel.rows.length!==canonical.length || canonical.some((row,i)=>
+    ["id","width_mm","height_mm","bleed_mm","material"].some(k=>row[k]!==parsedModel.rows[i][k])))
+    throw new Error("模型规格与随单结构化表格不一致，请重新解析。");
   for(let i=0;i<10;i++){
     message("读取虚构样稿 "+(i+1)+" / 10");
     images.push(await fetchFile("/source/"+i+".png",jobID(i)+".png"));
   }
   clearRows();
   setSheet(images,table);
-  return preflight();
+  const focus=await preflight();
+  if(!rows.some(r=>r.errors.length)&&!unmatched.length)message(parsedModel.model+" · 已核对十款固定规格并完成预检。");
+  return focus;
 });
 
 function filterRows() {
@@ -440,7 +473,12 @@ async function preflight() {
     return $("review-title");
   }
 }
-$("check-files").onclick=$("use-brief").onclick=()=>run(preflight);
+$("check-files").onclick=()=>run(preflight);
+$("use-brief").onclick=()=>run(async()=>{
+  const text=$("brief").value.trim();
+  if((isSample() || text) && active.verifiedBrief!==text) return extractBrief();
+  return preflight();
+});
 $("edit").onclick=()=>{clearRows();rawPreview();$("item-id").focus();};
 // On narrow screens each row keeps the same column names as the desktop table.
 function labelCells(body) {
@@ -688,10 +726,9 @@ $("template").href=URL.createObjectURL(new Blob(["\uFEFF",header,"INV-01,内卡,
 $("cloud-quote").textContent="横卡，宽9厘米、高54毫米，四边各出血3毫米，300 g/m² 铜版纸";
 new ResizeObserver(resizeProof).observe($("preview"));
 if(document.documentElement.hasAttribute("data-hosted")) {
-  $("guide-input").textContent="选择净尺寸 PNG / JPEG，填写物料编号、印量和规格。模拟来单可直接读取随单规格。客户留言只作核对参考。";
-  $("infer-brief").hidden=true;
-  $("infer-tip").textContent="托管版请手填参数，或从模拟来单读取随单规格。";
+  $("guide-input").textContent="模拟来单先通过模型解析服务器内置的虚构规格，再核对制版参数。自备材料可录入结构化规格；真实客户留言须在本机模型中处理。";
+  $("infer-tip").textContent="托管版固定样例可使用模型。自填客户留言仅可在本机 Qwen 中提取。";
   $("cloud-test").hidden=true;
-  document.querySelector(".guide-end").textContent="托管版不提供模型推理。设计稿和尺寸表留在浏览器，交付为 RGB 单页 PDF。";
+  document.querySelector(".guide-end").textContent="模型仅解析服务器固定虚构规格。设计稿和尺寸表留在浏览器，交付为 RGB 单页 PDF。";
 }
 run(()=>openJob(0));

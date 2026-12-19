@@ -51,6 +51,7 @@ CASES = {
     "ten": tuple(range(10)),
     "missing": (0,),
     "low": (0,),
+    **{f"item-{i+1}":(i,) for i in range(len(SPECS))},
 }
 MISSING_SPEC = "横卡，宽9厘米、高54毫米，留一点出血，300 g/m² 铜版纸"
 
@@ -106,11 +107,15 @@ class NoCloudRedirects(urllib.request.HTTPRedirectHandler):
 session_key = None
 
 
+def cloud_key():
+    return session_key or os.environ.get("SAIG29_API_KEY") or os.environ.get("SAIG_API_KEY")
+
+
 def cloud_extract(case):
     """The only outbound call; receives only hard-coded fictitious specification text."""
-    key = session_key or os.environ.get("SAIG_API_KEY")
+    key = cloud_key()
     if not key:
-        raise ValueError("服务端未配置 SAIG_API_KEY，请用 launcher.py --cloud 启动并配置授权")
+        raise ValueError("服务端未配置 SAIG_API_KEY，请在服务端配置授权后重新启动")
     prompt = ("将每条虚拟规格按顺序转换为 JSON 数组。字段严格为 line, width_mm, "
               "height_mm, bleed_mm, material。line 从1起，数值统一毫米，材质照抄。"
               "不明确项填 null，禁止猜测。仅输出数组。\n")
@@ -493,8 +498,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
-        if HOSTED:
-            return self.json_response({"error":"托管版仅支持浏览器制版"},405)
+        if HOSTED and urlsplit(self.path).path != "/api/parse":
+            return self.json_response({"error":"托管版仅支持固定虚构规格解析与浏览器结构化制版"},405)
         try:
             port = self.server.server_port
             origin = self.headers.get("Origin")
@@ -509,12 +514,16 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(body, dict):
                 raise ValueError("请求格式不符")
             path = urlsplit(self.path).path
-            if path == "/api/parse" and set(body) == {"case", "mode"} and body["case"] in CASES:
-                if body["mode"] == "cloud" and (origin != "http://" + self.headers["Host"]
+            if path == "/api/parse" and set(body) in ({"case"}, {"case", "mode"}) and body["case"] in CASES:
+                mode = body.get("mode", "cloud" if cloud_key() else "local")
+                if mode not in ("local", "cloud"):
+                    raise ValueError("仅支持真实模型解析固定虚构规格")
+                if mode == "cloud" and (origin != "http://" + self.headers["Host"]
                         or self.headers["Host"] not in (f"127.0.0.1:{port}", f"localhost:{port}")):
-                    raise ValueError("请在本机网页试用云端")
+                    raise ValueError("请在本机网页解析固定虚构规格")
                 meta = {}
-                response = {"rows": prepare(body["case"], body["mode"], meta), "mode": body["mode"]}
+                response = {"rows": prepare(body["case"], mode, meta), "mode": mode,
+                            "model": "qwen3.8-flash" if mode == "cloud" else local_model.MODEL}
                 if meta:
                     response["inference"] = meta
             elif path == "/api/local-spec" and set(body) == {"text"}:

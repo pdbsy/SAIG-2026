@@ -89,10 +89,10 @@
           <div class="pair"><h2><label for="brief">客户留言</label></h2><span class="local"><svg><use href="#shield"/></svg>本机处理</span></div>
           <textarea id="brief" rows="3" maxlength="240" autocomplete="off" spellcheck="false" placeholder="粘贴印刷要求，如用 300 克铜版纸，成品 90 × 54 mm，每边出血 3 mm。"></textarea>
           <div class="pair extract-actions">
-            <button id="infer-brief" class="soft"><svg><use href="#frame"/></svg>本地大模型提取</button>
-            <button id="fill-brief" class="link">使用随单规格</button>
+            <button id="infer-brief" class="soft"><svg><use href="#frame"/></svg>本机大模型提取</button>
+            <button id="fill-brief" class="link">解析固定样例规格</button>
           </div>
-          <p class="hint" id="infer-tip">Qwen 7B 在本机读取留言。也可直接填写下方参数。</p>
+          <p class="hint" id="infer-tip">预置虚构规格使用比赛 API（可能计费）或本机 Qwen。自填留言仅用本机 Qwen。已有明确规格时可新建工单直接录入字段。</p>
           <p id="writer-status" role="status" hidden></p>
           <div class="pair spec-heading"><h2>制版参数</h2><span id="spec-origin">手动填写</span></div>
           <div class="fields">
@@ -118,7 +118,7 @@
           </div>
           <button id="check-files" class="primary">匹配并预检 <svg><use href="#arrow"/></svg></button>
           <div class="links">
-            <button class="link" id="try-batch">试用十款样稿</button>
+            <button class="link" id="try-batch">模型解析十款样稿并预检</button>
             <a id="template" download="尺寸表模板.csv"><svg><use href="#download"/></svg>下载 CSV 模板</a>
             <a href="/samples.zip" download><svg><use href="#download"/></svg>示例素材包</a>
           </div>
@@ -186,7 +186,7 @@
     <div class="bar"><h2 id="help-title">操作指南</h2><button id="close" class="close" aria-label="关闭">×</button></div>
     <div class="print-only"><p class="run-info">在本题目录运行 <code>python3 -B server.py --port 8729</code>，浏览器打开 <code>http://127.0.0.1:8729/</code>。</p></div>
     <h3>1　接收设计稿与客户要求</h3>
-    <p id="guide-input">点「新建工单」后选择或拖入一张净尺寸 PNG / JPEG。粘贴留言，用本地大模型提取，或直接手填。浏览器可从“先印200张”这样的留言识别印量。请手动确认，印量仅用于交印说明，每款设计输出一个 PDF。可在「模拟来单」中单独练习任一订单。</p>
+    <p id="guide-input">点「新建工单」后选择或拖入一张净尺寸 PNG / JPEG。粘贴客户留言后由本机大模型提取。已有明确规格的工单可以直接填写字段。浏览器可从“先印200张”这样的留言识别印量。请手动确认，印量仅用于交印说明，每款设计输出一个 PDF。可在「模拟来单」中单独练习任一订单。</p>
     <h3>2　确认参数，检查成品与出血</h3>
     <p>核对物料编号、宽高、单边出血和材质，点击「确认规格并预检」。分辨率需达到 300 PPI，原稿宽高比要与成品一致。蓝色尺寸线对应裁切后的成品宽高，橙框是出血外缘。关闭辅助线可查看交印效果。</p>
     <h3>3　交付给印厂</h3>
@@ -202,11 +202,11 @@
       </div></div>
       <h3>遇到拦截时</h3>
       <p>低清稿请换成原图。出血量不明确时先向客户确认。在「模拟来单」中选择对应案例，可演练补发原图或补齐参数后再次预检。</p>
-      <p class="guide-end">本机运行 Qwen 7B 时只处理留言，模型不可用时可手填。操作指南中的云端试用仅处理预置虚构短句。设计稿和尺寸表保留在浏览器。交付为 RGB 单页 PDF，透明区域合成白底，印刷前请与印厂核对色彩要求。</p>
+      <p class="guide-end">自填客户留言由本机 Qwen 7B 处理。预置虚构规格由比赛 API 或本机模型解析。模型未就绪时请配置后重试；已有明确规格时可新建结构化工单。操作指南中的云端试用仅处理预置虚构短句。设计稿和尺寸表保留在浏览器。交付为 RGB 单页 PDF，透明区域合成白底，印刷前请与印厂核对色彩要求。</p>
     </div>
     <button class="link" id="print-guide"><svg><use href="#print"/></svg>打印或保存一页说明</button>
     <details id="cloud-test">
-      <summary>可选 · 用固定示例测试云端解析</summary>
+      <summary>用固定示例测试云端解析</summary>
       <p id="cloud-quote"></p>
       <p>仅发送上述内置虚构短句，可能消耗比赛额度。测试结果不会改变当前工单。</p>
       <button id="parse" class="soft">云端整理示例规格</button>

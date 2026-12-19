@@ -48,33 +48,21 @@ def check():
             raise SetupError(f"字体 {name} 无效，请重新解压。")
     import local_model
     print("本机 Qwen 7B 文件已检测到，推理需另行验证。" if local_model.ready()
-          else "可选本机模型未就绪，仍可使用手填、CSV 预检与 PDF 制版。")
+          else "本机模型未就绪，留言提取需要恢复模型后重试；已有明确规格的字段录入与 CSV 制版可使用。")
 
 
-def configure_cloud(enabled):
-    import getpass
-    import warnings
-    key = os.environ.pop("SAIG_API_KEY", "").strip()
-    os.environ.pop("SAIG_CLOUD_ENABLED", None)
-    if not enabled:
-        print("云端已关闭，可选试用请用 --cloud 启动。")
+def configure_cloud(check_only):
+    if check_only:
         return
-    if not key:
-        if not sys.stdin.isatty():
-            raise SetupError("未配置云端授权，请在交互终端使用 --cloud 或提供服务端 SAIG_API_KEY。")
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", getpass.GetPassWarning)
-            try:
-                key = getpass.getpass("比赛服务 API Key（隐藏输入，仅限本次运行） ").strip()
-            except (getpass.GetPassWarning, EOFError, OSError):
-                raise SetupError("无法安全隐藏输入，请改用交互终端。") from None
-    if not key or not all(33 <= ord(c) <= 126 for c in key):
-        raise SetupError("缺少有效授权，请重新输入无空格的 API Key。")
+    key = (os.getenv("SAIG29_API_KEY") or os.getenv("SAIG_API_KEY", "")).strip()
+    os.environ.pop("SAIG_API_KEY", None)
+    os.environ.pop("SAIG29_API_KEY", None)
+    os.environ["SAIG_CLOUD_ENABLED"] = "1" if key else "0"
+    if key and not all(33 <= ord(c) <= 126 for c in key):
+        raise SetupError("服务端授权格式异常，请清除空白后重启。")
     import server
     server.session_key = key
-    os.environ["SAIG_CLOUD_ENABLED"] = "1"
-    print("已配置授权，尚未联网验证。点击云端示例会消耗额度。")
-
+    print("预置虚构规格云端服务已配置，实际授权待验证。" if key else "未配置云端授权；客户留言使用本机模型。")
 
 
 def bind(handler, port):
@@ -93,7 +81,6 @@ def run():
     parser.add_argument("--check", action="store_true", help="检查环境后退出")
     parser.add_argument("--no-browser", action="store_true", help="只显示访问地址")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="指定端口，0 表示自动选择")
-    parser.add_argument("--cloud", action="store_true", help="启用固定虚构文本的云端示例")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         raise SetupError("端口应在 0 到 65535 之间。")
@@ -106,10 +93,10 @@ def run():
         if weights.is_file():
             with weights.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c":
-                    raise SetupError("本机权重与说明中的版本不符，请核对来源或移出可选模型目录。")
+                    raise SetupError("本机权重与说明中的版本不符，请恢复说明中列出的模型版本。")
     import server
     pages = [("设计稿一键出印刷文件", None)]
-    configure_cloud(args.cloud)
+    configure_cloud(args.check)
     if args.check:
         print("环境检查通过，未启动服务或调用模型。")
         return
