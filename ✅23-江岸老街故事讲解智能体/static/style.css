@@ -222,6 +222,21 @@ html[lang=en] .building-button strong{font-size:13px}
   html[data-saig-tone] .columns {grid-template-columns:minmax(0,1fr) clamp(330px,39%,400px);gap:0;align-items:stretch;margin-top:24px}
   html[data-saig-tone] .panel {border:0;background:none;border-radius:0;padding:0;min-width:0}
   html[data-saig-tone] .reading {padding-right:28px}
+  html[data-saig-tone] #lookup {margin-top:4px;color:var(--pen)}
+  html[data-saig-tone] #lookup summary {cursor:pointer;font:16px/24px var(--hand);min-height:44px;padding:10px 0}
+  html[data-saig-tone] #lookup summary:hover {text-decoration:underline;text-underline-offset:4px}
+  html[data-saig-tone] .lookup-fields {display:flex;flex-wrap:wrap;gap:8px}
+  html[data-saig-tone] .lookup-fields :is(select,input) {font:16px/24px var(--hand);border:1px solid var(--edge);border-radius:6px;color:var(--pen);background:var(--sheet);min-height:44px;padding:6px 8px;min-width:0}
+  html[data-saig-tone] .lookup-fields input {flex:1 1 156px}
+  html[data-saig-tone] .lookup-fields input::placeholder {color:var(--note)}
+  html[data-saig-tone] .lookup-tools {display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--note);font:14px/20px var(--hand)}
+  html[data-saig-tone] #lookup-export {flex:none;min-height:44px;color:var(--pen);text-decoration:underline;text-underline-offset:4px}
+  html[data-saig-tone] #lookup-export:disabled {color:var(--note);text-decoration:none;cursor:default}
+  html[data-saig-tone] #lookup-results {max-height:min(42vh,360px);overflow:auto}
+  html[data-saig-tone] #lookup-results button {display:grid;gap:4px;background:var(--guide-rule);padding:12px;width:100%;text-align:left;overflow-wrap:anywhere;color:var(--pen);font:16px/24px var(--hand)}
+  html[data-saig-tone] #lookup-results button:is(:hover,:focus-visible) {background:var(--wash);outline-offset:-2px}
+  html[data-saig-tone] :is(#lookup input:focus-visible,#lookup summary:focus-visible,#story .fact:focus) {outline:2px solid var(--pen);outline-offset:2px}
+  html[data-saig-tone] #story .fact:focus {background:var(--mark)}
   html[data-saig-tone] .qa {border-left:1px solid var(--rule);padding-left:28px;align-self:start}
   html[data-saig-tone] :is(.heading,.directory,.answer-row) {gap:10px}
   html[data-saig-tone] .heading svg {color:var(--pen)}
@@ -312,6 +327,8 @@ html[lang=en] .building-button strong{font-size:13px}
     html[data-saig-tone] .columns {grid-template-columns:minmax(0,1fr) 330px}
   }
   @media(max-width:980px) {
+    html[data-saig-tone] .top .brand small {display:none}
+    html[data-saig-tone] .top .tools {gap:10px}
     html[data-saig-tone] main.wrap {padding-top:0}
     html[data-saig-tone] .mobile-row {margin:0;gap:12px;min-height:60px}
     html[data-saig-tone] .mobile-row label {max-width:none;flex:1 1 auto;min-height:44px;padding:8px 24px;cursor:pointer;color:var(--pen)}

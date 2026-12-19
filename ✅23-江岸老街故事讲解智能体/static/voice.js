@@ -83,6 +83,7 @@ export function speak(button, facts, lang) {
     if (generation !== token || fallback) return;
     fallback = true;
     window.speechSynthesis?.cancel();
+    if (!['127.0.0.1','localhost'].includes(location.hostname)) return finish(true);
     audio.src = '/api/voice?' + new URLSearchParams({lang, ids});
     audio.onplaying = () => feedback(en ? 'Playing local narration' : '正在播放本机合成讲解');
     audio.onended = () => finish();

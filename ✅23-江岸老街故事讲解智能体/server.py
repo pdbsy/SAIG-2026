@@ -23,6 +23,10 @@ class LocalServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(12)
+
     def send_bytes(self, status, body, mime, headers=None):
         self.send_response(status)
         self.send_header("Content-Type", mime)
@@ -69,14 +73,14 @@ class Handler(BaseHTTPRequestHandler):
         routes["/capture.js"] = ("capture.js", "application/javascript; charset=utf-8")
         routes["/street.svg"] = ("street.svg", "image/svg+xml")
         routes["/voice.js"] = ("voice.js", "application/javascript; charset=utf-8")
-        documents = {"/guide":"一页使用说明.html","/sources":"出处清单.html"}
+        documents = {"/guide":"guide.html","/sources":"sources.html"}
         if path in documents:
             # Offline copies hide the return action and keep sibling files linked.
             # Served copies resolve relative to this server, including a hub port.
             page = (STATIC.parent / documents[path]).read_text(encoding="utf-8")
             page = page.replace('"./static/', '"./')
             page = page.replace("data-guide-home hidden", "data-guide-home")
-            page = page.replace('href="出处清单.html"', 'href="./sources"')
+            page = page.replace('href="sources.html"', 'href="./sources"')
             self.send_bytes(200, page.encode("utf-8"), "text/html; charset=utf-8")
         elif path in routes:
             filename, mime = routes[path]
@@ -135,7 +139,15 @@ class Handler(BaseHTTPRequestHandler):
         if urlsplit(self.path).path != "/api/ask":
             self.send_json(404, {"error": "接口不存在"})
             return
-        if self.headers.get_content_type() != "application/json" or self.headers.get("Sec-Fetch-Site") == "cross-site":
+        host = self.headers.get("Host")
+        port = self.server.server_port
+        if (host not in (f"127.0.0.1:{port}", f"localhost:{port}")
+                or len(self.headers.get_all("Host", [])) != 1
+                or self.headers.get_all("Origin", []) not in ([], [f"http://{host}"])
+                or self.headers.get("Sec-Fetch-Site", "same-origin") != "same-origin"):
+            return self.send_json(403, {"error":"请从导览页发起提问"})
+        if (self.headers.get_content_type() != "application/json" or self.headers.get("Transfer-Encoding")
+                or len(self.headers.get_all("Content-Length", [])) != 1):
             self.send_json(400, {"error":"请从导览页发起提问"})
             return
         try:
@@ -143,7 +155,9 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < length <= 4096:
                 raise ValueError()
             request = json.loads(self.rfile.read(length))
-            if not isinstance(request, dict):
+            if (not isinstance(request, dict)
+                    or set(request) - {"question","building","language","mode","previous"}
+                    or (request.get("previous") is not None and not isinstance(request["previous"],str))):
                 raise ValueError()
             building_id = request.get("building")
             mode = request.get("mode", "cloud" if cloud.enabled() else "demo")
@@ -177,9 +191,10 @@ class Handler(BaseHTTPRequestHandler):
                     answer["mode"] = "cloud"
                     answer["model"] = cloud.MODEL
                 except cloud.CloudError as error:
-                    answer["notice"] = str(error)
+                    self.send_json(502, {"error": "云端讲解失败，请重试。可继续浏览史料及出处。"})
+                    return
             self.send_json(200, answer)
-        except (ValueError, TypeError, UnicodeError):
+        except (ValueError, TypeError, UnicodeError, RecursionError, TimeoutError):
             self.send_json(400, {"error": "请求格式有误"})
 
     def log_message(self, format, *args):

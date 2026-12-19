@@ -8,7 +8,9 @@ from catalog import BUILDINGS
 from place_names import READINGS
 
 ENDPOINT = "https://llm.markyin.com/v1/chat/completions"
-MODEL = "qwen4-max"
+MODEL = os.environ.get("SAIG_TEXT_MODEL","qwen3.8-flash")
+if MODEL not in ("qwen3.8-flash","qwen4-max"):
+    raise ValueError("请选择支持的模型")
 
 class CloudError(Exception):
     """A generic, safe error for browser display."""

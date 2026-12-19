@@ -69,7 +69,7 @@
         <h2><svg><use href="#i-bubble"/></svg><span id="qa-title">问问导览员</span></h2>
       </div>
       <p id="guide-info"></p>
-      <form id="ask-form">
+      <form id="ask-form" autocomplete="off">
         <div class="compose">
           <textarea id="question" aria-describedby="guide-info notice" rows="2" maxlength="250" aria-label="提问" placeholder="关于巴公房子，你想知道什么？"></textarea>
           <div class="actions">
@@ -93,6 +93,18 @@
     </section>
     <section class="panel reading" id="reading" tabindex="-1" aria-labelledby="story-title">
       <div class="heading"><h2><svg><use href="#i-book"/></svg><span id="story-title">老街故事</span></h2><span id="fact-count"></span></div>
+      <details id="lookup">
+        <summary>查史实与导出出处</summary>
+        <div class="lookup-fields">
+          <select id="lookup-scope"><option value="all">全部建筑</option><option value="current">当前建筑</option></select>
+          <input type="search" id="lookup-text" maxlength="120" autocomplete="off">
+        </div>
+        <div class="lookup-tools">
+          <span id="lookup-count" role="status"></span>
+          <button type="button" id="lookup-export" disabled>导出 CSV</button>
+        </div>
+        <div id="lookup-results"></div>
+      </details>
       <div id="story"></div>
       <div class="story-actions">
         <button id="expand-story" aria-controls="story" aria-expanded="false"></button>

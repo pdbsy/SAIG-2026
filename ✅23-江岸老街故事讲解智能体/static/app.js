@@ -3,6 +3,8 @@ import {speak, stopSpeech, dictate, stopInput, setupInput} from './voice.js';
 const el = id => document.getElementById(id);
 const state = {sites: [], site:null, lang:'zh', expanded:false, answer:null, question:'', batch:0, revision:0, cloud:false};
 const drafts = new Map();
+const hosted=!['127.0.0.1','localhost'].includes(location.hostname);
+let pending=null;
 const tr = (zh, en) => state.lang === 'zh' ? zh : en;
 const prompts = {
   year:['哪年建成的？','When was it built?'],
@@ -142,6 +144,65 @@ function renderStory() {
     tr('再看 '+remaining+' 条史实','Show '+remaining+' more')),icon('next'));
   el('expand-story').setAttribute('aria-expanded',String(state.expanded));
 }
+// Search the reviewed bilingual catalogue only. Queries, drafts and audio never enter the export.
+function renderLookup() {
+  const scope=el('lookup-scope'), field=el('lookup-text'), download=el('lookup-export');
+  el('lookup').querySelector('summary').textContent=tr('查史实与导出出处','Find facts and export sources');
+  scope.setAttribute('aria-label',tr('检索范围','Search scope'));
+  scope.options[0].text=tr('全部建筑','All sites');
+  scope.options[1].text=tr('当前建筑','This site');
+  field.placeholder=tr('搜楼名、史实或编号','Building, fact or ID');
+  field.setAttribute('aria-label',field.placeholder);
+  download.textContent=tr('导出 CSV','Export CSV');
+  const results=el('lookup-results');
+  results.replaceChildren();
+  if (!el('lookup').open) return;
+  const terms=field.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const sites=scope.value==='current'?[state.site]:state.sites;
+  const matches=[];
+  for (const site of sites) {
+    const location=[site.zh,site.en,site.zone,routes[site.id],...site.aliases];
+    for (const fact of site.facts) {
+      const ref=fact.reference;
+      const row=[site.zh,site.en,fact.id,fact.zh,fact.en,ref.id,ref.title,ref.publisher,ref.date,fact.locator];
+      const searchText=[...location,...row].join(' ').toLowerCase();
+      if(!terms.every(term=>searchText.includes(term))) continue;
+      matches.push([...row,ref.url]);
+      if(!terms.length) continue;
+      const jump=node('button');
+      jump.type='button';
+      jump.append(node('strong',site[state.lang]+' · '+fact.id),node('span',fact[state.lang]));
+      jump.onclick=()=>{
+        el('lookup').open=false;
+        if (site.id!==state.site.id) choose(site.id);
+        else stopSpeech();
+        state.expanded=true;
+        renderStory();
+        const target=el('story').querySelector('[data-id="'+fact.id+'"]');
+        target.tabIndex=-1;
+        target.focus({preventScroll:true});
+        target.scrollIntoView({block:'center'});
+      };
+      results.append(jump);
+    }
+  }
+  el('lookup-count').textContent=matches.length
+    ? tr(matches.length+' 条 · 本地检索',matches.length+' matched locally')
+    : tr('无匹配，请换关键词或范围','No match. Try another term or scope.');
+  download.disabled=!matches.length;
+  download.onclick=()=>{
+    const header=['建筑','Building','史实编号','中文史实','English','来源编号','原文题名','发布机构','发布日期','原文定位','原文链接'];
+    const csv=[header,...matches].map(row=>row.map(cell=>'"'+cell.replaceAll('"','""')+'"').join(',')).join('\r\n');
+    const link=document.createElement('a');
+    link.download='江岸拾遗-'+(scope.value==='current'?state.site.zh:'全部建筑')+'-'+matches.length+'条出处.csv';
+    link.href=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}));
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+  };
+}
+el('lookup').ontoggle=el('lookup-text').oninput=el('lookup-scope').onchange=()=>{
+  if(state.site) renderLookup();
+};
 function renderPrompts() {
   const site=state.site;
   const items=site.facts.map(f=>prompts[f.id]||prompts[f.topic]);
@@ -169,7 +230,7 @@ function renderAnswer() {
     const sentences=reply.clarification ? [...reply.facts,{id:reply.clarificationId,...reply.clarification}] : reply.facts;
     speak(listen,sentences,state.lang);
   };
-  head.append(node('span',state.site[state.lang]+' · '+(reply.mode==='cloud'?'Qwen4 Max':tr('本地问答','Local guide'))),listen);
+  head.append(node('span',state.site[state.lang]+' · '+(reply.mode==='cloud'?'Qwen':tr('资料库问答','Catalogue'))),listen);
   container.append(head,node('p',state.question,'answer-question'));
   if(reply.nameCorrection) {
     const {original,name}=reply.nameCorrection;
@@ -226,13 +287,18 @@ function render() {
   el('question').placeholder=tr('关于'+site.zh+'，你想知道什么？','What would you like to know?');
   el('footnote').textContent=tr('史实据公开资料整理，示例问句为虚构场景。英文为项目译文。','Public historical sources · Sample questions · English translations by the project');
   el('manual').textContent=tr('使用说明 ↗','How to use ↗');
-  el('guide-info').textContent=state.cloud
-    ? tr('Qwen4 Max 可按读音核对楼名。提问原文和录音留在本机。','Qwen4 Max can check place names by pronunciation. Your question and audio stay on this device.')
-    : tr('本地演示 · 可换楼提问或继续追问。','Local demo · Name another building or ask about this one.');
-  renderList();renderStory();renderPrompts();renderAnswer();
+  el('guide-info').textContent=hosted
+    ? tr('文字问题将发往本站导览服务，请勿填写个人信息。'+(state.cloud?'Qwen 仅接收公开史实与楼名。':'本站按资料库匹配。'),
+      'Questions go to this site. Avoid private details. '+(state.cloud?'Qwen receives only public facts and place names.':'Answers use the catalogue.'))
+    : state.cloud
+    ? tr('Qwen 可按读音核对楼名。提问原文和录音留在本机。','Qwen can check place names by pronunciation. Your question and audio stay on this device.')
+    : tr('本地资料检索 · 可换楼提问或继续追问。','Catalogue search · Name another building or ask about this one.');
+  renderList();renderStory();renderPrompts();renderAnswer();renderLookup();
 }
 function clearPending() {
   state.revision++;
+  pending?.abort();
+  pending=null;
   el('question').removeAttribute('aria-invalid');
   el('ask').disabled=false;
   el('speak-input').disabled=el('choose-audio').disabled=false;
@@ -253,6 +319,9 @@ function choose(id) {
 }
 function reset() {
   if(!state.sites.length) return location.reload();
+  el('lookup').open=false;
+  el('lookup-text').value='';
+  el('lookup-scope').value='all';
   state.lang='zh';
   drafts.clear();
   el('question').value='';
@@ -282,17 +351,26 @@ async function ask(sample) {
   render();
   if(sample && matchMedia('(pointer:fine)').matches) el('question').focus({preventScroll:true});
   notice(tr('正在查找出处并整理回答…','Checking sources and preparing an answer…'));
+  const controller=new AbortController();
+  pending=controller;
+  const timer=setTimeout(()=>controller.abort(),25000);
   try {
     const response=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},
+      signal:controller.signal,redirect:'error',
       body:JSON.stringify({building:state.site.id,question,previous,language:state.lang})});
     const data=await response.json();
     if (token!==state.revision)return;
     if (!response.ok) return notice(data.error||tr('问答失败，请重试。','Please try again.'));
+    const next=state.sites.find(b=>b.id===data.building);
+    if(!next||!Array.isArray(data.facts)||!['answered','unknown'].includes(data.status)
+      ||(data.status==='answered')!==Boolean(data.facts.length)
+      ||!data.facts.every(fact=>next.facts.some(known=>known.id===fact.id)))throw Error('Invalid catalogue reply');
+    data.facts=data.facts.map(fact=>next.facts.find(known=>known.id===fact.id));
     if (!sample && el('question').value.trim()===question) el('question').value='';
     drafts.set(submittedSite.id,el('question').value);
     if (data.building!==state.site.id) {
       el('question').value=drafts.get(data.building)||'';
-      state.site=state.sites.find(b=>b.id===data.building);
+      state.site=next;
       state.expanded=false;
       state.batch=0;
     }
@@ -302,9 +380,15 @@ async function ask(sample) {
     const rect=el('answer').getBoundingClientRect();
     if(rect.bottom>innerHeight||rect.top<0) el('answer').scrollIntoView({block:'nearest'});
   } catch {
-    if(token===state.revision) notice(tr('连接失败，请检查本机服务后重试。','Connection failed. Check the local server.'));
+    if(token===state.revision) notice(controller.signal.aborted
+      ? tr('问答超时，请重试或查阅下方史实。','Request timed out. Retry or search the catalogue.')
+      : tr('暂时无法获取可靠答复，请重试或查阅史实。','Unable to verify an answer. Retry or search the catalogue.'));
   } finally {
-    if(token===state.revision) el('ask').disabled=el('speak-input').disabled=el('choose-audio').disabled=false;
+    clearTimeout(timer);
+    if(token===state.revision){
+      pending=null;
+      el('ask').disabled=el('speak-input').disabled=el('choose-audio').disabled=false;
+    }
   }
 }
 el('ask-form').onsubmit=event=>{event.preventDefault();ask();};
@@ -360,7 +444,10 @@ document.addEventListener('keydown',event=>{
     stopInput();
   }
 });
-window.addEventListener('pagehide',stopInput);
+window.addEventListener('pagehide',()=>{
+  if(hosted && state.site)reset();
+  else stopInput();
+});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stopInput();});
 async function init() {
   try {
