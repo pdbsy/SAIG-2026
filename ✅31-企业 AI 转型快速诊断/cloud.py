@@ -33,9 +33,13 @@ class CloudError(Exception):
     pass
 
 
+def api_key():
+    return os.getenv("SAIG31_API_KEY", "").strip() or os.getenv("SAIG_API_KEY", "").strip()
+
+
 def ready():
-    return (os.getenv("SAIG_CLOUD_ENABLED")=="1" and os.getenv("SAIG_MODEL", MODEL)==MODEL
-            and bool(os.getenv("SAIG_API_KEY","").strip()))
+    return (os.getenv("SAIG_CLOUD_ENABLED","1")=="1" and os.getenv("SAIG_MODEL", MODEL)==MODEL
+            and bool(api_key()))
 
 
 def request_body(report):
@@ -55,7 +59,9 @@ def request_body(report):
 
 
 def transmit(body, *, timeout=TIMEOUT):
-    key = os.environ["SAIG_API_KEY"].strip()
+    key = api_key()
+    if not key:
+        raise CloudError("请在服务端配置模型授权后重试。")
     conn = http.client.HTTPSConnection(HOST, timeout=timeout)
     try:
         conn.request("POST", PATH, body, {"Content-Type":"application/json","Authorization":"Bearer "+key})
@@ -146,7 +152,7 @@ def check_sources(report, summary, details):
 
 def personalize(report, send=transmit):
     if not ready():
-        raise CloudError("当前为本地演示，未启用 Qwen4-Max 云端授权。")
+        raise CloudError("Qwen4-Max 云端授权尚未配置，请检查后重试。")
     if not BUSY.acquire(blocking=False):
         raise CloudError("已有诊断在进行，请稍后再试。")
     try:
@@ -157,7 +163,7 @@ def personalize(report, send=transmit):
     except (OSError, http.client.HTTPException):
         raise CloudError("暂时无法连接比赛接口或请求超时。") from None
     except (TypeError, ValueError, KeyError, IndexError, RecursionError):
-        raise CloudError("模型输出未通过格式或内容校验，请重试或改用本地演示。") from None
+        raise CloudError("模型输出未通过格式或内容校验，请核对输入后重试。") from None
     finally:
         BUSY.release()
 

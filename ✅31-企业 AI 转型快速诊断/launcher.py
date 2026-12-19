@@ -1,14 +1,12 @@
 """Start one loopback-only application. No installation, remote probes or child servers."""
 import argparse
 import errno
-import getpass
 import http.client
 import os
 from pathlib import Path
 import platform
 import sys
 import threading
-import warnings
 import subprocess
 
 ROOT = Path(__file__).resolve().parent
@@ -49,36 +47,26 @@ HOST = "127.0.0.1"
 
 
 def configure(args):
-    if args.offline:
-        for name in KEYS:
-            os.environ.pop(name, None)
+    if args.check:
+        return
+    value = (os.getenv("SAIG31_API_KEY") or os.getenv("SAIG_API_KEY", "")).strip()
+    if value:
+        os.environ["SAIG_API_KEY"] = value
+    else:
+        os.environ.pop("SAIG_API_KEY", None)
     for name in KEYS:
-        value = os.getenv(name, "").strip()
-        if value and (not value.isascii() or not value.isprintable() or " " in value):
-            raise ValueError(f"{name} 格式异常，请清除空白和非英文字符。")
-        if value:
-            os.environ[name] = value
+        supplied = os.getenv(name, "").strip()
+        if supplied and (not supplied.isascii() or not supplied.isprintable() or " " in supplied):
+            raise ValueError(f"{name} 格式异常，请清除空白后重启。")
+        if supplied:
+            os.environ[name] = supplied
         else:
             os.environ.pop(name, None)
-    if not any(os.getenv(k) for k in KEYS) and not (args.check or args.offline):
-        if sys.stdin.isatty() and sys.stderr.isatty():
-            print("云端仅限 llm.markyin.com，使用可能计费。仅输入自己的授权，关闭后不保存。")
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", getpass.GetPassWarning)
-                try:
-                    value = getpass.getpass("API Key（隐藏输入，直接回车跳过云端） ").strip()
-                except (EOFError, getpass.GetPassWarning, OSError):
-                    value = ""
-                    print("终端不支持安全输入，已跳过。")
-            if value:
-                if not value.isascii() or not value.isprintable() or " " in value:
-                    raise ValueError("授权格式异常，请重新启动并检查输入。")
-                os.environ["SAIG_API_KEY"] = value
     enabled = any(os.getenv(k) for k in KEYS)
     os.environ["SAIG_CLOUD_ENABLED"] = "1" if enabled else "0"
-    print("云端授权仅检查是否提供，启动不发起推理。")
+    print("云端授权仅检查服务端配置，启动不调用模型。")
     if not enabled:
-        print("未配置 API Key，仍可使用本地问卷和试算，动态访谈不可用。如需云端，请重新双击启动并输入授权。")
+        print("未配置 API Key。请在服务端配置比赛授权并重启，再使用模型功能。")
 
 
 def check():
@@ -98,7 +86,7 @@ def create(server, port):
 
 def open_pages(urls):
     # Browser helper processes must never inherit application credentials.
-    env = {k: v for k, v in os.environ.items() if not k.startswith("SAIG_")}
+    env = {k: v for k, v in os.environ.items() if not k.startswith("SAIG")}
     for url in urls:
         try:
             result = subprocess.run(
@@ -115,7 +103,6 @@ def open_pages(urls):
 def main():
     parser = argparse.ArgumentParser(description="企业 AI 转型快速诊断")
     parser.add_argument("--check", action="store_true", help="仅检查环境，不启动、不联网")
-    parser.add_argument("--offline", action="store_true", help="忽略云端授权并跳过输入")
     parser.add_argument("--no-browser", action="store_true", help="不打开浏览器")
     def port_number(value):
         if not value.isascii() or not value.isdigit() or len(value) > 5:
@@ -133,7 +120,7 @@ def main():
     configure(args)
     server = check()
     if args.check:
-        print("基础环境检查通过。可选模型仅检查文件，不加载权重。")
+        print("基础环境检查通过。未发起模型请求。")
         return
     try:
         site = create(server, args.port)

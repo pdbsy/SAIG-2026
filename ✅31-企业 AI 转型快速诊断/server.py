@@ -35,6 +35,9 @@ def encode(obj):
 
 
 class Site(ThreadingHTTPServer):
+    # Allow concurrent first loads from the desktop and phone pages.
+    request_queue_size = 32
+
     def __init__(self, port):
         self.signatures=deque(maxlen=256)
         self.lock=threading.Lock()
@@ -130,12 +133,10 @@ class Handler(BaseHTTPRequestHandler):
                 except ValueError as exc:
                     return self.error(400,str(exc))
             else:
-                if body.get("mode")=="cloud":
-                    return self.error(400,"请刷新页面，使用本次动态访谈生成方案。")
-                if set(body)!={"answers","mode"} or body["mode"]!="demo":
-                    raise ValueError
+                if set(body)!={"answers","mode"} or body["mode"]!="cloud":
+                    return self.error(400,"新报告需要 Qwen4-Max 模型生成。")
                 try:
-                    report=plan(body["answers"])
+                    report=cloud.personalize(plan(body["answers"]))
                 except ValueError as exc:
                     return self.error(400,str(exc))
             raw=encode(report)
@@ -154,7 +155,7 @@ if __name__=="__main__":
     p=argparse.ArgumentParser(description="企业 AI 转型快速诊断")
     p.add_argument("--port",type=int,default=8731)
     with Site(p.parse_args().port) as server:
-        print(f"企业 AI 转型快速诊断  http://127.0.0.1:{server.server_port}/  "+("云端可选" if cloud.ready() else "本地演示"),flush=True)
+        print(f"企业 AI 转型快速诊断  http://127.0.0.1:{server.server_port}/  "+("模型已配置" if cloud.ready() else "模型授权待配置"),flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

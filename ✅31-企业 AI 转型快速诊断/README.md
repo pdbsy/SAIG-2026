@@ -4,13 +4,13 @@
 
 [快速启动](#start) · [操作示例](#walk) · [依赖与模型](#deps) · [API 配置](#cloud) · [架构与接口](#design) · [数据与边界](#privacy) · [验收与排错](#test) · [停止与清理](#stop)
 
-> 本地问卷、回放、试算和报告导出无需联网。自由输入的动态访谈需模型授权。页面会区分回放、本地规则评分和云端初评。
+> 预置问卷查看、既有历史报告回放、确定性试算和报告导出无需联网。动态访谈和任何新诊断报告都使用 Qwen4-Max，规则计算负责复核与费用估算。
 
 ## 使用场景与设计
 
 “想上 AI”经常掩盖实际问题。以原料商行临时改量为例，仓库按旧单拣货，先要明确变更记录在哪里、由谁核对，再判断是否需要自动化。
 
-- 动态访谈接收自由描述，最多追问十轮。无授权可独立走完六家虚构企业的规则问卷，另有展会押金案例回放。
+- 动态访谈接收自由描述，最多追问十轮。可核对六家虚构企业的问卷并使用模型生成新诊断，另可查看静态报告及展会押金案例回放。
 - 同一业务断点对应三种备选方案。报告分别展示评分依据、实施步骤、人工复核与验收边界。
 - 单独调节元/人日和预算上限。用 CSV 保留试算结果，HTML 报告保留原始口径，两者可以对照。
 
@@ -18,7 +18,7 @@
 ## Quick Start 快速启动
 
 1. 完整解压 `✅31-Enterprise-AI-Diagnosis.zip` 到可写目录。在 GitHub 整仓下载中，进入 `31-企业 AI 转型快速诊断` 或完成标记版 `✅31-企业 AI 转型快速诊断`，以包含 [launcher.py](launcher.py) 的目录为准。不要直接双击 HTML。
-2. 安装 [Python 3.11 或更高版本](https://www.python.org/downloads/)，打开下列对应脚本。如需云端，在终端的隐藏提示中输入自己的 API Key。直接回车跳过，输入时没有字符回显。
+2. 安装 [Python 3.11 或更高版本](https://www.python.org/downloads/)，打开下列对应脚本。云端操作使用服务端环境中的 `SAIG31_API_KEY`，未设置时使用 `SAIG_API_KEY`。缺少授权时仍可进入页面，模型操作会提示配置后重试。
 3. 保持终端打开。服务只监听本机，逐页检查成功后打开浏览器。端口冲突会自动改用空闲端口，以终端实际地址为准。
 
 | 页面 | 默认地址 |
@@ -49,7 +49,7 @@ chmod +x Start.command
 
 ```sh
 python3 -B -X utf8 launcher.py --check
-python3 -B -X utf8 launcher.py --offline --no-browser --port 8731
+python3 -B -X utf8 launcher.py --no-browser --port 8731
 ```
 
 <a id="walk"></a>
@@ -57,9 +57,9 @@ python3 -B -X utf8 launcher.py --offline --no-browser --port 8731
 
 以下五张截图来自独立版浏览器，使用虚构数据与本地功能。点击图片可放大查看。
 
-**1.** 打开首页。无授权时选择本地演示中的「麦穗原料商行」。
+**1.** 打开首页。选择虚构案例中的「麦穗原料商行」。
 
-![打开首页。无授权时选择本地演示中的「麦穗原料商行」。](docs/screenshots/01-interview.png)
+![打开首页。选择虚构案例中的「麦穗原料商行」。](docs/screenshots/01-interview.png)
 
 **2.** 核对七项现场信息和三项决策偏好，可逐行返回修改。
 
@@ -90,23 +90,23 @@ python3 -B -X utf8 launcher.py --offline --no-browser --port 8731
 | AF Crayon Hand | 0.5 | 是 | 界面手写字体 | [随包提供](static/AF-Crayon-NOTICE.txt) | 否 | OFL | 否 | 缺文件时请重新解压 |
 | Python 第三方库、JS 第三方包 | 基础版无 | 否 | 标准库与原生 JS | 无需 pip 或前端构建 | 否 | 否 | 否 | 无影响 |
 | Node.js、npm、Playwright | 仅开发测试 | 否 | 可选浏览器自动化 | [Node.js LTS](https://nodejs.org/) 自带 npm，另装 [Playwright](https://playwright.dev/) | 安装时 | 否 | 否 | 不影响网页 |
-| 云端文本模型 | 见下表 | 否 | 按需推理 | [比赛网关](https://llm.markyin.com/v1) 自备授权 | 是 | 是 | 可能 | 仅限本地功能 |
+| 云端文本模型 | 见下表 | 新诊断与访谈必需 | 生成与核对 | [比赛网关](https://llm.markyin.com/v1) 自备授权 | 是 | 是 | 可能 | 仅限本地功能 |
 | 视觉识别、图片编辑、图片生成 API | 不适用 | 否 | 未使用 | 无需配置 | 否 | 否 | 否 | 无影响 |
 | 地图 API、定位、摄像头 | 不适用 | 否 | 未使用 | 无需授权 | 否 | 否 | 否 | 无影响 |
 | 第三方图片、外链资源 | 基础版无 | 否 | 网页资源随包提供 | 无需下载素材 | 否 | 否 | 否 | 无影响 |
 | 语音识别、语音合成和麦克风 | 不适用 | 否 | 未使用 | 无需配置 | 否 | 否 | 否 | 无影响 |
 | GPU、Apple Silicon | 无要求 | 否 | 基础功能走 CPU | 无需安装 | 否 | 否 | 否 | 无影响 |
 | CUDA、MPS | 不适用 | 否 | 无需单独后端 | 无需配置 | 否 | 否 | 否 | 无影响 |
-| 本地模型 | 无 | 否 | 规则问卷无需权重 | 无需安装 | 否 | 否 | 否 | 不影响试算 |
+| 本地模型 | 无 | 否 | 结构化问卷与试算 | 无需安装 | 否 | 否 | 否 | 不影响试算 |
 
 
 
 <a id="cloud"></a>
 ## API 配置与第三方服务
 
-设置 `SAIG_API_KEY` 或按启动提示输入。启动器管理 `SAIG_CLOUD_ENABLED`，`SAIG_MODEL` 留空或设为 `qwen4-max`。输入开场描述，逐次确认发送，最终再确认生成报告。服务中断后可在页面检查连接并重试。
+配置 `SAIG31_API_KEY` 或通用 `SAIG_API_KEY`。启动器管理 `SAIG_CLOUD_ENABLED`，`SAIG_MODEL` 留空或设为 `qwen4-max`。输入开场描述，逐次确认发送，最终再确认生成报告。服务中断后可在页面检查连接并重试。
 
-云端只连接固定比赛网关，密钥只从服务端环境或隐藏输入获得。启动器不写入文件。不要把密钥放到网页、命令参数、脚本或截图。自定义供应商地址不受支持。启动成功只表示本地服务就绪，具体模型权限和收费以服务方为准。
+云端只连接固定比赛网关，密钥只从服务端环境获得。启动器不写入文件。不要把密钥放到网页、命令参数、脚本或截图。自定义供应商地址不受支持。启动成功只表示本地服务就绪，具体模型权限和收费以服务方为准。
 
 | 用途 | 接口 | 条件与调用量 |
 |---|---|---|
@@ -136,7 +136,7 @@ flowchart LR
 | `GET /api/config` | 返回 questions、samples、回放和 cloudAvailable |
 | `GET /examples/{id}` | 按样例编号获取 HTML，展会案例使用 exhibition |
 | `POST /api/dialogue` | mode 为 cloud，dialogue 含 opening 和 turns，返回追问或核对阶段 |
-| `POST /api/report` | demo 接收 answers，cloud 接收 dialogue 和可选 searchPrices。返回三项方案 |
+| `POST /api/report` | mode 为 cloud。接收已核对的 answers，或 dialogue 和可选 searchPrices。生成三项方案需要 Qwen4-Max。 |
 | `POST /api/download` | 传入原始 report，返回 HTML。报告变化或摘要失效时返回 409 |
 
 <a id="privacy"></a>

@@ -121,7 +121,7 @@ function samplePage(samples) {
   const docs = samples.filter(s => s.preview === '/examples/' + s.id);
   const previews = docs.length ? el('section', 'previews',
     el('h3', '', '查看已生成的报告'),
-    el('small', '', '虚构样例 · 本地生成，不消耗模型额度'),
+    el('small', '', '虚构样例 · 核对回答后使用 Qwen4-Max 生成方案'),
     el('div', '', ...docs.map(s => {
       const link = el('a', '', s.name, icon('arrow'));
       link.href = s.preview;
@@ -143,13 +143,13 @@ function showSamples(group = 0) {
       groups.append(button('', () => choose(i), label)));
   }
   choose(group);
-  modal('选择虚构样例', el('p', 'help', '可在本地生成诊断，或查看已生成的样例报告。'), groups, body);
+  modal('选择虚构样例', el('p', 'help', '新诊断使用 Qwen4-Max。也可查看已生成的样例报告。'), groups, body);
 }
 // Recorded example only. Never mixed into an owner's live dialogue.
 function replayInterview() {
   const {dialogue, responses}=config.replay;
   const body=el('section','case-step');
-  const link=el('a','primary','看三个方案',icon('arrow'));
+  const link=el('a','quiet','查看历史报告（回放）',icon('arrow'));
   Object.assign(link,{href:'/examples/exhibition',target:'_blank',rel:'noopener noreferrer'});
   const go=i=>{
     const turn=dialogue.turns[i];
@@ -168,7 +168,7 @@ function replayInterview() {
     dialog.scrollTop=0;
     next.focus({preventScroll:true});
   };
-  modal('展会押金为什么迟迟没退？',el('p','help','虚构企业 · '+config.model+' 实测问答 · 方案为本地改编'),body);
+  modal('展会押金为什么迟迟没退？',el('p','help','历史案例 · '+config.model+' 实测问答回放 · 历史报告'),body);
   go(0);
 }
 // The live interview has no questionnaire or answer choices. Each prompt is returned by the gateway.
@@ -329,7 +329,7 @@ function connectionHelp() {
         return;
       }
       if(!next.cloudAvailable) {
-        status.textContent='本机服务可用，云端访谈尚未启用。';
+        status.textContent='本机服务可用。请在服务端配置 Qwen4-Max 授权后重启。';
         return;
       }
       config=next;
@@ -346,14 +346,14 @@ function connectionHelp() {
   const port=location.port && location.port!=='8731' ? ' --port '+location.port : '';
   return el('section','connection-help',el('div','',check,status),
     el('details','',el('summary','','如何恢复本机服务？'),
-      el('p','','保持此页打开。在解压目录重新启动并输入授权，再点「检查连接」。'),
+      el('p','','保持此页打开。请在服务端设置 SAIG31_API_KEY 或 SAIG_API_KEY，重启后再点「检查连接」。'),
       el('code','','python3 -B launcher.py --no-browser'+port)));
 }
 function renderLive() {
   stage='live';
   if(config.archive){
     const intro=el('section','card live-card opening',el('h2','','选一家虚构企业，核对十项回答'),
-      el('p','help','本次试用采用本地规则，不调用云端。修改回答后生成三项方案，可单独试算开发费。'),
+      el('p','help','核对虚构回答后，由 Qwen4-Max 生成三项方案，可单独试算开发费。'),
       button('case-link',savedReports,icon('page'),'我的报告',icon('right')));
     if(config.replay)intro.append(button('case-link',replayInterview,icon('clock'),'回放展会退押金案例 · 5 问',icon('right')));
     main.replaceChildren(intro,el('section','examples',sampleList(config.samples)));
@@ -410,7 +410,7 @@ function renderLive() {
     } else {
       if(!config.cloudAvailable) {
         card.append(el('div','offline-note',
-          el('span','','云端访谈未启用，可先填写开场草稿。'),
+          el('span','','模型授权未配置，已保留开场草稿。'),
           button('link',()=>showSamples(),'选择本地样例',icon('right'))));
         if(!live.reconnect) card.append(el('details','offline-help',el('summary','','检查云端访谈连接'),connectionHelp()));
       }
@@ -421,7 +421,7 @@ function renderLive() {
   const shell=el('div','workspace live-shell',card,progressCard());
   main.replaceChildren(shell);
   if(first && !live.pending) main.append(el('section','examples',
-    el('div','sample-title',el('h3','','本地演示'),el('small','','虚构企业 · 业务现场 7 问，决策偏好 3 问 · 不消耗模型额度'),
+    el('div','sample-title',el('h3','','虚构案例'),el('small','','虚构企业 · 业务现场 7 问，决策偏好 3 问'),
       button('link more-samples',()=>showSamples(1),'更多样例',icon('right'))),sampleList()));
   if(!first && !live.pending && !done && (live.turns.length||live.opening)) {
     main.append(el('details','history card',el('summary','','查看访谈记录 · 点击可修改'),transcript()));
@@ -467,7 +467,7 @@ async function generateLive() {
   renderLive();
   try {
     const result=await api('report',{mode:'cloud',searchPrices:true,dialogue:{opening:live.opening,turns:live.turns}});
-    if(!result.adaptive || result.agents?.length!==3) throw new Error('方案内容不完整。');
+    if(result.source!=="cloud" || !result.adaptive || result.agents?.length!==3) throw new Error('方案内容不完整。');
     report=result;
   } catch(err) {
     live.reconnect=err instanceof ServiceConnectionError || err.name==='TimeoutError';
@@ -545,14 +545,14 @@ function review() {
   }));
   const groupTitle=(label,count)=>el('h3','group-title',label,el('small','',count+' 问'));
   const panel=el('section','card review',
-    el('div','intro',el('div','',el('div','eyebrow',icon('page'),'虚构样例 · 本地规则'),
-      el('h2','',sampleName+' · 试点诊断'),el('p','','选择任意一行查看原问题、修改回答。生成本地报告不消耗模型额度。')),
+    el('div','intro',el('div','',el('div','eyebrow',icon('page'),'虚构样例 · Qwen4-Max'),
+      el('h2','',sampleName+' · 试点诊断'),el('p','','选择任意一行查看原问题、修改回答。生成报告时仅提交已核对的问卷回答，可能消耗模型额度。')),
       icon('architecture')),
     el('div','review-body',el('section','',groupTitle('业务现场',7),rows(questions.slice(0,7))),
       el('section','',groupTitle('决策偏好',3),rows(questions.slice(7)),
         config.archive?null:el('div','modes',el('h3','','想试试动态追问？'),el('p','','仅将首段业务描述填入开场，其他样例选择不会带入。'),
           button('link',()=>home(answers.business),'用此事例开场',icon('next'))))),
-    el('p','error'),el('div','bottom',button('quiet',()=>home(),icon('back'),'返回'),button('primary',()=>requestReport(),icon('spark'),'生成本地报告')));
+    el('p','error'),el('div','bottom',button('quiet',()=>home(),icon('back'),'返回'),button('primary',()=>requestReport(),icon('spark'),'用 Qwen4-Max 生成报告')));
   main.append(panel);
 }
 class ServiceConnectionError extends Error {}
@@ -585,18 +585,19 @@ function errorText(err) {
 }
 async function requestReport() {
   if (busy) return;
+  if (!window.confirm('仅提交虚构、非敏感问卷内容给 Qwen4-Max 生成报告，可能消耗额度。')) return;
   message('');
   busy = true;
 
   const status = el('section', 'card pending', el('div', 'spinner'), el('h2', '', '正在生成诊断报告'),
-    el('p', 'help', '本地规则正在匹配试点流程与实施估算。'));
+    el('p', 'help', 'Qwen4-Max 正在生成诊断建议，本机核对流程与实施估算。'));
   status.setAttribute('role', 'status');
   main.replaceChildren(status);
   $('#reset').disabled = $('#examples').disabled = true;
   window.scrollTo(0, 0);
   try {
-    const result = await api('report', {answers,mode:'demo'});
-    if (result?.agents?.length !== 3 || !Array.isArray(result.profile) || !Array.isArray(result.preferences)) throw new Error('报告内容不完整，请重试。');
+    const result = await api('report', {answers,mode:'cloud'});
+    if (result?.source !== "cloud" || result?.agents?.length !== 3 || !Array.isArray(result.profile) || !Array.isArray(result.preferences)) throw new Error('报告内容不完整，请重试。');
     report = result;
     goto('report');
   } catch (err) {
