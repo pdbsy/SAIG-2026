@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>十年之后 · Mark印时间胶囊</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/local_recorder.js" defer></script>
+  <script src="/app.js" defer></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body class="home-page">
+<header class="top">
+  <a class="brand" href="/" aria-label="十年之后首页"><span class="mark">十</span><span>十年之后<small>MARK印 · 时间胶囊</small></span></a>
+  <a class="archive-link" href="/archive">
+    <svg width="23" height="23" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 5Q12 4 23 5L23 21L3 21ZM3 6L13 14L23 6M3 21L10 12M16 12L23 21"/>
+    </svg>我的信件
+  </a>
+  <div class="session">
+    <label for="identity">演示身份</label>
+    <select id="identity"><option value="">未登录</option><option value="A">本人 A</option><option value="B">他人 B</option></select>
+    <span class="local-tag"><span></span> 本机演示</span>
+  </div>
+  <saig-appearance data-saig-switch></saig-appearance>
+</header>
+<main>
+  <div class="intro">
+    <div>
+      <div class="letter-sketch" aria-hidden="true">
+        <svg width="0" height="0" viewBox="0 0 400 184" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+          <path opacity=".52" stroke-dasharray="2 6" stroke-width="1.5" d="M7 127C66 139 97 72 53 84C17 94 75 166 136 112M263 94C289 63 319 67 322 88C326 111 292 103 304 81C315 60 337 49 372 48"/>
+          <g stroke-width="2">
+            <path d="M116 82L193 24Q199 19 205 24L282 81"/>
+            <path class="sheet-fill" d="M132 105L133 42Q195 40 265 42L266 105L200 148Z"/>
+            <g class="ink-lines" stroke-width="1.9">
+              <path d="M149 63Q155 60 159 54C164 46 164 58 158 63Q156 66 165 60C171 55 166 64 171 62Q178 57 177 61C176 65 186 56 185 60Q183 63 190 61L206 60"/>
+              <path d="M148 82Q164 69 157 79C153 86 168 71 166 77C165 85 174 76 179 77C181 81 185 79 190 76Q196 72 192 78C189 84 204 71 203 76Q202 82 213 77C223 72 213 82 225 78Q232 76 246 77"/>
+              <path d="M160 96C167 95 177 83 174 90C168 102 177 94 183 92Q188 91 185 95C190 96 199 88 197 94Q202 96 210 93L229 93"/>
+              <path d="M238 66C231 61 225 56 231 52Q235 50 238 55C241 49 250 51 246 58Q244 62 238 66Z"/>
+            </g>
+            <path class="sheet-fill" d="M116 82L199 137L282 81L283 168Q204 166 117 169Z"/>
+            <path d="M118 168L176 122M221 122L282 168M321 31L321 43M315 37L327 37M92 48L92 58M87 53L97 53"/>
+            <path d="M364 45L385 33L376 56L372 48L364 45ZM372 48L385 33"/>
+          </g>
+          <path opacity=".5" d="M131 43L131 91M134 44L229 42M117 85L189 132M281 84L212 131M120 164L171 123M229 126L280 167M115 171Q170 168 282 170M114 86L116 164"/>
+        </svg>
+        <canvas id="inkDust" width="1000" height="460" hidden></canvas>
+      </div>
+      <h1 id="title" tabindex="-1">写给十年后的自己。</h1>
+      <p id="subtitle">用三分钟，留下今天。</p>
+    </div>
+    <div class="timer" id="timerBox"><span>本次用时</span><strong id="timer">00:00</strong><small id="timerHint">目标 03:00</small></div>
+  </div>
+  <div class="global-status" id="globalStatus" role="status" hidden></div>
+  <section id="archive" aria-labelledby="title" hidden>
+    <div class="archive-toolbar">
+      <h2 id="archiveCount">信件目录</h2>
+      <button id="reloadArchive" class="text-button">刷新列表</button>
+    </div>
+    <p id="archiveStatus" role="status">正在核对身份…</p>
+    <button id="enterArchive" class="primary" hidden>以本人 A 进入</button>
+    <ol id="archiveList" aria-label="密封信件" reversed></ol>
+    <template id="archiveRow">
+      <li>
+        <div class="archive-number"><strong></strong><small></small></div>
+        <span class="archive-date"></span>
+        <div class="archive-actions">
+          <a class="archive-card" href="/">信封与小卡</a>
+          <a class="archive-read" href="/">取信 →</a>
+        </div>
+      </li>
+    </template>
+    <div class="archive-end">
+      <p>后台只保存密文。请保留原浏览器数据，避免丢失解锁密钥。</p>
+      <a href="/">返回写信页 →</a>
+    </div>
+  </section>
+  <div class="workspace" id="writeWorkspace">
+    <section class="panel editor">
+      <div class="steps" role="list" aria-label="写信进度">
+        <span data-step="0" role="listitem" class="active" aria-current="step">01 问答</span><span data-step="1" role="listitem">02 核稿</span><span data-step="2" role="listitem">03 密封</span>
+      </div>
+      <div id="startPane">
+        <div class="mode-grid">
+          <button id="startBtn" class="mode-card" disabled>
+            <svg class="mode-icon" width="48" height="48" viewBox="0 0 56 56" aria-hidden="true">
+              <path opacity=".5" stroke-width="1" d="M23 50Q33 49 49 50M31 48L47 49"/>
+              <path class="pencil-trace" opacity="0" pathLength="1" stroke-width="1.7" d="M6 50Q17 40 12 50Q23 42 19 50Q24 48 30 49"/>
+              <g class="pencil">
+                <path d="M10 39L34 10Q37 6 40 8L45 12Q48 15 45 18L20 47L6 50Z M10 39L20 47 M31 14L41 22 M34 10L45 18 M15 42L36 18"/>
+                <path fill="currentColor" d="M7 49L9 45L13 48Z"/>
+                <path opacity=".5" stroke-width="1" d="M8 49L12 38L35 11M20 45L44 16"/>
+              </g>
+            </svg>
+            <strong>写下来</strong><span>文字问答</span>
+          </button>
+          <button id="speakBtn" class="mode-card" disabled>
+            <svg class="mode-icon" width="48" height="48" viewBox="0 0 56 56" aria-hidden="true">
+              <path class="sound-wave" opacity="0" d="M12 10Q8 16 12 22M44 10Q48 16 44 22"/>
+              <path class="sound-wave outer" opacity="0" d="M7 6Q0 16 7 26M49 6Q56 16 49 26"/>
+              <path d="M19 14C19 2 37 2 37 14L37 26C37 38 19 38 19 26Z M12 24C11 47 45 47 44 24 M28 41L28 50M19 50L37 50M19 17L24 17M19 22L24 22 M32 17L37 17M32 22L37 22"/>
+              <path opacity=".55" stroke-width="1" d="M20 26Q21 38 33 32M13 25Q13 40 29 40 M27 43L27 49M21 51L37 51M36 10L36 25"/>
+            </svg>
+            <strong>说出来</strong><span>麦克风问答</span>
+          </button>
+        </div>
+      </div>
+      <div id="questionPane" hidden>
+        <div id="conversation" class="conversation" role="region" aria-label="之前的问答" hidden></div>
+        <div class="question-meta"><span id="progressText"></span><span id="inputMode"></span></div>
+        <h2 id="questionText" aria-live="polite"></h2>
+        <div id="voiceControls" class="voice-controls" hidden>
+          <audio id="questionAudio" preload="auto"></audio>
+          <button id="micBtn" class="primary mic-button">🎙 开启麦克风</button>
+          <button id="readQuestionBtn" class="secondary">重听问题</button>
+          <p id="voiceStatus" class="voice-status" role="status">听完问题后直接说话，停顿时自动进入下一题。</p>
+          <label id="voiceConsentRow" class="check" hidden><input type="checkbox" id="voiceConsent"><span>允许浏览器语音服务处理非敏感或虚构语音（可能联网）。</span></label>
+        </div>
+        <label for="answer" class="sr-only">回答</label>
+        <textarea id="answer" maxlength="1000" rows="4" aria-describedby="questionText answerError" aria-keyshortcuts="Control+Enter Meta+Enter" placeholder="慢慢想，写下你想说的话……"></textarea>
+        <p class="field-error" id="answerError" role="alert" hidden></p>
+        <div class="input-meta"><span>可跳过，也可以返回修改</span><span id="answerCount">0 / 1000</span></div>
+        <div class="option-row"><button id="nextBtn" class="primary">发送回答 →</button><button id="skipBtn" class="secondary">跳过</button><button id="backBtn" class="text-button">返回修改</button></div>
+        <p id="interviewImageStatus" class="image-status" role="status" hidden></p>
+        <div class="quiet-actions"><button id="sampleBtn" class="text-button">载入虚构样例</button><button class="text-button abandon" data-abandon>放弃草稿</button></div>
+      </div>
+      <div id="reviewPane" hidden>
+        <h2>把这些话写成一封信。</h2>
+        <details class="original-details"><summary>全部原始问答</summary><div id="originals" class="originals" tabindex="0" role="region" aria-label="全部原始问答"></div></details>
+        <div class="field-row">
+          <label for="letter">你的信稿</label>
+          <button id="localDraftBtn" class="text-button" hidden>还原原话</button>
+          <button id="generateBtn" class="text-button" hidden>用 Qwen 整理</button>
+        </div>
+        <textarea id="letter" rows="6" maxlength="8000" aria-describedby="letterError"></textarea>
+        <p class="field-error" id="letterError" role="alert" hidden></p>
+        <p id="draftStatus" class="image-status" role="status" hidden></p>
+        <div class="field-row">
+          <span class="field-title" id="imageLabel">选择配图</span>
+          <button id="generateImageBtn" class="text-button" hidden>按信稿重绘</button>
+        </div>
+        <div id="imageBox" class="image-options" role="group" aria-labelledby="imageLabel">
+          <button class="image-option selected" data-art="bike" type="button" aria-pressed="true"><canvas width="400" height="180" data-illustration="bike" aria-hidden="true"></canvas><span>日落骑行</span></button>
+          <button class="image-option" data-art="field" type="button" aria-pressed="false"><canvas width="400" height="180" data-illustration="field" aria-hidden="true"></canvas><span>微风原野</span></button>
+          <button id="generatedChoice" class="image-option" data-art="qwen" type="button" aria-pressed="false">
+            <canvas id="generatedThumb" width="400" height="180" aria-hidden="true" hidden></canvas>
+            <i id="imagePlaceholder" aria-hidden="true">✦</i>
+            <span id="imageChoiceText">AI 生成</span>
+          </button>
+        </div>
+        <p id="imageStatus" class="image-status" role="status" hidden></p>
+        <button class="text-button" id="previewBtn" aria-controls="previewPanel" hidden>查看信笺预览 ↓</button>
+        <div class="option-row review-actions">
+          <button id="toSealBtn" class="primary">确认内容，封存这封信 →</button>
+          <button id="reviseBtn" class="secondary">回到问答</button>
+          <button class="text-button abandon" data-abandon>放弃草稿</button>
+        </div>
+      </div>
+      <div id="sealVisual" class="seal-visual" hidden>
+        <div id="envelopeScene" class="envelope-scene">
+          <div class="envelope-art" aria-hidden="true">
+          <div class="envelope-shadow"></div>
+          <div class="envelope-back"></div>
+          <div class="envelope-flap"></div>
+          <div class="envelope-paper-window">
+            <div class="envelope-letter">
+              <span id="sealPaperTitle">致未来的自己</span>
+              <canvas id="sealArt" width="360" height="162"></canvas>
+              <p id="sealPaperText"></p>
+              <span class="letter-signature">今天的我</span>
+            </div>
+          </div>
+          <div class="envelope-front"></div>
+          <div class="envelope-seam"></div>
+          <div class="seal-wax"><span id="sealCount">十</span></div>
+          </div>
+          <div id="envelopeCountdown" class="envelope-countdown" hidden>
+            <strong id="futureCountdown"></strong>
+            <span>距离十年后的约定</span>
+          </div>
+        </div>
+      </div>
+      <div id="sealPane" hidden>
+        <h2 id="sealTitle">把这一刻，装进信封。</h2>
+        <p id="sealStatus" class="muted" role="status">信纸正在入封……</p>
+        <div id="sealRetry" class="option-row" hidden><button id="retrySealBtn" class="primary">重试密封</button><button id="editBtn" class="secondary">返回修改</button></div>
+      </div>
+      <div id="donePane" hidden>
+        <h2>信已密封。</h2>
+        <div class="reunion"><span id="reunionDate"></span></div>
+        <p class="muted">已在本机加密保存。<a class="archive-inline" href="/archive">查看我的信件 →</a></p>
+        <div class="option-row done-actions"><button id="makeCardBtn" class="primary">生成 NFC 小卡</button><button id="newBtn" class="secondary">写另一封信</button></div>
+        <div id="nfcCardPane" hidden>
+          <canvas id="nfcCard" width="860" height="540" aria-label="NFC 时间胶囊小卡，含所选插画和日期"></canvas>
+          <p class="hint">卡面使用封信时选定的插画。模拟碰卡链接仅供本机读取。</p>
+          <label for="cardLink">NFC 模拟链接</label><div class="copy-row"><input readonly id="cardLink"><button id="copyBtn" class="secondary">复制</button></div>
+          <div class="option-row"><button id="downloadCardBtn" class="secondary">下载小卡图片</button><a id="readLink" class="primary" href="/">模拟碰卡读取 →</a></div>
+        </div>
+      </div>
+      <p class="feedback" id="feedback" role="status" hidden></p>
+      <div class="storage"><span>当前身份已密封</span><strong id="count">0</strong><span>封</span></div>
+    </section>
+    <aside class="paper-panel" id="previewPanel" aria-label="信笺预览">
+      <div class="paper-heading"><span>信笺预览</span><span class="private">仅本人可读</span><button class="text-button" id="returnBtn" hidden>返回核稿 ↑</button></div>
+      <article class="paper">
+        <div class="paper-top"><span>TIME CAPSULE</span><span>写给未来</span></div>
+        <div class="art"><canvas id="previewArt" width="800" height="360" aria-label="原创本地示意插图"></canvas></div>
+        <div class="paper-body"><p class="year" id="futureYear"></p><h2>亲爱的未来的我，</h2><p id="previewText" class="letter-text placeholder">你想在哪个时刻，与十年后的自己重逢？</p><div class="signature">今天的我 <span id="dateText"></span></div></div>
+      </article>
+      <p class="paper-caption">确认后在本机加密保存，请保留当前浏览器数据。</p>
+    </aside>
+  </div>
+  <section class="reader panel" id="reader" hidden>
+    <div class="reader-header"><div class="eyebrow">NFC 模拟读取</div><h2 id="readerTitle" tabindex="-1">正在核对身份</h2><p id="readerMessage" role="status"></p></div>
+    <div id="unlockPane" hidden><div id="legacyUnlock" hidden><label for="unlockPass">旧版信件密封口令</label><input type="password" id="unlockPass" autocomplete="off" maxlength="128"></div><button id="unlockBtn" class="primary">打开信件 →</button><p class="feedback" id="readError" role="status" hidden></p></div>
+    <article class="read-paper paper" id="openedPaper" hidden>
+      <div class="paper-top"><span>TIME CAPSULE</span><span>私密胶囊</span></div><div class="art"><canvas id="openedArt" width="800" height="360" aria-label="信件配图"></canvas></div>
+      <div class="paper-body"><p class="year" id="readYear"></p><h2>亲爱的未来的我，</h2><p class="letter-text" id="readLetter"></p><div class="signature">当时的我 <span id="readDate"></span></div></div>
+    </article>
+    <details id="readOriginalsDetails" class="original-details" hidden><summary>查看当年的全部原始问答</summary><div id="readOriginals" class="originals" tabindex="0" role="region" aria-label="当年的全部原始问答"></div></details>
+    <div class="option-row"><button class="secondary" id="lockBtn" hidden>重新上锁</button><a class="text-button" href="/archive">我的信件</a><a class="text-button" href="/">返回写信页</a></div>
+  </section>
+</main>
+<footer><span>SAIG #33 · Mark印时间胶囊</span><span>本地加密演示 · NFC 与身份模拟 · 无十年托管承诺</span></footer>
+</body>
+</html>

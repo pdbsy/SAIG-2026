@@ -1,0 +1,7 @@
+{
+  "model": "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit",
+  "speaker": "Serena",
+  "language": "Chinese",
+  "style": "像温柔而真诚的朋友面对面聊天，语速舒缓自然，轻轻停顿，提问时语气有好奇和关心，避免朗诵腔和播报腔。",
+  "source": "AI 语音合成 · 本机 MLX"
+}

@@ -1,0 +1,1660 @@
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+let baseQuestions = [];
+let followUps = [];
+let questions = [];
+let planReady = false;
+let sampleAnswers = [];
+let maxAnswer = 1000;
+let cloudAvailable = false;
+let imageAvailable = false;
+let localImageAvailable = false;
+let preparingLocalImage = false;
+const LOCAL_IMAGE_MODEL = "z-image-turbo-mflux-4bit";
+const CLOUD_IMAGE_MODEL = "qwen-image-3.0-pro";
+let generatedImage = null;
+let imageRequest = null;
+let autoImageTried = false;
+let imageError = "";
+let localImageExplicit = false;
+let draftEpoch = 0;
+let inputMode = "write";
+let recognition = null;
+let voicePreparing = false;
+let voiceAsking = false;
+let voiceStopping = false;
+let silenceTimer = null;
+let retryTimer = null;
+let voiceSession = null;
+let voiceRetryCount = 0;
+let localVoiceAvailable = false;
+let voiceSource = "本地系统合成语音";
+let localAudioContext = null;
+let voiceEpoch = 0;
+const DEVICE_MODE = "device-v2";
+const stages = ["startPane", "questionPane", "reviewPane", "sealPane", "donePane"];
+const capsuleId = /^\/c\/([0-9a-f]{32})$/.exec(location.pathname)?.[1];
+const archivePage = location.pathname === "/archive";
+let archiveEpoch = 0;
+const completedId = /^[0-9a-f]{32}$/.test(new URLSearchParams(location.search).get("sealed") || "") ? new URLSearchParams(location.search).get("sealed") : null;
+let identity = null;
+let count = 0;
+let readEpoch = 0;
+let busy = false;
+let stage = 0;
+let answers = [];
+let questionIndex = 0;
+let art = "bike";
+let usingSample = false;
+let started = 0;
+let finished = 0;
+let pending = null;
+let revealedTarget = null;
+let sealedId = null;
+let sealedDate = null;
+let sealedCover = null;
+let approvedEnvelope = null;
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const identityChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("saig33-identity") : null;
+
+async function api(path, data, signal) {
+  const options = { cache: "no-store", credentials: "same-origin", signal };
+  if (data !== undefined) Object.assign(options, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+  });
+  const response = await fetch(path, options);
+  const body = await response.json();
+  if (!response.ok) throw Object.assign(new Error(body.error || "请求失败"), { status: response.status });
+  return body;
+}
+
+function feedback(message = "", success = false, id = "feedback") {
+  const node = $(id);
+  node.hidden = !message;
+  node.textContent = message;
+  node.classList.toggle("ok", success);
+}
+function fieldMessage(id, message = "") {
+  const field = $(id);
+  const alert = $(id + "Error");
+  alert.hidden = !message;
+  alert.textContent = message;
+  if (message) {
+    field.setAttribute("aria-invalid", "true");
+    field.focus();
+    alert.scrollIntoView({block: "nearest"});
+  } else {
+    field.removeAttribute("aria-invalid");
+  }
+}
+function updateIdentity(session) {
+  identity = session.identity;
+  count = session.count;
+  $("identity").value = identity || "";
+  $("count").textContent = count;
+}
+
+// The archive never requests a letter body or opens the browser key store.
+function clearArchive(message) {
+  archiveEpoch++;
+  $("archiveList").replaceChildren();
+  $("archiveCount").textContent = "信件目录";
+  $("archiveStatus").textContent = message;
+  $("archiveStatus").hidden = false;
+  $("enterArchive").hidden = true;
+}
+async function loadArchive(session = null) {
+  clearArchive("正在核对身份…");
+  const epoch = archiveEpoch;
+  feedback("", false, "globalStatus");
+  try {
+    const current = session || await api("/api/session");
+    if (epoch !== archiveEpoch) return;
+    updateIdentity(current);
+    if (!identity) {
+      $("archiveStatus").textContent = "请用密封时的演示身份查看信件。";
+      $("enterArchive").hidden = false;
+      return;
+    }
+    const result = await api("/api/capsules");
+    if (epoch !== archiveEpoch) return;
+    if (result.identity !== identity) throw new Error("身份已变化，请刷新列表。");
+    const letters = result.letters;
+    const formatter = new Intl.DateTimeFormat("zh-CN", {
+      year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23",
+    });
+    const rows = document.createDocumentFragment();
+    letters.forEach(({id, savedAt, deviceBound}, index) => {
+      const row = $("archiveRow").content.firstElementChild.cloneNode(true);
+      const name = "第 " + (letters.length - index) + " 封";
+      row.querySelector("strong").textContent = name;
+      row.querySelector("small").textContent = "No. " + id.slice(0,8).toUpperCase();
+      row.querySelector(".archive-date").textContent = savedAt == null ? "早期信件" : formatter.format(savedAt);
+      const card = row.querySelector(".archive-card");
+      if (deviceBound) {
+        card.href = "/?sealed=" + id;
+        card.setAttribute("aria-label", name + "的信封与小卡");
+      } else {
+        card.replaceWith("旧版口令");
+      }
+      const read = row.querySelector(".archive-read");
+      read.href = "/c/" + id;
+      read.setAttribute("aria-label", "取信，" + name);
+      rows.append(row);
+    });
+    $("archiveList").replaceChildren(rows);
+    $("archiveCount").textContent = "已密封 " + letters.length + " 封";
+    $("archiveStatus").hidden = letters.length > 0;
+    $("archiveStatus").textContent = letters.length ? "" : "还没有信件。确认密封后，信就会出现在这里。";
+  } catch (error) {
+    if (epoch !== archiveEpoch) return;
+    clearArchive(error.status === 401 ? "身份已过期，请刷新列表并重新选择。" : "列表加载失败，请刷新重试。");
+  }
+}
+async function chooseIdentity(value, clear = true) {
+  if (busy) return false;
+  busy = true;
+  $("identity").disabled = true;
+  if (archivePage) clearArchive("正在切换身份…");
+  try {
+    const session = await api("/api/session", { identity: value });
+    const changed = identity !== session.identity;
+    updateIdentity(session);
+    if (archivePage) await loadArchive(session);
+    else if (changed && clear && !capsuleId) {
+      clearDraft();
+      showStage(0);
+      if (completedId && location.search) await restoreSealed(completedId);
+      else feedback("已切换身份，上一身份的未保存草稿已清除。", true, "globalStatus");
+    }
+    if (capsuleId) await checkReader();
+    if (changed) identityChannel?.postMessage("changed");
+    return true;
+  } catch (error) {
+    $("identity").value = identity || "";
+    if (archivePage) clearArchive("未能切换身份，请刷新列表。");
+    feedback(error.message, false, "globalStatus");
+    return false;
+  } finally {
+    busy = false;
+    $("identity").disabled = false;
+  }
+}
+async function syncIdentity() {
+  if (busy) return;
+  if (archivePage) return loadArchive();
+  try {
+    const session = await api("/api/session");
+    const changed = identity !== session.identity;
+    updateIdentity(session);
+    if (!changed) return;
+    if (capsuleId) await checkReader();
+    else {
+      clearDraft();
+      showStage(0);
+      feedback("身份已变化，未保存草稿已清除。", true, "globalStatus");
+    }
+  } catch (error) {
+    if (capsuleId) {
+      ++readEpoch;
+      clearReader();
+      $("readerTitle").textContent = "暂时无法核对身份";
+    }
+    feedback(error.message, false, "globalStatus");
+  }
+}
+
+function setBusy(value) {
+  busy = value;
+  $("identity").disabled = value;
+  $("editBtn").disabled = value;
+  $("retrySealBtn").disabled = value;
+  $("unlockBtn").disabled = value;
+  $("unlockPass").disabled = value;
+  $("letter").disabled = value;
+  $("toSealBtn").disabled = value;
+  $("reviseBtn").disabled = value;
+  $("localDraftBtn").disabled = value;
+  for (const button of document.querySelectorAll("[data-abandon]")) button.disabled = value;
+  syncReviewControls();
+}
+function showStage(next) {
+  const changed = stage !== next;
+  stage = next;
+  for (let i = 0; i < stages.length; i++) $(stages[i]).hidden = i !== next;
+  const step = next < 2 ? 0 : next === 2 ? 1 : 2;
+  document.querySelectorAll(".steps span").forEach((node, index) => {
+    node.classList.toggle("active", index === step);
+    if (index === step) node.setAttribute("aria-current", "step");
+    else node.removeAttribute("aria-current");
+  });
+  document.body.classList.toggle("home-page", next === 0 && !capsuleId);
+  document.body.classList.toggle("question-page", next === 1 && !capsuleId);
+  document.body.classList.toggle("review-page", next === 2 && !capsuleId);
+  document.body.classList.toggle("seal-page", next >= 3 && !capsuleId);
+  $("sealVisual").hidden = next < 3;
+  if (!capsuleId) {
+    $("title").textContent = next === 0 ? "写给十年后的自己。" : next === 1
+      ? (inputMode === "write" ? "慢慢想，慢慢写。" : "慢慢想，慢慢说。") : "给未来的一封信。";
+    const interviewHint = preparingLocalImage
+      ? "本机配图模型正在准备，现可使用两张预设插画。"
+      : localImageAvailable
+      ? "问答过半时，这台 Mac 会根据你的回答自动配图。"
+      : imageAvailable ? "问答过半后，Qwen 云端会自动根据已答文字配图。请只填写非敏感内容。"
+      : "每个问题都可以跳过，保留你真正想表达的话。";
+    $("subtitle").textContent = next === 0 ? "用三分钟，留下今天。" : next === 1 ? interviewHint : next === 2 ? "核对原话、信稿与配图，再决定是否密封。" : "把今天的自己，留给未来。";
+  }
+  feedback();
+  if (changed && next !== 1 && !capsuleId) {
+    $("title").focus({preventScroll: true});
+    window.scrollTo(0, 0);
+  }
+}
+function timerText(seconds) {
+  return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+}
+function updateTimer() {
+  const seconds = started ? Math.floor(((finished || Date.now()) - started) / 1000) : 0;
+  $("timer").textContent = timerText(seconds);
+  $("timerBox").classList.toggle("overtime", seconds > 180);
+  $("timerHint").textContent = finished ? (seconds <= 180 ? "已完成 · 3 分钟内" : "已完成 · 超过目标") : seconds > 180 ? "已超过目标，不自动保存" : "目标 03:00";
+}
+setInterval(updateTimer, 250);
+
+function setDates(created = new Date()) {
+  $("futureYear").textContent = "致 " + (created.getFullYear() + 10) + " 年";
+  $("dateText").textContent = created.toLocaleDateString("zh-CN");
+}
+function compose(entries = answers) {
+  return entries.map((answer) => answer.trim()).filter(Boolean).map((answer) =>
+    /[。！？!?…]$/.test(answer) ? answer : answer + "。").join("\n");
+}
+function refreshPreview() {
+  const body = stage >= 2 ? $("letter").value.trim() : compose();
+  $("previewText").textContent = body || (stage === 2 ? "写下信稿后，正文会出现在这里。" : "你想在哪个时刻，与十年后的自己重逢？");
+  $("previewText").classList.toggle("placeholder", !body);
+  if (art === "qwen" && generatedImage) {
+    paintImage($("previewArt"), generatedImage.canvas);
+    $("previewArt").setAttribute("aria-label", generatedImage.description || "信件配图");
+  } else {
+    drawArt($("previewArt"), art);
+    $("previewArt").setAttribute("aria-label", art === "bike" ? "日落骑行" : "微风原野");
+  }
+}
+function clearDraft() {
+  cancelVoice(true);
+  ++draftEpoch;
+  resetIllustration();
+  questions = [...baseQuestions];
+  planReady = false;
+  answers = questions.map(() => "");
+  questionIndex = 0;
+  art = "bike";
+  inputMode = "write";
+  usingSample = false;
+  started = 0;
+  finished = 0;
+  pending = null;
+  sealedId = null;
+  sealedDate = null;
+  sealedCover = null;
+  revealedTarget = null;
+  $("answer").value = "";
+  $("letter").value = "";
+  fieldMessage("answer");
+  fieldMessage("letter");
+  $("originals").replaceChildren();
+  $("conversation").replaceChildren();
+  $("voiceConsent").checked = false;
+  $("voiceConsentRow").hidden = true;
+  $("draftStatus").hidden = true;
+  syncReviewControls();
+  $("nfcCardPane").hidden = true;
+  $("makeCardBtn").textContent = "生成 NFC 小卡";
+  $("sealRetry").hidden = true;
+  $("envelopeScene").className = "envelope-scene";
+  $("envelopeCountdown").hidden = true;
+  $("futureCountdown").textContent = "";
+  $("sealPaperText").textContent = "";
+  $("sealArt").getContext("2d").clearRect(0, 0, 360, 162);
+  $("nfcCard").getContext("2d").clearRect(0, 0, 860, 540);
+  $("cardLink").value = "";
+  $("readLink").href = "/";
+  setArt("bike", false);
+  updateTimer();
+  showStage(0);
+  refreshPreview();
+}
+async function start(mode) {
+  if (busy || !questions.length) return;
+  if (mode === "write" && !identity && !(await chooseIdentity("A", false))) return;
+  clearDraft();
+  if (location.search) history.replaceState(null, "", location.pathname);
+  document.body.classList.remove("restore-prompt");
+  $("timerBox").hidden = false;
+  feedback("", false, "globalStatus");
+  inputMode = mode;
+  if (localImageAvailable) api("/api/local-image/warm", {}).catch(() => {});
+  if (mode === "voice" && localVoiceAvailable) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (AudioContext) {
+      localAudioContext = new AudioContext();
+      localAudioContext.resume().catch(() => {});
+    }
+    api("/api/local-voice/warm", {}).catch(() => {});
+  }
+  started = Date.now();
+  showQuestion(0);
+  updateTimer();
+  // Start the first audio clip in the original click event. Login may finish
+  // while the question is playing, so autoplay does not depend on fetch.
+  if (mode === "voice" && !identity) await chooseIdentity("A", false);
+}
+function showQuestion(index) {
+  if (voiceSession?.pending && index !== questionIndex) {
+    feedback("本次录音待转写，请先重试或主动跳过。");
+    return;
+  }
+  cancelVoice();
+  voiceRetryCount = 0;
+  questionIndex = index;
+  showStage(1);
+  $("questionText").textContent = questions[index];
+  renderConversation(index);
+  const total = planReady || !followUps.length ? questions.length : "5–7";
+  $("progressText").textContent = "第 " + (index + 1) + " 问 / " + total;
+  $("inputMode").textContent = inputMode === "voice" ? "语音问答" : "文字问答";
+  $("answer").value = answers[index];
+  $("nextBtn").textContent = index === questions.length - 1 ? "完成问答 →" : "发送回答 →";
+  $("skipBtn").textContent = index === questions.length - 1 ? "跳过并完成" : "跳过";
+  $("backBtn").hidden = index === 0;
+  $("voiceControls").hidden = inputMode !== "voice";
+  $("answer").placeholder = inputMode === "voice" ? "语音转写会显示在这里，也可以直接修改。" : "慢慢想，写下你想说的话……";
+  $("voiceStatus").textContent = "听完问题后直接说话，停顿时自动进入下一题。";
+  answerChanged();
+  if (inputMode === "write") $("answer").focus();
+  else readQuestion();
+}
+function renderConversation(index) {
+  const log = $("conversation");
+  log.replaceChildren();
+  log.hidden = !index;
+  if (!index) return;
+  function add(parent, text, isUser) {
+    const message = document.createElement("div");
+    message.className = "chat-message" + (isUser ? " user" : "");
+    const avatar = document.createElement("span");
+    avatar.className = "chat-avatar";
+    avatar.textContent = isUser ? "我" : "问";
+    const bubble = document.createElement("div");
+    bubble.className = "chat-bubble";
+    bubble.textContent = text;
+    message.append(avatar, bubble);
+    parent.append(message);
+  }
+  const previous = answers[index - 1].trim();
+  const compact = previous.length <= 72 && previous.split("\n").length <= 3;
+  const olderCount = compact ? index - 1 : index;
+  const older = document.createElement("details");
+  if (olderCount) {
+    const summary = document.createElement("summary");
+    summary.textContent = compact ? "回看更早的 " + olderCount + " 问" : "回看前 " + olderCount + " 问";
+    older.append(summary);
+    log.append(older);
+  }
+  for (let i = 0; i < index; i++) {
+    const parent = i < olderCount ? older : log;
+    add(parent, questions[i], false);
+    add(parent, answers[i].trim() ? answers[i] : "已跳过", true);
+  }
+}
+function answerChanged() {
+  fieldMessage("answer");
+  answers[questionIndex] = $("answer").value;
+  // A correction to an answer that inspired the picture invalidates that picture.
+  const snapshot = imageRequest?.snapshot || generatedImage?.snapshot;
+  if (snapshot && questionIndex < snapshot.length && answers[questionIndex] !== snapshot[questionIndex]) {
+    resetIllustration();
+    syncReviewControls();
+  }
+  $("answerCount").textContent = Array.from($("answer").value).length + " / " + maxAnswer;
+  refreshPreview();
+}
+function chooseFollowUps() {
+  const content = answers.slice(0, 3).join("");
+  const length = (content.match(/[\p{L}\p{N}]/gu) || []).length;
+  const extra = length >= 120 ? 2 : length >= 60 ? 1 : 0;
+  const added = followUps.slice(0, extra);
+  // Keep the closing question and its answer together, including prefilled samples.
+  questions.splice(questions.length - 1, 0, ...added);
+  answers.splice(answers.length - 1, 0, ...added.map(() => ""));
+  planReady = true;
+}
+function advance(skip) {
+  if (busy || recognition || voicePreparing || voiceAsking) return;
+  if (voiceSession?.pending) {
+    if (!skip) return feedback("本次录音待转写，请先重试或主动跳过。");
+    voiceSession.pending = null;
+  }
+  if (skip) $("answer").value = "";
+  answerChanged();
+  if (Array.from(answers[questionIndex]).length > maxAnswer) {
+    return fieldMessage("answer", "本题回答超过 " + maxAnswer + " 字，请核对文字后再继续。");
+  }
+  if (!planReady && questionIndex === 2) chooseFollowUps();
+  startMidpointImage(questionIndex + 1);
+  if (questionIndex + 1 < questions.length) return showQuestion(questionIndex + 1);
+  if (!compose()) {
+    fieldMessage("answer", "请至少留下一句想说的话。");
+    return;
+  }
+  if (inputMode === "voice") cancelVoice(true);
+  renderTranscript($("originals"), transcript());
+  $("letter").value = compose();
+  $("draftStatus").hidden = true;
+  showStage(2);
+  letterChanged();
+}
+function transcript() {
+  return questions.map((question, index) => ({question, answer: answers[index] || ""}));
+}
+function renderTranscript(container, entries) {
+  container.replaceChildren();
+  for (const [index, entry] of entries.entries()) {
+    const question = document.createElement("p");
+    question.className = "original-question";
+    question.textContent = (index + 1) + ". " + entry.question;
+    const answer = document.createElement("p");
+    answer.className = "original-answer";
+    answer.textContent = entry.answer.trim() ? entry.answer : "已跳过";
+    container.append(question, answer);
+  }
+}
+function syncReviewControls() {
+  const hasImage = !!generatedImage;
+  const loading = !!imageRequest;
+  const empty = !$("letter").value.trim();
+  $("generateBtn").hidden = !cloudAvailable;
+  $("generateBtn").disabled = busy;
+  $("localDraftBtn").hidden = $("letter").value === compose();
+  $("generateImageBtn").hidden = !hasImage || loading;
+  $("generateImageBtn").disabled = empty || busy;
+  $("generatedThumb").hidden = !hasImage;
+  $("imagePlaceholder").hidden = hasImage;
+  $("generatedChoice").disabled = !hasImage && (!imageAvailable || loading || empty || busy);
+  $("generatedChoice").setAttribute("aria-busy", String(loading));
+  $("imageChoiceText").textContent = loading ? "绘制中…" : imageError && !hasImage ? "重新生成" : "AI 生成";
+  const progress = loading ? (localImageAvailable ? "本机" : "Qwen") + "正在绘制配图，可继续回答。" : generatedImage ? "配图已就绪。" : imageError;
+  $("interviewImageStatus").hidden = !progress;
+  $("interviewImageStatus").textContent = progress;
+  let message = imageError;
+  if (!imageAvailable) message = "自动配图暂不可用，可选两张本地配图。";
+  else if (loading) message = "配图正在绘制，可先修改信稿或选择本地配图。";
+  else if (empty) message = "写下信稿后即可生成配图。";
+  $("imageStatus").hidden = !message;
+  $("imageStatus").textContent = message;
+}
+function localDraft() {
+  if (busy) return;
+  $("letter").value = compose();
+  letterChanged();
+}
+async function generateLetter() {
+  if (busy || !cloudAvailable || !window.confirm("将本次全部问答发送给 Qwen4-Max 整理信稿。请确认内容仅含可授权的非敏感文字。")) return;
+  const epoch = draftEpoch;
+  setBusy(true);
+  $("draftStatus").hidden = false;
+  $("draftStatus").textContent = "Qwen 正在整理信稿…";
+  try {
+    const result = await api("/api/generate-letter", {answers: [...answers], consent: true});
+    if (epoch !== draftEpoch) return;
+    $("letter").value = result.letter;
+    letterChanged();
+  } catch (error) {
+    if (epoch === draftEpoch) $("draftStatus").textContent = "整理未完成。 " + error.message;
+  } finally {
+    setBusy(false);
+  }
+}
+function loadRaster(dataUrl) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error("浏览器无法读取生成的图像。"));
+    image.src = dataUrl;
+  });
+}
+function paintImage(canvas, source) {
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+}
+async function prepareGeneratedImage(result) {
+  if (!["image/png", "image/jpeg"].includes(result.mime) ||
+      typeof result.base64 !== "string" || result.model !== (localImageAvailable ? LOCAL_IMAGE_MODEL : CLOUD_IMAGE_MODEL)) {
+    throw new Error("生成图片格式有误。");
+  }
+  const original = await loadRaster("data:" + result.mime + ";base64," + result.base64);
+  const canvas = document.createElement("canvas");
+  canvas.width = 800; canvas.height = 360;
+  const context = canvas.getContext("2d");
+  const scale = Math.max(canvas.width / original.width, canvas.height / original.height);
+  context.drawImage(original, (canvas.width - original.width * scale) / 2,
+    (canvas.height - original.height * scale) / 2, original.width * scale, original.height * scale);
+  let dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+  if (dataUrl.length > 480000) dataUrl = canvas.toDataURL("image/jpeg", 0.65);
+  if (dataUrl.length > 480000) throw new Error("配图压缩后仍超出密封容量。");
+  return {canvas, dataUrl, model: result.model, description: result.description};
+}
+function cancelImageRequest() {
+  imageRequest?.controller.abort();
+  imageRequest = null;
+}
+function resetIllustration() {
+  cancelImageRequest();
+  generatedImage = null;
+  autoImageTried = false;
+  imageError = "";
+  localImageExplicit = false;
+  $("generatedThumb").getContext("2d").clearRect(0, 0, 400, 180);
+  if (art === "qwen") setArt("bike", false);
+}
+function startMidpointImage(completed) {
+  if (!imageAvailable || !planReady || autoImageTried ||
+      imageRequest || generatedImage || completed < Math.ceil(questions.length / 2)) return;
+  const snapshot = answers.slice(0, completed);
+  const text = compose(snapshot);
+  if (!text) return;
+  autoImageTried = true;
+  requestContentImage(text, snapshot, true);
+}
+async function requestContentImage(text, snapshot, automatic) {
+  const request = {controller: new AbortController(), snapshot, letter: automatic ? null : text};
+  imageRequest = request;
+  imageError = "";
+  syncReviewControls();
+  try {
+    const result = localImageAvailable
+      ? await api("/api/local-image", {letter: text}, request.controller.signal)
+      : await api("/api/generate-image", {letter: text, consent: true}, request.controller.signal);
+    if (imageRequest !== request) return;
+    const image = await prepareGeneratedImage(result);
+    if (imageRequest !== request) return;
+    generatedImage = {...image, snapshot, letter: request.letter};
+    paintImage($("generatedThumb"), image.canvas);
+    if (!localImageExplicit) setArt("qwen");
+  } catch (error) {
+    if (imageRequest !== request) return;
+    const reason = error instanceof TypeError ? "请检查连接后重试。" : error.message;
+    imageError = "配图未完成。" + reason;
+  } finally {
+    if (imageRequest === request) {
+      imageRequest = null;
+      syncReviewControls();
+    }
+  }
+}
+function generateContentImage() {
+  const text = $("letter").value.trim();
+  if (busy || imageRequest || !imageAvailable || !text) return;
+  if (!localImageAvailable && !window.confirm("将当前信稿发送给 Qwen 生成一张新配图。请确认内容仅含可授权的非敏感文字。")) return;
+  localImageExplicit = false;
+  requestContentImage(text, [...answers], false);
+}
+function loadSample() {
+  if (busy || recognition || voicePreparing || voiceAsking) return;
+  if ((voiceSession?.pending || answers.some((answer) => answer.trim())) && !usingSample &&
+      !window.confirm("用虚构样例替换当前问答？")) return;
+  if (voiceSession) voiceSession.pending = null;
+  resetIllustration();
+  planReady = false;
+  questions = [...baseQuestions];
+  answers = [...sampleAnswers];
+  syncReviewControls();
+  usingSample = true;
+  showQuestion(0);
+}
+
+function voiceNavigation(locked) {
+  for (const id of ["nextBtn", "skipBtn", "backBtn", "sampleBtn"]) $(id).disabled = locked;
+  $("answer").readOnly = locked;
+  $("readQuestionBtn").disabled = locked;
+  $("micBtn").classList.toggle("listening", locked && !!recognition);
+  $("micBtn").textContent = voiceAsking ? "正在提问…" : recognition ? "■ 结束回答" : voicePreparing ? "准备麦克风…" :
+    voiceSession?.pending ? "重试本地转写" : "🎙 开启麦克风";
+  $("micBtn").disabled = voicePreparing || voiceAsking || voiceStopping;
+}
+function clearSilenceTimer() {
+  if (silenceTimer !== null) clearTimeout(silenceTimer);
+  silenceTimer = null;
+}
+function clearRetryTimer() {
+  if (retryTimer !== null) clearTimeout(retryTimer);
+  retryTimer = null;
+}
+function setMicrophoneEnabled(enabled) {
+  for (const track of voiceSession?.stream?.getAudioTracks() || []) track.enabled = enabled;
+}
+function cancelVoice(release = false) {
+  ++voiceEpoch;
+  voicePreparing = false;
+  voiceAsking = false;
+  voiceStopping = false;
+  clearSilenceTimer();
+  clearRetryTimer();
+  setMicrophoneEnabled(false);
+  if (release && voiceSession) {
+    for (const track of voiceSession.stream?.getTracks() || []) track.stop();
+    voiceSession = null;
+  }
+  if (release && localAudioContext) {
+    localAudioContext.close().catch(() => {});
+    localAudioContext = null;
+  }
+  const audio = $("questionAudio");
+  audio.onended = audio.onerror = null;
+  audio.pause();
+  const previous = recognition;
+  recognition = null;
+  if (previous) {
+    previous.onresult = previous.onend = previous.onerror = previous.onspeechend = previous.onspeechstart = null;
+    try { previous.abort(); } catch {}
+  }
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  voiceNavigation(false);
+}
+async function prepareVoiceSession() {
+  if (voicePreparing || busy || stage !== 1 || inputMode !== "voice") return;
+  const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!localVoiceAvailable && !Speech) {
+    $("voiceStatus").textContent = "当前浏览器不支持网页语音识别，请在支持中文语音识别的 Safari 或 Chrome 使用。";
+    return;
+  }
+  const epoch = ++voiceEpoch;
+  voicePreparing = true;
+  voiceNavigation(true);
+  $("voiceStatus").textContent = "首次准备麦克风，之后每一问都会自动录音。";
+  let local = localVoiceAvailable;
+  if (!localVoiceAvailable) {
+    let probe;
+    try { probe = new Speech(); }
+    catch {
+      voicePreparing = false;
+      voiceNavigation(false);
+      $("voiceStatus").textContent = "当前浏览器无法初始化语音识别。";
+      return;
+    }
+    if ("processLocally" in probe) {
+      try {
+        local = typeof Speech.available !== "function" ||
+          await Speech.available({langs: ["zh-CN"], processLocally: true}) === "available";
+      } catch {}
+    }
+  }
+  if (epoch !== voiceEpoch || stage !== 1) return;
+  if (!local && !$("voiceConsent").checked) {
+    voicePreparing = false;
+    voiceNavigation(false);
+    $("voiceConsentRow").hidden = false;
+    $("voiceStatus").textContent = "问题已播完。首次请同意浏览器语音识别，之后每问都自动录入。";
+    return;
+  }
+  let stream = null;
+  try {
+    if (navigator.mediaDevices?.getUserMedia) {
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true},
+        video: false,
+      });
+      for (const track of stream.getAudioTracks()) track.enabled = false;
+    }
+  } catch (error) {
+    if (epoch !== voiceEpoch) return;
+    voicePreparing = false;
+    voiceNavigation(false);
+    $("voiceStatus").textContent = "麦克风尚未可用，请授予浏览器麦克风权限后重试。";
+    return;
+  }
+  if (epoch !== voiceEpoch || stage !== 1) {
+    for (const track of stream?.getTracks() || []) track.stop();
+    return;
+  }
+  if (localVoiceAvailable && (!stream || !localAudioContext)) {
+    for (const track of stream?.getTracks() || []) track.stop();
+    voicePreparing = false;
+    voiceNavigation(false);
+    $("voiceStatus").textContent = "本地模型需要浏览器支持麦克风及 Web Audio，请使用 Safari 或 Chrome。";
+    return;
+  }
+  voiceSession = {Speech, local, stream, model: localVoiceAvailable, pending: null};
+  voicePreparing = false;
+  voiceNavigation(false);
+  toggleVoice();
+}
+function readQuestion() {
+  if (recognition || voicePreparing || voiceAsking || stage !== 1 || inputMode !== "voice") return;
+  setMicrophoneEnabled(false);
+  const epoch = ++voiceEpoch;
+  voiceAsking = true;
+  voiceNavigation(true);
+  $("voiceStatus").textContent = "正在语音提问 · " + voiceSource;
+  const audio = $("questionAudio");
+  audio.muted = false;
+  audio.volume = 1;
+  const finish = (success) => {
+    if (epoch !== voiceEpoch || !voiceAsking) return;
+    voiceAsking = false;
+    voiceNavigation(false);
+    if (success) {
+      $("voiceStatus").textContent = "现在轮到你回答。";
+      toggleVoice();
+    } else {
+      $("voiceStatus").textContent = "浏览器未能播放问题，请点击「重听问题」。";
+    }
+  };
+  audio.onended = () => finish(true);
+  audio.onerror = () => finish(false);
+  const clip = [...baseQuestions, ...followUps].indexOf(questions[questionIndex]) + 1;
+  audio.src = "/audio/question-" + clip + ".wav";
+  audio.play().catch(() => finish(false));
+}
+async function toggleVoice() {
+  if (voicePreparing || voiceAsking || voiceStopping || busy || stage !== 1) return;
+  if (recognition) {
+    voiceStopping = true;
+    clearSilenceTimer();
+    $("voiceStatus").textContent = "正在完成本次转写…";
+    voiceNavigation(true);
+    try { recognition.stop(); } catch { cancelVoice(); }
+    return;
+  }
+  if (!voiceSession) {
+    prepareVoiceSession();
+    return;
+  }
+  if (voiceSession.model) {
+    startLocalVoice();
+    return;
+  }
+  const {Speech, local, stream} = voiceSession;
+  const epoch = ++voiceEpoch;
+  let session;
+  try { session = new Speech(); }
+  catch {
+    voicePreparing = false;
+    voiceNavigation(false);
+    $("voiceStatus").textContent = "当前浏览器无法初始化语音识别，请使用支持语音的 Chrome 或 Safari。";
+    return;
+  }
+  if ("processLocally" in session) session.processLocally = local;
+  session.lang = "zh-CN";
+  session.interimResults = true;
+  session.continuous = true;
+  const prefix = $("answer").value;
+  recognition = session;
+  setMicrophoneEnabled(true);
+  let received = false;
+  const current = () => recognition === session && epoch === voiceEpoch && stage === 1;
+  function retryListening(message) {
+    clearSilenceTimer();
+    clearRetryTimer();
+    recognition = null;
+    voiceStopping = false;
+    voiceNavigation(false);
+    $("voiceStatus").textContent = message;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (epoch === voiceEpoch && stage === 1 && voiceSession && !recognition) toggleVoice();
+    }, 450);
+  }
+  function stopAfterPause() {
+    clearSilenceTimer();
+    if (received && !voiceStopping) {
+      silenceTimer = setTimeout(() => {
+        if (current() && !voiceStopping) toggleVoice();
+      }, 2000);
+    }
+  }
+  session.onspeechstart = clearSilenceTimer;
+  session.onspeechend = stopAfterPause;
+  session.onresult = (event) => {
+    if (!current()) return;
+    const results = Array.from(event.results);
+    const spoken = results.map((result) => result[0].transcript).join("");
+    received = !!spoken.trim();
+    if (received) voiceRetryCount = 0;
+    $("answer").value = prefix + (prefix && spoken ? "\n" : "") + spoken;
+    answerChanged();
+    if (results.length && results[results.length - 1].isFinal) stopAfterPause();
+    else clearSilenceTimer();
+  };
+  session.onerror = (event) => {
+    if (!current()) return;
+    if (event.error === "no-speech" || event.error === "aborted" ||
+        (event.error === "network" && voiceRetryCount++ < 2)) {
+      retryListening("还在听你说，语音识别正在自动恢复…");
+      return;
+    }
+    clearSilenceTimer();
+    voiceStopping = false;
+    setMicrophoneEnabled(false);
+    $("voiceStatus").textContent = "语音识别未完成。已转写文字仍保留，可修改、重新说或使用系统听写。";
+    recognition = null;
+    voiceNavigation(false);
+  };
+  session.onend = () => {
+    if (!current()) return;
+    clearSilenceTimer();
+    recognition = null;
+    voiceStopping = false;
+    if (received && $("answer").value.trim()) {
+      setMicrophoneEnabled(false);
+      voiceNavigation(false);
+      $("voiceStatus").textContent = "已记录回答，即将提问。";
+      advance(false);
+    } else {
+      retryListening("还在听，你可以慢慢说。");
+    }
+  };
+  try {
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    const track = stream?.getAudioTracks()[0];
+    if (track) {
+      try { session.start(track); }
+      catch (error) {
+        if (error.name !== "TypeError" && error.name !== "NotSupportedError") throw error;
+        session.start();
+      }
+    } else session.start();
+    $("voiceStatus").textContent = (local ? "正在本机听你说" : "正在听你说") + "，停顿后自动进入下一问。";
+    voiceNavigation(true);
+  } catch {
+    recognition = null;
+    voiceStopping = false;
+    setMicrophoneEnabled(false);
+    voiceNavigation(false);
+    $("voiceStatus").textContent = "无法启动麦克风，请检查权限或使用系统听写。";
+  }
+}
+function startLocalVoice() {
+  if (!voiceSession?.model || !localAudioContext || recognition) return;
+  const session = voiceSession;
+  const epoch = ++voiceEpoch;
+  let recorder;
+  let controller = null;
+  const current = () => stage === 1 && recognition === turn && voiceEpoch === epoch && voiceSession === session;
+  const turn = {
+    abort() { recorder?.abort(); controller?.abort(); },
+    stop() {
+      const wav = recorder?.stop();
+      setMicrophoneEnabled(false);
+      if (wav) {
+        session.pending = {wav, prefix: $("answer").value};
+        transcribe();
+      } else if (current()) {
+        recognition = null;
+        voiceStopping = false;
+        voiceNavigation(false);
+        $("voiceStatus").textContent = "还在听，你可以慢慢说。";
+        retryTimer = setTimeout(() => {
+          retryTimer = null;
+          if (stage === 1 && voiceSession === session && voiceEpoch === epoch) startLocalVoice();
+        }, 350);
+      }
+    },
+  };
+  async function transcribe() {
+    if (!current() || !session.pending) return;
+    voiceStopping = true;
+    voiceNavigation(true);
+    $("voiceStatus").textContent = "Qwen3-ASR 正在本机转写你的回答…";
+    controller = new AbortController();
+    try {
+      const response = await fetch("/api/local-transcribe", {
+        method: "POST", body: session.pending.wav, headers: {"Content-Type": "audio/wav"},
+        signal: controller.signal, credentials: "same-origin", cache: "no-store",
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "本地转写失败。");
+      if (!current()) return;
+      const previous = session.pending.prefix;
+      session.pending = null;
+      recognition = null;
+      voiceStopping = false;
+      voiceNavigation(false);
+      if (typeof result.text === "string" && result.text.trim()) {
+        $("answer").value = previous + (previous ? "\n" : "") + result.text;
+        answerChanged();
+        advance(false);
+      } else {
+        $("voiceStatus").textContent = "没有识别到有效文字，继续听你说。";
+        startLocalVoice();
+      }
+    } catch (error) {
+      if (!current()) return;
+      recognition = null;
+      voiceStopping = false;
+      voiceNavigation(false);
+      $("voiceStatus").textContent = error.message + " 已保留本次录音，可重试转写。";
+    }
+  }
+  recognition = turn;
+  if (session.pending) {
+    transcribe();
+    return;
+  }
+  setMicrophoneEnabled(true);
+  $("voiceStatus").textContent = "正在录音 · 本地 Qwen 语音识别，停顿后自动进入下一问。";
+  voiceNavigation(true);
+  recorder = new LocalAnswerRecorder(localAudioContext, session.stream, () => {
+    if (current() && !voiceStopping) toggleVoice();
+  });
+  recorder.start().catch(() => {
+    if (!current()) return;
+    turn.abort();
+    recognition = null;
+    voiceStopping = false;
+    setMicrophoneEnabled(false);
+    voiceNavigation(false);
+    $("voiceStatus").textContent = "本地录音启动失败，请检查麦克风后重试。";
+  });
+}
+function setArt(next, explicit = true) {
+  if (next === "qwen" && !generatedImage) return;
+  art = next;
+  if (next === "qwen") localImageExplicit = false;
+  else if (explicit) localImageExplicit = true;
+  for (const button of document.querySelectorAll("[data-art]")) {
+    const selected = button.dataset.art === next;
+    button.classList.toggle("selected", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  }
+  refreshPreview();
+}
+function letterChanged() {
+  fieldMessage("letter");
+  $("draftStatus").hidden = true;
+  const text = $("letter").value.trim();
+  // A midpoint picture belongs to the answers and survives later letter edits.
+  if (imageRequest?.letter && imageRequest.letter !== text) cancelImageRequest();
+  if (generatedImage?.letter && generatedImage.letter !== text) resetIllustration();
+  refreshPreview();
+  syncReviewControls();
+}
+function toSeal() {
+  if (busy) return;
+  if (!identity) return feedback("请选择本人演示身份后再密封。");
+  if (!$("letter").value.trim()) return fieldMessage("letter", "信文不能为空，请留下一句想说的话。");
+  cancelImageRequest();
+  pending = null;
+  showStage(3);
+  seal();
+}
+function b64(bytes) {
+  const chunks = [];
+  for (let offset = 0; offset < bytes.length; offset += 16384) {
+    chunks.push(String.fromCharCode(...bytes.subarray(offset, offset + 16384)));
+  }
+  return btoa(chunks.join(""));
+}
+function bytes(value) {
+  return Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
+}
+function randomBytes(size) { return crypto.getRandomValues(new Uint8Array(size)); }
+function hex(array) { return Array.from(array, (byte) => byte.toString(16).padStart(2, "0")).join(""); }
+function aad(id, owner, mode) { return encoder.encode("saig33/" + (mode === DEVICE_MODE ? "v2" : "v1") + "/" + owner + "/" + id); }
+async function derive(passphrase, salt) {
+  if (!crypto.subtle) throw new Error("此浏览器需要本机安全上下文，才能加密信文。");
+  const key = await crypto.subtle.importKey("raw", encoder.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 600000, hash: "SHA-256" },
+    key, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+function openDeviceVault() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB || !crypto.subtle) return reject(new Error("浏览器不支持本机加密存储。"));
+    const request = indexedDB.open("saig33-device-vault", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("keys");
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = request.onblocked = () => reject(new Error("无法使用本机密钥存储。"));
+  });
+}
+async function deviceKey(id, owner, newKey = null) {
+  const db = await openDeviceVault();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction("keys", newKey ? "readwrite" : "readonly");
+      const store = tx.objectStore("keys");
+      const ref = owner + "/" + id;
+      const request = newKey ? store.add(newKey, ref) : store.get(ref);
+      tx.oncomplete = () => resolve(newKey || request.result || null);
+      tx.onerror = tx.onabort = () => reject(new Error("本机密钥存储失败，请检查浏览器设置。"));
+    });
+  } finally { db.close(); }
+}
+async function storedArtwork({art, image}) {
+  if (art === "bike" || art === "field") {
+    const canvas = document.createElement("canvas");
+    canvas.width = 800;
+    canvas.height = 360;
+    drawArt(canvas, art);
+    return canvas;
+  }
+  const url = image?.dataUrl;
+  if (art !== "qwen" || ![CLOUD_IMAGE_MODEL, LOCAL_IMAGE_MODEL].includes(image?.model) || typeof url !== "string" ||
+      url.length > 480000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(url)) throw new Error("配图格式有误");
+  const storedImage = await loadRaster(url);
+  if (storedImage.width !== 800 || storedImage.height !== 360) throw new Error("配图尺寸有误");
+  return storedImage;
+}
+async function envelopeFor() {
+  const id = hex(randomBytes(16));
+  const salt = randomBytes(16);
+  const iv = randomBytes(12);
+  const owner = identity;
+  sealedDate = new Date();
+  const value = { letter: $("letter").value.trim(), transcript: transcript(), art, created: sealedDate.toISOString() };
+  if (art === "qwen" && generatedImage) value.image = {dataUrl: generatedImage.dataUrl, model: generatedImage.model};
+  const cover = await storedArtwork(value);
+  if (!crypto.subtle) throw new Error("浏览器需要安全上下文才能密封信件。");
+  const key = await crypto.subtle.generateKey({name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
+  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(id, owner, DEVICE_MODE) }, key, encoder.encode(JSON.stringify(value)));
+  await deviceKey(id, owner, key);
+  const envelope = { id, owner, confirmed: true, keyMode: DEVICE_MODE, salt: b64(salt), iv: b64(iv), ciphertext: b64(new Uint8Array(ciphertext)) };
+  return { envelope, cover };
+}
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function animateEnvelope(epoch) {
+  const scene = $("envelopeScene");
+  const status = $("sealStatus");
+  scene.className = "envelope-scene";
+  $("envelopeCountdown").hidden = true;
+  $("sealCount").textContent = "十";
+  $("sealTitle").textContent = "把这一刻，装进信封。";
+  $("sealPaperTitle").textContent = "致 " + (new Date().getFullYear() + 10) + " 年的我";
+  $("sealPaperText").textContent = $("letter").value.trim();
+  paintImage($("sealArt"), $("previewArt"));
+  status.textContent = "信纸正在入封……";
+  await delay(320);
+  if (epoch !== draftEpoch) return;
+  scene.classList.add("inserting");
+  await delay(1650);
+  if (epoch !== draftEpoch) return;
+  scene.classList.add("closing");
+  status.textContent = "轻轻合上信封……";
+  await delay(860);
+  if (epoch !== draftEpoch) return;
+  status.textContent = "正在确认密封……";
+}
+async function seal() {
+  if (busy || stage !== 3) return;
+  if (!identity) return feedback("请选择本人身份后再密封。");
+  if (!$("letter").value.trim()) return feedback("信文不能为空。");
+  setBusy(true);
+  feedback();
+  $("sealRetry").hidden = true;
+  const epoch = draftEpoch;
+  const animation = animateEnvelope(epoch);
+  try {
+    if (!pending) {
+      const prepared = await envelopeFor();
+      if (epoch !== draftEpoch) return;
+      pending = prepared;
+    }
+    const result = await api("/api/capsules", pending.envelope);
+    await animation;
+    if (epoch !== draftEpoch) return;
+    finished = Date.now();
+    setSealedDetails(result.id, sealedDate, pending.cover);
+    $("envelopeScene").classList.add("stamping");
+    $("sealCount").textContent = "十";
+    $("envelopeCountdown").hidden = false;
+    $("sealStatus").textContent = "十年之约，已开始计时。";
+    await delay(720);
+    if (epoch !== draftEpoch) return;
+    $("envelopeScene").classList.add("sealed");
+    $("sealPaperText").textContent = "";
+    $("sealArt").getContext("2d").clearRect(0, 0, 360, 162);
+    $("count").textContent = result.count;
+    identityChannel?.postMessage("sealed");
+    answers = questions.map(() => "");
+    $("answer").value = "";
+    $("letter").value = "";
+    $("originals").replaceChildren();
+    $("conversation").replaceChildren();
+    pending = null;
+    showStage(4);
+    history.replaceState(null, "", "/?sealed=" + sealedId);
+    resetIllustration();
+    setArt("bike", false);
+    $("previewText").textContent = "信件已密封。碰卡后由本人在本机开启。";
+    updateTimer();
+  } catch (error) {
+    await animation;
+    if (epoch !== draftEpoch) return;
+    $("sealTitle").textContent = "密封未完成。";
+    $("sealStatus").textContent = error.message + " 请重试同一次密封。";
+    $("sealRetry").hidden = false;
+    $("editBtn").hidden = !!pending;
+  } finally {
+    setBusy(false);
+  }
+}
+
+function setSealedDetails(id, created, cover) {
+  sealedId = id;
+  sealedDate = created;
+  sealedCover = cover;
+  revealedTarget = new Date(created);
+  revealedTarget.setFullYear(revealedTarget.getFullYear() + 10);
+  $("reunionDate").textContent = "致 " + revealedTarget.toLocaleDateString("zh-CN");
+  $("cardLink").value = new URL("/c/" + id, location.origin).href;
+  $("readLink").href = "/c/" + id;
+  updateCountdown();
+}
+
+async function restoreSealed(id) {
+  const epoch = draftEpoch;
+  const owner = identity;
+  try {
+    if (!owner) throw new Error();
+    const encrypted = await api("/api/capsules/" + id);
+    if (encrypted.keyMode !== DEVICE_MODE) throw new Error();
+    const key = await deviceKey(id, owner);
+    if (!key) throw new Error();
+    const plaintext = await crypto.subtle.decrypt({name:"AES-GCM", iv:bytes(encrypted.iv), additionalData:aad(id, owner, DEVICE_MODE)}, key, bytes(encrypted.ciphertext));
+    const content = JSON.parse(decoder.decode(plaintext));
+    const created = new Date(content.created);
+    const cover = await storedArtwork(content);
+    if (Number.isNaN(created.getTime()) || epoch !== draftEpoch || identity !== owner || stage !== 0) return;
+    document.body.classList.remove("restore-prompt");
+    feedback("", false, "globalStatus");
+    setSealedDetails(id, created, cover);
+    $("envelopeScene").className = "envelope-scene sealed restored";
+    $("envelopeCountdown").hidden = false;
+    $("timerBox").hidden = true;
+    showStage(4);
+  } catch {
+    if (epoch === draftEpoch && stage === 0) {
+      document.body.classList.add("restore-prompt");
+      feedback("请在页面上方选择密封时的身份，并使用原浏览器恢复小卡。", false, "globalStatus");
+    }
+  }
+}
+
+function updateCountdown() {
+  if (!revealedTarget) return;
+  const seconds = Math.max(0, Math.floor((revealedTarget.getTime() - Date.now()) / 1000));
+  const hours = Math.floor(seconds / 3600).toLocaleString("zh-CN");
+  const minutes = String(Math.floor(seconds / 60) % 60).padStart(2, "0");
+  const remainingSeconds = String(seconds % 60).padStart(2, "0");
+  $("futureCountdown").textContent = hours + " 小时 · " + minutes + " 分 · " + remainingSeconds + " 秒";
+}
+setInterval(updateCountdown, 1000);
+
+function makeNfcCard() {
+  if (!sealedId || !revealedTarget || !sealedDate || !sealedCover || stage !== 4) return;
+  const canvas = $("nfcCard");
+  const ctx = canvas.getContext("2d");
+  const date = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(v => String(v).padStart(2, "0")).join(".");
+  ctx.save();
+  ctx.drawImage(sealedCover, 0, 0, 860, 387);
+  ctx.fillStyle = "#1e4037";
+  ctx.fillRect(0, 387, 860, 153);
+  ctx.fillStyle = "#fff8e5";
+  ctx.font = "700 52px 'Songti SC', serif";
+  ctx.fillText("十年之后", 38, 462);
+  ctx.font = "500 18px system-ui, sans-serif";
+  ctx.fillStyle = "#ecd5a7";
+  ctx.fillText("MARK印  /  TIME CAPSULE", 41, 503);
+  ctx.strokeStyle = "#ecd5a773";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(308, 424); ctx.lineTo(308, 504); ctx.stroke();
+  ctx.fillStyle = "#fff8e5";
+  ctx.font = "500 28px system-ui, sans-serif";
+  ctx.fillText(date(sealedDate) + "   →   " + date(revealedTarget), 350, 460, 375);
+  ctx.font = "20px monospace";
+  ctx.fillStyle = "#d4ddcc";
+  ctx.fillText("No. " + sealedId.slice(0, 8).toUpperCase(), 351, 503);
+  ctx.strokeStyle = ctx.fillStyle = "#ecd5a7";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  for (const radius of [14, 26, 38]) {
+    ctx.beginPath(); ctx.arc(770, 445, radius, -0.82, 0.82); ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(770, 445, 4, 0, Math.PI * 2); ctx.fill();
+  ctx.font = "600 20px system-ui, sans-serif";
+  ctx.fillText("NFC", 767, 503);
+  ctx.restore();
+  $("nfcCardPane").hidden = false;
+  $("makeCardBtn").textContent = "NFC 小卡已生成";
+  $("nfcCardPane").scrollIntoView({block: "nearest"});
+}
+function downloadNfcCard() {
+  if (!sealedId) return;
+  const link = document.createElement("a");
+  link.href = $("nfcCard").toDataURL("image/png");
+  link.download = "十年之后-NFC-" + sealedId.slice(0, 8) + ".png";
+  link.click();
+}
+
+function clearReader() {
+  approvedEnvelope = null;
+  $("openedPaper").hidden = true;
+  $("readLetter").textContent = "";
+  $("readOriginals").replaceChildren();
+  $("readOriginalsDetails").hidden = true;
+  $("readOriginalsDetails").open = false;
+  $("readYear").textContent = "";
+  $("readDate").textContent = "";
+  $("openedArt").getContext("2d").clearRect(0, 0, $("openedArt").width, $("openedArt").height);
+  $("unlockPass").value = "";
+  $("legacyUnlock").hidden = true;
+  $("unlockPane").hidden = true;
+  $("lockBtn").hidden = true;
+  feedback("", false, "readError");
+}
+async function checkReader() {
+  const epoch = ++readEpoch;
+  clearReader();
+  $("readerTitle").textContent = "正在核对身份…";
+  $("readerMessage").textContent = "链接只用于定位胶囊。";
+  try {
+    const encrypted = await api("/api/capsules/" + capsuleId);
+    if (epoch !== readEpoch) return;
+    approvedEnvelope = encrypted;
+    $("readerTitle").textContent = "本人身份已核对";
+    const isDevice = encrypted.keyMode === DEVICE_MODE;
+    $("legacyUnlock").hidden = isDevice;
+    $("readerMessage").textContent = isDevice ? "用原密封设备的本机密钥打开这封信。" : "这是旧版信件，请输入当时的密封口令。";
+    $("unlockPane").hidden = false;
+  } catch (error) {
+    if (epoch !== readEpoch) return;
+    $("readerTitle").textContent = error.status === 401 ? "请先核对本人身份" : error.status === 403 ? "访问已拒绝" : "无法读取胶囊";
+    $("readerMessage").textContent = error.message + "。页面不会显示信文和配图。";
+  }
+}
+async function unlock() {
+  if (busy || !approvedEnvelope) return;
+  const passphrase = $("unlockPass").value;
+  const isDevice = approvedEnvelope.keyMode === DEVICE_MODE;
+  if (!isDevice && passphrase.length < 8) return feedback("请输入旧版密封口令。", false, "readError");
+  setBusy(true);
+  const epoch = readEpoch;
+  const encrypted = approvedEnvelope;
+  const owner = identity;
+  try {
+    const current = await api("/api/session");
+    if (owner !== current.identity) {
+      updateIdentity(current);
+      await checkReader();
+      return;
+    }
+    const key = isDevice ? await deviceKey(capsuleId, owner) : await derive(passphrase, bytes(encrypted.salt));
+    if (!key) throw new Error("当前浏览器没有此信件的本机密钥。");
+    const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(encrypted.iv), additionalData: aad(capsuleId, owner, encrypted.keyMode) }, key, bytes(encrypted.ciphertext));
+    const content = JSON.parse(decoder.decode(plaintext));
+    if (epoch !== readEpoch) return;
+    if (typeof content.letter !== "string") throw new Error("数据格式有误");
+    const storedImage = await storedArtwork(content);
+    if (epoch !== readEpoch) return;
+    const created = new Date(content.created);
+    if (Number.isNaN(created.getTime())) throw new Error("数据格式有误");
+    $("readLetter").textContent = content.letter;
+    if (Array.isArray(content.transcript) &&
+        content.transcript.every((entry) => entry && typeof entry.question === "string" && typeof entry.answer === "string")) {
+      renderTranscript($("readOriginals"), content.transcript);
+      $("readOriginalsDetails").hidden = false;
+    }
+    $("readYear").textContent = "致 " + (created.getFullYear() + 10) + " 年";
+    $("readDate").textContent = created.toLocaleDateString("zh-CN");
+    paintImage($("openedArt"), storedImage);
+    $("unlockPass").value = "";
+    $("unlockPane").hidden = true;
+    $("openedPaper").hidden = false;
+    $("lockBtn").hidden = false;
+    $("readerTitle").textContent = "你好，未来的自己。";
+    $("readerMessage").textContent = "信件已在此设备上解锁。";
+    $("readerTitle").focus();
+  } catch {
+    if (epoch === readEpoch) feedback(isDevice ? "无法在此浏览器打开。请使用密封时的同一浏览器和地址。" : "无法解锁。请检查旧版口令后重试。", false, "readError");
+  } finally {
+    setBusy(false);
+  }
+}
+
+function drawArt(canvas, theme) {
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width, h = canvas.height;
+  ctx.save();
+  ctx.scale(w / 800, h / 360);
+  const bike = theme === "bike";
+  const palette = bike ? ["#f7dcaa", "#f4bd8a", "#a6b2a1", "#758f82", "#496e62", "#e9c394"] :
+    ["#e8e9c7", "#efdfae", "#b9c5a1", "#93aa87", "#547e67", "#dfd0a4"];
+  const gradient = ctx.createLinearGradient(0,0,0,360);
+  gradient.addColorStop(0,palette[0]); gradient.addColorStop(1,palette[1]);
+  ctx.fillStyle=gradient;ctx.fillRect(0,0,800,360);
+  function circle(x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+  function hill(color, points){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(-10,360);ctx.lineTo(-10,points[0][1]);for(const p of points){ctx.bezierCurveTo(...p);}ctx.lineTo(810,360);ctx.closePath();ctx.fill();}
+  circle(bike ? 598 : 175, 95, 48, "#ffecbb");
+  hill(palette[2],[[100,150,155,105,260,146],[390,205,525,119,650,135],[730,145,760,160,810,146]]);
+  hill(palette[3],[[120,217,212,166,314,215],[400,260,560,178,664,205],[718,219,772,208,810,200]]);
+  hill(palette[4],[[112,278,198,226,304,253],[408,279,527,218,660,257],[710,267,772,265,810,251]]);
+  ctx.fillStyle=palette[5];ctx.beginPath();ctx.moveTo(370,360);ctx.bezierCurveTo(500,310,600,284,511,254);ctx.bezierCurveTo(480,244,487,239,507,233);ctx.bezierCurveTo(453,239,451,250,483,266);ctx.bezierCurveTo(540,297,350,329,278,360);ctx.closePath();ctx.fill();
+  let seed=theme==="bike"?42:78;
+  function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;}
+  for(let i=0;i<80;i++){
+    const x=rand()*800,y=260+rand()*98;
+    if(x>290&&x<570&&y>300)continue;
+    ctx.strokeStyle=i%2?"#c3c498":"#496b58";ctx.lineWidth=1+rand()*1.5;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x-5,y-10,x-8+rand()*16,y-13-rand()*10);ctx.stroke();
+    if(!bike&&i%3===0)circle(x-5,y-19,2.5,"#e9bd75");
+  }
+  if(bike){
+    ctx.strokeStyle="#394c47";ctx.lineWidth=4;ctx.lineCap="round";ctx.lineJoin="round";
+    const wheel1=[296,299],wheel2=[398,299],seat=[325,248],pedal=[346,299],steer=[382,250];
+    for(const [x,y] of [wheel1,wheel2]){ctx.beginPath();ctx.arc(x,y,26,0,Math.PI*2);ctx.stroke();ctx.lineWidth=1;for(let j=0;j<8;j++){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+25*Math.cos(j*Math.PI/4),y+25*Math.sin(j*Math.PI/4));ctx.stroke();}ctx.lineWidth=4;}
+    ctx.beginPath();ctx.moveTo(...wheel1);ctx.lineTo(...seat);ctx.lineTo(...pedal);ctx.lineTo(...wheel1);ctx.moveTo(...seat);ctx.lineTo(...steer);ctx.lineTo(...pedal);ctx.moveTo(...steer);ctx.lineTo(...wheel2);ctx.moveTo(...steer);ctx.lineTo(375,236);ctx.lineTo(390,235);ctx.moveTo(314,244);ctx.lineTo(334,244);ctx.stroke();circle(...pedal,7,"#394c47");
+  } else {
+    for(let i=0;i<12;i++){const x=110+i*52,y=245+Math.sin(i)*12;ctx.strokeStyle="#a1b08c";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y+25);ctx.quadraticCurveTo(x-16,y+9,x-21,y);ctx.stroke();circle(x-21,y,3,"#f3d9a1");}
+  }
+  for(let j=0;j<1300;j++){ctx.fillStyle=j%2?"rgba(255,250,230,.12)":"rgba(84,73,54,.04)";ctx.fillRect(rand()*800,rand()*360,1+rand()*3,1+rand()*2);}
+  ctx.restore();
+}
+
+$("identity").addEventListener("change", (event) => chooseIdentity(event.target.value || null));
+$("enterArchive").onclick = () => chooseIdentity("A");
+$("reloadArchive").onclick = () => syncIdentity();
+$("startBtn").onclick = () => start("write");
+$("speakBtn").onclick = () => start("voice");
+$("sampleBtn").onclick = loadSample;
+$("micBtn").onclick = toggleVoice;
+$("readQuestionBtn").onclick = readQuestion;
+$("voiceConsent").addEventListener("change", () => {
+  if ($("voiceConsent").checked && !recognition && !voiceAsking && stage === 1) {
+    prepareVoiceSession();
+  } else if (!$("voiceConsent").checked && voiceSession && !voiceSession.local) {
+    cancelVoice(true);
+    $("voiceStatus").textContent = "麦克风已停止，已转写的文字仍保留。";
+  }
+});
+$("generateBtn").onclick = generateLetter;
+$("generateImageBtn").onclick = generateContentImage;
+$("localDraftBtn").onclick = localDraft;
+$("answer").addEventListener("input",answerChanged);
+$("answer").addEventListener("keydown", event => {
+  if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.isComposing || event.repeat) return;
+  event.preventDefault();
+  if (!$("nextBtn").disabled) advance(false);
+});
+const stackedReview = window.matchMedia("screen and (max-width: 860px)");
+function syncPreviewLinks() {
+  $("previewBtn").hidden = $("returnBtn").hidden = !stackedReview.matches;
+}
+syncPreviewLinks();
+stackedReview.addEventListener("change", syncPreviewLinks);
+$("previewBtn").onclick = () => {
+  $("returnBtn").focus({preventScroll: true});
+  $("previewPanel").scrollIntoView({block: "start"});
+};
+$("returnBtn").onclick = () => {
+  $("previewBtn").focus({preventScroll: true});
+  $("reviewPane").scrollIntoView({block: "start"});
+};
+$("nextBtn").onclick = () => advance(false);
+$("skipBtn").onclick = () => advance(true);
+$("backBtn").onclick = () => { if (questionIndex > 0) showQuestion(questionIndex - 1); };
+$("letter").addEventListener("input", letterChanged);
+$("reviseBtn").onclick = () => showQuestion(0);
+$("toSealBtn").onclick = toSeal;
+$("editBtn").onclick = () => { if (!busy && !pending) { showStage(2); refreshPreview(); } };
+$("retrySealBtn").onclick = seal;
+$("newBtn").onclick = () => { history.replaceState(null, "", location.pathname); clearDraft(); $("timerBox").hidden = false; };
+$("makeCardBtn").onclick = makeNfcCard;
+$("downloadCardBtn").onclick = downloadNfcCard;
+$("copyBtn").onclick = async () => {
+  try { await navigator.clipboard.writeText($("cardLink").value); feedback("链接已复制。", true); }
+  catch { $("cardLink").select(); feedback("请手动复制已选中的链接。", true); }
+};
+$("unlockBtn").onclick = unlock;
+$("unlockPass").addEventListener("keydown", (event) => { if (event.key === "Enter") unlock(); });
+$("lockBtn").onclick = async () => {
+  await checkReader();
+  $("readerTitle").focus();
+};
+for (const button of document.querySelectorAll("[data-art]")) {
+  button.onclick = () => {
+    if (button.dataset.art === "qwen" && !generatedImage) generateContentImage();
+    else setArt(button.dataset.art);
+  };
+}
+for(const button of document.querySelectorAll("[data-abandon]")) button.onclick = () => {
+  if (!busy) { clearDraft(); feedback("草稿已放弃，未确认内容没有保存。", true); }
+};
+async function loadLetterConfig() {
+  const config = await api("/api/letter-config");
+  baseQuestions = config.questions;
+  followUps = config.followUps || [];
+  questions = [...baseQuestions];
+  sampleAnswers = config.sample;
+  maxAnswer = config.maxAnswer;
+  answers = questions.map(() => "");
+  $("answer").maxLength = maxAnswer;
+  cloudAvailable = config.cloud.available;
+  localImageAvailable = !!config.localImage?.available;
+  preparingLocalImage = !localImageAvailable && config.localImage?.preferred !== false;
+  imageAvailable = localImageAvailable || (!preparingLocalImage && cloudAvailable && !!config.image?.available);
+  localVoiceAvailable = !!config.localVoice?.asr;
+  voiceSource = config.localVoice?.tts || voiceSource;
+  syncReviewControls();
+  refreshPreview();
+  for (const button of [$("startBtn"), $("speakBtn")]) {
+    button.disabled = false;
+    if (capsuleId || !button.getAnimations) continue;
+    // Rehearse each gesture once without delaying clicks or the first voice prompt.
+    button.classList.add("preview-motion");
+    const motions = button.getAnimations({subtree:true});
+    Promise.allSettled(motions.map(motion => motion.finished))
+      .then(() => button.classList.remove("preview-motion"));
+  }
+}
+for(const canvas of document.querySelectorAll("[data-illustration]")) drawArt(canvas, canvas.dataset.illustration);
+setDates();
+refreshPreview();
+if (archivePage) {
+  document.body.classList.replace("home-page","archive-page");
+  $("writeWorkspace").hidden = true;
+  $("archive").hidden = false;
+  $("timerBox").hidden = true;
+  $("title").textContent = "我的信件";
+  $("subtitle").textContent = "信件后台仅显示当前身份密封的信。";
+  document.title = "我的信件 · 十年之后";
+} else if (capsuleId) {
+  document.body.classList.remove("home-page");
+  document.body.classList.add("read-page");
+  $("writeWorkspace").hidden = true;
+  $("reader").hidden = false;
+  $("timerBox").hidden = true;
+  $("title").textContent = "一封来自过去的信。";
+  $("subtitle").textContent = "模拟碰卡后，核对本人身份及本机密钥。";
+}
+identityChannel?.addEventListener("message", syncIdentity);
+window.addEventListener("focus", syncIdentity);
+window.addEventListener("pagehide", () => {
+  if (archivePage) return clearArchive("");
+  ++readEpoch;
+  clearReader();
+  clearDraft();
+});
+window.addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
+(async () => {
+  try {
+    if (archivePage) return await loadArchive();
+    updateIdentity(await api("/api/session"));
+    if (capsuleId) await checkReader();
+    else {
+      await loadLetterConfig();
+      if (completedId) await restoreSealed(completedId);
+    }
+  } catch (error) {
+    feedback("无法连接本机服务。请确认 server.py 正在运行。", false, "globalStatus");
+  }
+})();
+
+// The SVG is both the finished, still illustration and the path followed by the nib.
+function animateLetterSketch() {
+  const canvas = $("inkDust");
+  const sketch = canvas.parentElement;
+  const ctx = canvas.getContext("2d");
+  if (!ctx || !window.IntersectionObserver) return;
+  const motion = matchMedia("screen and (prefers-reduced-motion: no-preference)");
+  const clamp = n => Math.min(1, Math.max(0, n));
+  const smooth = n => n * n * (3 - 2 * n);
+  const random = Math.random;
+  const timings = [[.36,1.52], [1.96,3.65], [4.12,5.4], [5.98,6.94]];
+  const ink = [];
+  const lines = Array.from(sketch.querySelectorAll(".ink-lines path"), (path, index) => {
+    const [start,end] = timings[index];
+    const length = path.getTotalLength();
+    const count = Math.ceil(length * 2.3);
+    const points = [];
+    for (let i = 0; i <= count; i++) {
+      const f = i / count;
+      const p = path.getPointAtLength(length * f);
+      points.push(p);
+      ink.push({
+        x:p.x + random() - .5, y:p.y + random() - .5, radius:.55 + random() * .7,
+        land:start + (end - start) * f, release:7.78 + random() * .48 + index * .13,
+        drift:random() * 2 - 1, lift:random() * 55,
+      });
+    }
+    return {start,end,points};
+  });
+  // The barbs taper towards both ends. Leave a narrow gap along the curved shaft.
+  const feather = Array.from({length:590}, () => {
+    const f = random();
+    const side = random() < .5 ? -1 : 1;
+    const width = Math.sin(Math.PI * f) ** .86 * (1.3 - .65 * f) * (side < 0 ? 10 : 13);
+    const spread = width * random();
+    const s = 15 + f * 70;
+    const notch = (side < 0 && f > .33 && f < .39) || (side > 0 && f > .54 && f < .6);
+    return {
+      x:s + spread, y:-6 * Math.sin(s / 85 * Math.PI) + side * (spread + 1.5),
+      radius:.48 + random() * .84, opacity:notch ? .1 : .5 + random() * .5,
+      dx:random() * 78 - 28, dy:random() * 66 - 33, phase:random() * Math.PI * 2,
+    };
+  });
+
+  function nibAt(time) {
+    let last = {x:125,y:53};
+    let previous = 0;
+    for (const {start,end,points} of lines) {
+      if (time < start) {
+        const t = (time - previous) / (start - previous);
+        const f = smooth(t);
+        return {
+          x:last.x + (points[0].x - last.x) * f,
+          y:last.y + (points[0].y - last.y) * f - Math.sin(t * Math.PI) * 11,
+        };
+      }
+      if (time <= end) return points[Math.round((points.length - 1) * (time - start) / (end - start))];
+      last = points[points.length - 1];
+      previous = end;
+    }
+    const lift = smooth(clamp((time - previous) / .88));
+    return {x:last.x + 28 * lift, y:last.y - 15 * lift};
+  }
+  function dot(x,y,r,alpha) {
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,Math.PI * 2);
+    ctx.fill();
+  }
+  const paper = sketch.querySelector(".sheet-fill");
+  let tone, graphite, surface;
+  function draw(time) {
+    ctx.clearRect(0,0,400,184);
+    if (tone !== document.documentElement.dataset.saigTone) {
+      tone = document.documentElement.dataset.saigTone;
+      graphite = getComputedStyle(sketch).color;
+      surface = getComputedStyle(paper).fill;
+    }
+    ctx.fillStyle = graphite;
+    const tip = nibAt(time);
+    for (const p of ink) {
+      const before = (p.land - time) / .66;
+      const after = (time - p.release) / 1.14;
+      if (before >= 1 || after >= 1) continue;
+      if (before > 0) {
+        // A curl of loose graphite converges at the moving nib.
+        const curl = before * (42 + p.lift);
+        dot(tip.x + curl * (p.drift - .4), tip.y + curl * .38 * Math.sin(p.lift + 4 * before),
+          p.radius * 1.24, (1 - before) * .86);
+      } else if (after > 0) {
+        const drift = after ** 1.6;
+        const arc = Math.sin(Math.PI * drift);
+        dot(p.x + drift * (372 - p.x) + arc * p.drift * 34, p.y + drift * (48 - p.y) - arc * (p.lift - 19),
+          p.radius * (1 - .38 * after), .84 * (1 - after * after));
+      } else {
+        dot(p.x,p.y,p.radius,.86);
+      }
+    }
+    const scatter = 1 - smooth(clamp(Math.min(time / .45, (7.92 - time) / .92)));
+    if (scatter === 1) return;
+    ctx.save();
+    ctx.translate(tip.x,tip.y);
+    ctx.rotate(-Math.min(.78 + Math.sin(time * 6) * .055, (tip.y - 5) / 89));
+    ctx.globalAlpha = 1 - scatter;
+    // Keep the moving shaft legible as it passes the edges of the stationery.
+    ctx.fillStyle = surface;
+    ctx.beginPath();
+    ctx.moveTo(12,-3);
+    ctx.bezierCurveTo(35,-29,62,-15,85,0);
+    ctx.bezierCurveTo(62,6,45,16,12,-3);
+    ctx.fill();
+    ctx.fillStyle = graphite;
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.quadraticCurveTo(3,-5,15,-5);
+    ctx.quadraticCurveTo(46,-10,83,0);
+    ctx.quadraticCurveTo(44,-8,15,-3);
+    ctx.closePath();
+    ctx.fill();
+    for (const p of feather) {
+      const d = scatter + .065 * (1 + Math.sin(p.phase + time * 3)) ** 2 * (1 - p.opacity);
+      dot(p.x + d * p.dx, p.y + d * p.dy, p.radius, (1 - scatter) * p.opacity);
+    }
+    ctx.restore();
+  }
+
+  let visible = false, frame = 0, start = 0, last = 0;
+  function tick(now) {
+    if (!start) start = now;
+    if (now - last >= 1000 / 45) {
+      draw(((now - start) / 1000) % 9.8);
+      last = now;
+    }
+    frame = requestAnimationFrame(tick);
+  }
+  function sync() {
+    const run = visible && !document.hidden && motion.matches;
+    if (run && !frame) {
+      ctx.setTransform(canvas.width / 400,0,0,canvas.height / 184,0,0);
+      canvas.hidden = false;
+      start = last = 0;
+      frame = requestAnimationFrame(tick);
+    } else if (!run && frame) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      canvas.hidden = true;
+    }
+  }
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  }).observe(sketch);
+  document.addEventListener("visibilitychange",sync);
+  motion.addEventListener("change",sync);
+}
+if (!capsuleId && !archivePage) animateLetterSketch();
