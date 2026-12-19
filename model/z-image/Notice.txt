@@ -1,0 +1,4 @@
+Tongyi Qianwen is licensed under the Tongyi Qianwen LICENSE AGREEMENT, Copyright (c) Alibaba Cloud. All Rights Reserved.
+Z-Image-Turbo by Tongyi-MAI, https://huggingface.co/Tongyi-MAI/Z-Image-Turbo (base model card: Apache 2.0).
+4-bit MFLUX quantization by filipstrand. The quantized checkpoint card cites the Tongyi Qianwen License. Both texts are provided. No weights have been modified or fine-tuned here.
+Source: https://huggingface.co/filipstrand/Z-Image-Turbo-mflux-4bit/tree/b3a8f31115a11f2f9e2fa0bfbc8d78dcc3e6568b

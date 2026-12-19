@@ -1,0 +1,44 @@
+{
+  "key": "sensevoice",
+  "name": "SenseVoiceSmall · sherpa-onnx int8",
+  "purpose": "本机语音转写",
+  "source": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07",
+  "licenses": [
+    "FunASR-1.1.txt",
+    "SenseVoice-source.txt"
+  ],
+  "projects": {
+    "18": "models/sense-voice",
+    "23": "models/sense-voice",
+    "34": "models/sense-voice"
+  },
+  "files": [
+    {
+      "file": "model.int8.onnx",
+      "bytes": 239233841,
+      "sha256": "c71f0ce00bec95b07744e116345e33d8cbbe08cef896382cf907bf4b51a2cd51"
+    },
+    {
+      "file": "tokens.txt",
+      "bytes": 315894,
+      "sha256": "f449eb28dc567533d7fa59be34e2abca8784f771850c78a47fb731a31429a1dc"
+    }
+  ],
+  "parts": [
+    {
+      "asset": "sensevoice.tar.part001",
+      "bytes": 100663296,
+      "sha256": "72af465420523b6db60a88a488db57c1ce9c16b9794fcd43d817f58b7249d4a1"
+    },
+    {
+      "asset": "sensevoice.tar.part002",
+      "bytes": 100663296,
+      "sha256": "5be7ab2d4593de6d9154f11e1db0d3038ef997db52c60e1ccd539d4fcec38027"
+    },
+    {
+      "asset": "sensevoice.tar.part003",
+      "bytes": 38238208,
+      "sha256": "f7b8603e86a18a5671a9c936c367049b740ea2403e0131ecb64ac8b86ebf17b4"
+    }
+  ]
+}

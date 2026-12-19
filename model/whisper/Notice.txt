@@ -1,0 +1,3 @@
+OpenAI Whisper, https://github.com/openai/whisper
+GGML conversion and quantization by whisper.cpp / ggerganov, https://github.com/ggml-org/whisper.cpp. Unmodified downloads.
+Source: https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1

@@ -1,0 +1,231 @@
+{
+  "key": "qwen-tts",
+  "name": "Qwen3-TTS-12Hz-1.7B-CustomVoice · MLX 8-bit",
+  "purpose": "合成固定提问音频",
+  "source": "https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit/tree/41d3337e8b7f2843a75841595fc14e4b9a7a4b96",
+  "licenses": [
+    "Apache-2.0.txt"
+  ],
+  "projects": {
+    "33": ".voice-models/tts"
+  },
+  "files": [
+    {
+      "file": "config.json",
+      "bytes": 6058,
+      "sha256": "43f29f9ab55cf387bd2ce1d07e9d95a5ca8974fa2fda4e2b45c13ae64aad3bfa"
+    },
+    {
+      "file": "generation_config.json",
+      "bytes": 245,
+      "sha256": "f1b90b4513f3b34c62851049e2492d7b4c5940daf1276f89c82b8ef04127f3aa"
+    },
+    {
+      "file": "merges.txt",
+      "bytes": 1671839,
+      "sha256": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3"
+    },
+    {
+      "file": "model.safetensors",
+      "bytes": 2393308931,
+      "sha256": "b696f4bf45f54497b6de758981e76f1410bd68af05a657477dee466b0202df1a"
+    },
+    {
+      "file": "model.safetensors.index.json",
+      "bytes": 71786,
+      "sha256": "2551ed02dc288b90cd6b7ec98652433f08ef2ae98fb3eda5248a4b9e5b47d08b"
+    },
+    {
+      "file": "preprocessor_config.json",
+      "bytes": 127,
+      "sha256": "efdde1022ea9d76928bf7a9cd53139138f5ba2e466e837f08f6105ab1af1c119"
+    },
+    {
+      "file": "speech_tokenizer/config.json",
+      "bytes": 2336,
+      "sha256": "ee65bb901c876664ab8707c487157aa1a6ee57c65969b28fb5ec9dc211e68167"
+    },
+    {
+      "file": "speech_tokenizer/configuration.json",
+      "bytes": 76,
+      "sha256": "6bc26d64eb5024b4d1dab5a52371958b429256d6c9d59787f1f5294a54e0cebd"
+    },
+    {
+      "file": "speech_tokenizer/model.safetensors",
+      "bytes": 682293092,
+      "sha256": "836b7b357f5ea43e889936a3709af68dfe3751881acefe4ecf0dbd30ba571258"
+    },
+    {
+      "file": "speech_tokenizer/preprocessor_config.json",
+      "bytes": 234,
+      "sha256": "fcb3805e597e786d4067706e602f6688524640f8d3396790e2e09b5942fcbdfb"
+    },
+    {
+      "file": "tokenizer_config.json",
+      "bytes": 7344,
+      "sha256": "dc3c31c3bdaedd5016382bb3cbe07323026775ad51f5a4fb564505992ae4a670"
+    },
+    {
+      "file": "vocab.json",
+      "bytes": 2776833,
+      "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+    }
+  ],
+  "parts": [
+    {
+      "asset": "qwen-tts.tar.part001",
+      "bytes": 100663296,
+      "sha256": "7c078e6f933787045c1f87b4546c8a5887a7f0e407a9b4dfedb842124729afcf"
+    },
+    {
+      "asset": "qwen-tts.tar.part002",
+      "bytes": 100663296,
+      "sha256": "09772d7199037153bcc4b716d1726042f0984e934ad8f0c46d99273cdeecbd01"
+    },
+    {
+      "asset": "qwen-tts.tar.part003",
+      "bytes": 100663296,
+      "sha256": "fe58e7a6a6c9a31c6caa0563a50cea15874637fed1b461959012a01c1bcd4baf"
+    },
+    {
+      "asset": "qwen-tts.tar.part004",
+      "bytes": 100663296,
+      "sha256": "b0acb6a76d8b97ff711271e5f07a40bedded11bdd5218be5354cc03dc4b181ec"
+    },
+    {
+      "asset": "qwen-tts.tar.part005",
+      "bytes": 100663296,
+      "sha256": "b1da8ddce7c969e28c6504c918acaa192dfafa949adb82b5dc79187d0a5a780e"
+    },
+    {
+      "asset": "qwen-tts.tar.part006",
+      "bytes": 100663296,
+      "sha256": "293ecd2b795f17046fd98fe7665f107f515263124b2a6de1cb292c4f404f92b7"
+    },
+    {
+      "asset": "qwen-tts.tar.part007",
+      "bytes": 100663296,
+      "sha256": "c9457d083fd952d9f144eaaf9ec8e5e5b9d3cf1d074ce08b5d001904082a4237"
+    },
+    {
+      "asset": "qwen-tts.tar.part008",
+      "bytes": 100663296,
+      "sha256": "deb54d496d2880bcfea5c7434957685d2a4a7b62125c2a505a9401c04fd6e67d"
+    },
+    {
+      "asset": "qwen-tts.tar.part009",
+      "bytes": 100663296,
+      "sha256": "70b148843458ed3f61510f4a5e45e288144eb278a48a60956522614e5f64fc56"
+    },
+    {
+      "asset": "qwen-tts.tar.part010",
+      "bytes": 100663296,
+      "sha256": "009d2c79523e186b695f3cb1450ccc3195d8166073250d669583a0f5d51c59fb"
+    },
+    {
+      "asset": "qwen-tts.tar.part011",
+      "bytes": 100663296,
+      "sha256": "cb16a062e589da6d3135372d683e7c324445ddc9fbdc18a07f052bf65c0b5746"
+    },
+    {
+      "asset": "qwen-tts.tar.part012",
+      "bytes": 100663296,
+      "sha256": "63b8c1abeae761f42f96a4ec8331abae611a0115674d7680c0416b5dcf6238af"
+    },
+    {
+      "asset": "qwen-tts.tar.part013",
+      "bytes": 100663296,
+      "sha256": "b9e6f0756ddaacce3249ef79b39b30f1c062d856c4da99da53225f7d6096bea5"
+    },
+    {
+      "asset": "qwen-tts.tar.part014",
+      "bytes": 100663296,
+      "sha256": "bbeca00752272c32efc7cd52b7ba6df0ba492199bc20fcad70024b8f24da33e5"
+    },
+    {
+      "asset": "qwen-tts.tar.part015",
+      "bytes": 100663296,
+      "sha256": "aa51b933034e0dcd4891843898bd7bf871e43348d50c1f208c4f2a99f715718e"
+    },
+    {
+      "asset": "qwen-tts.tar.part016",
+      "bytes": 100663296,
+      "sha256": "c1a424eeb52ae5f09403b14888c559bc7b3e7064078456f253979849d4ea10dd"
+    },
+    {
+      "asset": "qwen-tts.tar.part017",
+      "bytes": 100663296,
+      "sha256": "387209e8764bfe00628c2f2ef13d410f471da1d74664fb6cc998fbd325515b15"
+    },
+    {
+      "asset": "qwen-tts.tar.part018",
+      "bytes": 100663296,
+      "sha256": "dc9d67bf82af3b41a82ccbea04867a32b1ae37dedc9bfe6e1491aee6d64058f1"
+    },
+    {
+      "asset": "qwen-tts.tar.part019",
+      "bytes": 100663296,
+      "sha256": "018979a1ae972a4733f3977602418aa644343829d5ad6164ac4fcf9636594b38"
+    },
+    {
+      "asset": "qwen-tts.tar.part020",
+      "bytes": 100663296,
+      "sha256": "335c3d079f99afa536e232fc0c796e627f34a8dd7ed71b90ad0d9851f77caeae"
+    },
+    {
+      "asset": "qwen-tts.tar.part021",
+      "bytes": 100663296,
+      "sha256": "fbaee9b20cd26e892096b62f32e3fd51b01256dc9acf0a1099b41196d2ab7dfc"
+    },
+    {
+      "asset": "qwen-tts.tar.part022",
+      "bytes": 100663296,
+      "sha256": "22ea375521917414c9939669380b7fcb42dbc9d7b6ff8ff4c58eacfbbd33203c"
+    },
+    {
+      "asset": "qwen-tts.tar.part023",
+      "bytes": 100663296,
+      "sha256": "1f38aa99ff6490c63d1ab639b3392e9ed1a4a6ae03b31749830afa1c23b4d4be"
+    },
+    {
+      "asset": "qwen-tts.tar.part024",
+      "bytes": 100663296,
+      "sha256": "d01fc0ccb9ab19b2ffc3c13d40b339cb511801f64e7d525b1dd61b37b99eb2d7"
+    },
+    {
+      "asset": "qwen-tts.tar.part025",
+      "bytes": 100663296,
+      "sha256": "3043b065d6953b3915b48a7fe7fce03a402c599c98470d1e5ca72825e629d52f"
+    },
+    {
+      "asset": "qwen-tts.tar.part026",
+      "bytes": 100663296,
+      "sha256": "e9088f7ca0f2e5e42edb83383fd8d4719ff09c24f093fd8837112c6acd95c819"
+    },
+    {
+      "asset": "qwen-tts.tar.part027",
+      "bytes": 100663296,
+      "sha256": "2c71f9204f0b227bb02cf3400b9585faeb954fb20c178d821e4c7782bba766a3"
+    },
+    {
+      "asset": "qwen-tts.tar.part028",
+      "bytes": 100663296,
+      "sha256": "5cb768a38baf2325f20b77134dab52957d6a7db7c026d71ff7434530dd3268b2"
+    },
+    {
+      "asset": "qwen-tts.tar.part029",
+      "bytes": 100663296,
+      "sha256": "92688f728e5fb22af56d7ae888c3b109033521c75343b45c8ed1eb3c51dfe253"
+    },
+    {
+      "asset": "qwen-tts.tar.part030",
+      "bytes": 100663296,
+      "sha256": "759398deeda6b8e09620c912d20e90e76d454a036812fb229f1545f703aa2d47"
+    },
+    {
+      "asset": "qwen-tts.tar.part031",
+      "bytes": 60272640,
+      "sha256": "9eb291b5e08b54d20b996c8b62cc75d535ee5bc809d5d930b7ce9287a83fa645"
+    }
+  ]
+}

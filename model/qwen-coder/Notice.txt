@@ -1,0 +1,2 @@
+Qwen2.5-Coder-7B-Instruct-GGUF. Copyright Alibaba Cloud / Qwen Team. Unmodified Q4_K_M weights. Source: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF
+Source: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/tree/13fb94bfda8c8cf22497dc57b78f391a9acb426a

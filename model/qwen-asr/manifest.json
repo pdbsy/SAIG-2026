@@ -1,0 +1,116 @@
+{
+  "key": "qwen-asr",
+  "name": "Qwen3-ASR-0.6B · MLX 8-bit",
+  "purpose": "本机语音转写",
+  "source": "https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-8bit/tree/89e96d92ba34aca20b3e29fb10cc284097d1219f",
+  "licenses": [
+    "Apache-2.0.txt"
+  ],
+  "projects": {
+    "33": ".voice-models/asr"
+  },
+  "files": [
+    {
+      "file": "chat_template.json",
+      "bytes": 1161,
+      "sha256": "75a8cfca24f00de72d796fbfed6858fc9614ef3dabd8696684cc3bc03a9c58ff"
+    },
+    {
+      "file": "config.json",
+      "bytes": 7187,
+      "sha256": "5d104a945fed08728ab010f12bf3ce5ab4d0794bba276d81bff5bd83ae9d2be0"
+    },
+    {
+      "file": "generation_config.json",
+      "bytes": 142,
+      "sha256": "1da527824d81e07118facff437e03f2e24a23311e3bdeb2368973fe77e5f275c"
+    },
+    {
+      "file": "merges.txt",
+      "bytes": 1671853,
+      "sha256": "8831e4f1a044471340f7c0a83d7bd71306a5b867e95fd870f74d0c5308a904d5"
+    },
+    {
+      "file": "model.safetensors",
+      "bytes": 1006229426,
+      "sha256": "b5bfe4abc1b4c6e58b633096682ec2b6297298add1527119936107d211adf0e8"
+    },
+    {
+      "file": "model.safetensors.index.json",
+      "bytes": 71815,
+      "sha256": "caa32ece76c395ba241533eb4aceb0efbc72488ef3d8d2fd3c677ce068dad57d"
+    },
+    {
+      "file": "preprocessor_config.json",
+      "bytes": 330,
+      "sha256": "45e120a4eda2c20c5d7f2ea9354e63536bf35e27aa573fb7cdf78017b378770d"
+    },
+    {
+      "file": "tokenizer_config.json",
+      "bytes": 12487,
+      "sha256": "4942d005604266809309cabc9f4e9cb89ce855d59b14681fdc0e1cc62ea26c4c"
+    },
+    {
+      "file": "vocab.json",
+      "bytes": 2776833,
+      "sha256": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910"
+    }
+  ],
+  "parts": [
+    {
+      "asset": "qwen-asr.tar.part001",
+      "bytes": 100663296,
+      "sha256": "8e77f2c75906689ba180fa0b0d9c3eed9c34e590188d6873ce1c422fe6dab22d"
+    },
+    {
+      "asset": "qwen-asr.tar.part002",
+      "bytes": 100663296,
+      "sha256": "1c3ad7f3a5cfbf850419ad4d2ef06e1e8bd2a7dfa21573c92a0da5b4ecdc9855"
+    },
+    {
+      "asset": "qwen-asr.tar.part003",
+      "bytes": 100663296,
+      "sha256": "1a006c1ce8d1222f1bbc03d806a658944333076d9daba09e3f54a3a075d39aaa"
+    },
+    {
+      "asset": "qwen-asr.tar.part004",
+      "bytes": 100663296,
+      "sha256": "6b6d1ede74f49168150797d0feb309bec1567b781e6ccd5afca0753f8d33ce38"
+    },
+    {
+      "asset": "qwen-asr.tar.part005",
+      "bytes": 100663296,
+      "sha256": "11d0c970ffe4ca80a14b60ebdc95ec18ef2c8bc4917aad3ff987dcc9da660e2c"
+    },
+    {
+      "asset": "qwen-asr.tar.part006",
+      "bytes": 100663296,
+      "sha256": "7b12024bb92013cec267eb43f1ccdfc95b8b869242431b85b8258bcad9230541"
+    },
+    {
+      "asset": "qwen-asr.tar.part007",
+      "bytes": 100663296,
+      "sha256": "884b5c19b5db31199441d56601cf589b04362035959fd8605e900a0101c64f54"
+    },
+    {
+      "asset": "qwen-asr.tar.part008",
+      "bytes": 100663296,
+      "sha256": "830b10e4f35ebc6f9d0cf87d34fa864d9e53c71ba27058dfaed92f09c7ea36b2"
+    },
+    {
+      "asset": "qwen-asr.tar.part009",
+      "bytes": 100663296,
+      "sha256": "14326ce2b224c43ab940279a34988f00f490a3f10de5f907b4b3ac9fd748bd46"
+    },
+    {
+      "asset": "qwen-asr.tar.part010",
+      "bytes": 100663296,
+      "sha256": "d11f033bba94aa9539be4f1d6f1f68085e003423dda90a036ee33106a4e49169"
+    },
+    {
+      "asset": "qwen-asr.tar.part011",
+      "bytes": 4167680,
+      "sha256": "b1c4bdd7e8f0d8f05a7b42fd23ce4dc8ec21496c211838173dca653827f95235"
+    }
+  ]
+}

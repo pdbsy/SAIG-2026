@@ -1,0 +1,51 @@
+{
+  "key": "vosk-web",
+  "name": "Vosk 中文和英文小模型",
+  "purpose": "浏览器离线语音识别",
+  "source": "https://alphacephei.com/vosk/models",
+  "licenses": [
+    "Apache-2.0.txt"
+  ],
+  "projects": {
+    "17": "models/web"
+  },
+  "files": [
+    {
+      "file": "LICENSE",
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "file": "NOTICE",
+      "bytes": 588,
+      "sha256": "6044cb0c5db172f60c735c12e38e8a17ea665b42094da3c3b3b7c6bb737b2b32"
+    },
+    {
+      "file": "en.tar.gz",
+      "bytes": 41355352,
+      "sha256": "7ce2f612ecbe0d9eeb0b08a48d78043ab9c83434f57e4de8b1ae43357416cf4f"
+    },
+    {
+      "file": "vosk.js",
+      "bytes": 30658,
+      "sha256": "59d90fcdcc169bc61b53fe201146980acb25bcdcf566a0dc250f43c29e697f8e"
+    },
+    {
+      "file": "worker.js",
+      "bytes": 4330458,
+      "sha256": "7c2faa499a0b7a7298af8f935ae2ee686001ae7b4fa0ee172f2f27018d9a6de3"
+    },
+    {
+      "file": "zh.tar.gz",
+      "bytes": 44018345,
+      "sha256": "7b264e396e2f4b7f59b327a234bb12003a2312348684dde6e0e83496a9e3d760"
+    }
+  ],
+  "parts": [
+    {
+      "asset": "vosk-web.tar.part001",
+      "bytes": 89774080,
+      "sha256": "895a9d7c7703dcae66c5d2cfa3be3edad004f5bcabd0b05266174ff4b02c63fd"
+    }
+  ]
+}

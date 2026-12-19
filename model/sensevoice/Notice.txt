@@ -1,0 +1,3 @@
+SenseVoiceSmall, FunAudioLLM / Alibaba Group, https://huggingface.co/FunAudioLLM/SenseVoiceSmall
+ONNX int8 conversion by csukuangfj / sherpa-onnx: sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17. Unmodified model and tokens. Model license: https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE
+Source: https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07

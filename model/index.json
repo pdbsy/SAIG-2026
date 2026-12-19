@@ -1,0 +1,86 @@
+{
+  "release": "saig-model-v1",
+  "models": [
+    {
+      "key": "vosk-web",
+      "name": "Vosk 中文和英文小模型",
+      "projects": [
+        "17"
+      ],
+      "purpose": "浏览器离线语音识别",
+      "source": "https://alphacephei.com/vosk/models",
+      "bytes": 89774080,
+      "parts": 1
+    },
+    {
+      "key": "sensevoice",
+      "name": "SenseVoiceSmall · sherpa-onnx int8",
+      "projects": [
+        "18",
+        "23",
+        "34"
+      ],
+      "purpose": "本机语音转写",
+      "source": "https://huggingface.co/csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17/tree/2365baeacb507f821a0c8120fcee3d484dba7a07",
+      "bytes": 239564800,
+      "parts": 3
+    },
+    {
+      "key": "whisper",
+      "name": "Whisper base ＋ small Q5_1",
+      "projects": [
+        "34"
+      ],
+      "purpose": "语音录入和备用识别",
+      "source": "https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1",
+      "bytes": 338053120,
+      "parts": 4
+    },
+    {
+      "key": "qwen-coder",
+      "name": "Qwen2.5-Coder-7B-Instruct · Q4_K_M",
+      "projects": [
+        "18",
+        "27",
+        "29"
+      ],
+      "purpose": "备料计算、报价与印刷规格提取",
+      "source": "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/tree/13fb94bfda8c8cf22497dc57b78f391a9acb426a",
+      "bytes": 4683089920,
+      "parts": 47
+    },
+    {
+      "key": "qwen-asr",
+      "name": "Qwen3-ASR-0.6B · MLX 8-bit",
+      "projects": [
+        "33"
+      ],
+      "purpose": "本机语音转写",
+      "source": "https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-8bit/tree/89e96d92ba34aca20b3e29fb10cc284097d1219f",
+      "bytes": 1010800640,
+      "parts": 11
+    },
+    {
+      "key": "qwen-tts",
+      "name": "Qwen3-TTS-12Hz-1.7B-CustomVoice · MLX 8-bit",
+      "projects": [
+        "33"
+      ],
+      "purpose": "合成固定提问音频",
+      "source": "https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit/tree/41d3337e8b7f2843a75841595fc14e4b9a7a4b96",
+      "bytes": 3080171520,
+      "parts": 31
+    },
+    {
+      "key": "z-image",
+      "name": "Z-Image-Turbo · MFLUX 4-bit",
+      "projects": [
+        "33"
+      ],
+      "purpose": "本机生成信纸",
+      "source": "https://huggingface.co/filipstrand/Z-Image-Turbo-mflux-4bit/tree/b3a8f31115a11f2f9e2fa0bfbc8d78dcc3e6568b",
+      "bytes": 5907476480,
+      "parts": 59
+    }
+  ]
+}

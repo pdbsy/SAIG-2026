@@ -1,0 +1,15 @@
+Browser dictation assets (Apache License 2.0)
+
+vosk-browser 0.0.8, Ciaran O'Reilly. https://github.com/ccoreilly/vosk-browser
+Vosk API, Alpha Cephei Inc. https://github.com/alphacep/vosk-api
+vosk-model-small-cn-0.22 and vosk-model-small-en-us-0.15, Alpha Cephei Inc.
+https://alphacephei.com/vosk/models
+
+For this demo the bundled Web Worker is served as a separate same-origin file.
+The worker uses in-memory model extraction instead of IndexedDB synchronization.
+The original speech model files are repackaged from zip to tar.gz.
+Existing notices in the JavaScript bundle are retained.
+
+
+The zh and en packs correspond to vosk-model-small-cn-0.22 and vosk-model-small-en-us-0.15. Source checksums and build steps are provided in #17 prepare_dictation.py.
+Source: https://alphacephei.com/vosk/models

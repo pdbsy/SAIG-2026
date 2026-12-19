@@ -1,0 +1,3 @@
+Qwen Team / Alibaba Cloud, https://huggingface.co/Qwen/Qwen3-ASR-0.6B
+MLX 8-bit conversion by mlx-community. Unmodified weight files and configuration.
+Source: https://huggingface.co/mlx-community/Qwen3-ASR-0.6B-8bit/tree/89e96d92ba34aca20b3e29fb10cc284097d1219f

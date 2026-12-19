@@ -1,0 +1,47 @@
+{
+  "key": "whisper",
+  "name": "Whisper base ＋ small Q5_1",
+  "purpose": "语音录入和备用识别",
+  "source": "https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1",
+  "licenses": [
+    "OpenAI-Whisper-MIT.txt",
+    "whisper.cpp-MIT.txt"
+  ],
+  "projects": {
+    "34": "models"
+  },
+  "files": [
+    {
+      "file": "ggml-base.bin",
+      "bytes": 147951465,
+      "sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"
+    },
+    {
+      "file": "ggml-small-q5_1.bin",
+      "bytes": 190085487,
+      "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"
+    }
+  ],
+  "parts": [
+    {
+      "asset": "whisper.tar.part001",
+      "bytes": 100663296,
+      "sha256": "d77371506b9af42bac8dca57bd86666fc327a4f20c80049a2f191e5f042c15eb"
+    },
+    {
+      "asset": "whisper.tar.part002",
+      "bytes": 100663296,
+      "sha256": "41acd1ca6b5da2b1bb00ba231f4d84416c4ce85e28cc96f167d12ad7537b97e0"
+    },
+    {
+      "asset": "whisper.tar.part003",
+      "bytes": 100663296,
+      "sha256": "212f598a55796a14e15f2451537e624c72d012932c1eece8f1614b165fd072e9"
+    },
+    {
+      "asset": "whisper.tar.part004",
+      "bytes": 36063232,
+      "sha256": "723cecc62207b0a15df253afa0fa0b826e13ba499db30af34c95db042c9801b2"
+    }
+  ]
+}

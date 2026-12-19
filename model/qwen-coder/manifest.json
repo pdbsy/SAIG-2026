@@ -1,0 +1,263 @@
+{
+  "key": "qwen-coder",
+  "name": "Qwen2.5-Coder-7B-Instruct · Q4_K_M",
+  "purpose": "备料计算、报价与印刷规格提取",
+  "source": "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/tree/13fb94bfda8c8cf22497dc57b78f391a9acb426a",
+  "licenses": [
+    "Apache-2.0.txt"
+  ],
+  "projects": {
+    "18": ".local-llm",
+    "27": ".local-llm",
+    "29": ".local-llm"
+  },
+  "files": [
+    {
+      "file": "qwen2.5-coder-7b-instruct-q4_k_m.gguf",
+      "bytes": 4683073536,
+      "sha256": "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c"
+    }
+  ],
+  "parts": [
+    {
+      "asset": "qwen-coder.tar.part001",
+      "bytes": 100663296,
+      "sha256": "57b2509ae32d16aff32ff79a0f4452889e7df511817bd281ae440e9ee98db7fa"
+    },
+    {
+      "asset": "qwen-coder.tar.part002",
+      "bytes": 100663296,
+      "sha256": "eb7e111c25af52e3da1c7321d14e52cbc29aa9aab8daed6d7669f88be1751b5c"
+    },
+    {
+      "asset": "qwen-coder.tar.part003",
+      "bytes": 100663296,
+      "sha256": "06776437635ad1639837313c7769e03798f54ca64bb66eb11e99ff27d995d92e"
+    },
+    {
+      "asset": "qwen-coder.tar.part004",
+      "bytes": 100663296,
+      "sha256": "9e59feb680d923a02c137ccc8cc6c831c3dcfcc488b99c211cab5f5f2ab9483c"
+    },
+    {
+      "asset": "qwen-coder.tar.part005",
+      "bytes": 100663296,
+      "sha256": "9fb7e8ebc53aa736a0c77a7a995b5e9355c6208b66a5d4c6b1e681c2bbfbf193"
+    },
+    {
+      "asset": "qwen-coder.tar.part006",
+      "bytes": 100663296,
+      "sha256": "34eeddcdb9376f00f07c3cd00bfa331878c31b68e6255996465fc9b65cf2f092"
+    },
+    {
+      "asset": "qwen-coder.tar.part007",
+      "bytes": 100663296,
+      "sha256": "5875555570ba011373411e0b89c4ff9c0667a9ecfa81663a69583a1a04b772a7"
+    },
+    {
+      "asset": "qwen-coder.tar.part008",
+      "bytes": 100663296,
+      "sha256": "e5918d8a3a7054fef88dbb1f61cdd1222f0977295fd8362fa737c162c7875f2f"
+    },
+    {
+      "asset": "qwen-coder.tar.part009",
+      "bytes": 100663296,
+      "sha256": "d0fb428e1bbb0ab4be625ceaa73d6441d7d25a9d58c5153a68f3aa451ddd4986"
+    },
+    {
+      "asset": "qwen-coder.tar.part010",
+      "bytes": 100663296,
+      "sha256": "d571c19498421b3c493528cc82be3b10b2984414b7a3da2ceab5680af4c1cfae"
+    },
+    {
+      "asset": "qwen-coder.tar.part011",
+      "bytes": 100663296,
+      "sha256": "108008188ccb14930f837b2f515ec3b02aef34002c6201f1dc488302ec043e38"
+    },
+    {
+      "asset": "qwen-coder.tar.part012",
+      "bytes": 100663296,
+      "sha256": "25ad767e9bbb574b7255d86cc10f7968a8293da72d11c312f60ad4c4e82cd3f2"
+    },
+    {
+      "asset": "qwen-coder.tar.part013",
+      "bytes": 100663296,
+      "sha256": "87c4e90d076c8f4e14030ac4ec28238b7e66945eb4973a9832ef4ba62d5a4d3c"
+    },
+    {
+      "asset": "qwen-coder.tar.part014",
+      "bytes": 100663296,
+      "sha256": "85e7f14aa4efe5a6498af4b99f4633909d2ab9d1886f5bdd3e66e2a957bd3b40"
+    },
+    {
+      "asset": "qwen-coder.tar.part015",
+      "bytes": 100663296,
+      "sha256": "011252f42c3cc613ae16b2922d32e034a0fd8f4be6c215d14df0bdcb87623170"
+    },
+    {
+      "asset": "qwen-coder.tar.part016",
+      "bytes": 100663296,
+      "sha256": "e585b86f705e421f89f02ba1e10cfd39f1c872a1b8ffe3062cf7f6aa203928e1"
+    },
+    {
+      "asset": "qwen-coder.tar.part017",
+      "bytes": 100663296,
+      "sha256": "d2a22fddd2c7012b1c9e35395b522aafb92a951ea141fee6dd371e660fa74f95"
+    },
+    {
+      "asset": "qwen-coder.tar.part018",
+      "bytes": 100663296,
+      "sha256": "7f42c1cf26530a2985d0a40595e1204b7e4f24e8611a4ebeb76b2661f6854316"
+    },
+    {
+      "asset": "qwen-coder.tar.part019",
+      "bytes": 100663296,
+      "sha256": "30b7f19f963646c7aec672f238cd47beba63022a15e593db5f62b3e578453a09"
+    },
+    {
+      "asset": "qwen-coder.tar.part020",
+      "bytes": 100663296,
+      "sha256": "fe49f0411b84e6bfe41782c5df1289528350598e224ea6c85c6a3e24818f2297"
+    },
+    {
+      "asset": "qwen-coder.tar.part021",
+      "bytes": 100663296,
+      "sha256": "b48e22cf8dbdebe9aab90174885109889d97de83185861ff467973f284d7e2f2"
+    },
+    {
+      "asset": "qwen-coder.tar.part022",
+      "bytes": 100663296,
+      "sha256": "a43e394418df4cd11fb0676a61333974bdaebec550f2946c8586250791ac6a82"
+    },
+    {
+      "asset": "qwen-coder.tar.part023",
+      "bytes": 100663296,
+      "sha256": "1183bf9f3fd7d722384bf5b85748c023039fb3aa0ac21a872c3bf146ca19e818"
+    },
+    {
+      "asset": "qwen-coder.tar.part024",
+      "bytes": 100663296,
+      "sha256": "bf469c23af9c8f187cbe0db60d236fe5e6a4cc6ba16ffd58b3eb0b651de07e08"
+    },
+    {
+      "asset": "qwen-coder.tar.part025",
+      "bytes": 100663296,
+      "sha256": "8c87b66e66663d7bd2279c52e49598bd662aae5fb1241b82e6d4da691991c435"
+    },
+    {
+      "asset": "qwen-coder.tar.part026",
+      "bytes": 100663296,
+      "sha256": "afb99f8098611efb558875a7a01131c2b3940c68b0aa5840a5e17dd4ae305e35"
+    },
+    {
+      "asset": "qwen-coder.tar.part027",
+      "bytes": 100663296,
+      "sha256": "b2158098174b41461de432f058204fe7d26bcbe18ced873a40a7e85cf15f527c"
+    },
+    {
+      "asset": "qwen-coder.tar.part028",
+      "bytes": 100663296,
+      "sha256": "a9077f3a9cedd3565c3ea3b537f168d19ec71d68a2518e13dd75c1e3bbe10c49"
+    },
+    {
+      "asset": "qwen-coder.tar.part029",
+      "bytes": 100663296,
+      "sha256": "e6056b40a7316a3929377e26c867f2192c92b8f3150d9e42abcecbf970dbc616"
+    },
+    {
+      "asset": "qwen-coder.tar.part030",
+      "bytes": 100663296,
+      "sha256": "5a5dfd9c339682d01434ae49bd55c5ea5a296183b4dac3846293f1cd94804450"
+    },
+    {
+      "asset": "qwen-coder.tar.part031",
+      "bytes": 100663296,
+      "sha256": "b7a5bc7b7367dc9013bd57afaf53699ac4689f8d3b9ef241a89aae3e54baf0e6"
+    },
+    {
+      "asset": "qwen-coder.tar.part032",
+      "bytes": 100663296,
+      "sha256": "d29e89ce02e4fc128507c73ab0ac510c0de1aa96aa4815e32de191ea9056ed35"
+    },
+    {
+      "asset": "qwen-coder.tar.part033",
+      "bytes": 100663296,
+      "sha256": "24ae32a42187ee9fc3dbd1bd2f023d7aa4f4f872d4fbc48677fd16bb8d2f92a0"
+    },
+    {
+      "asset": "qwen-coder.tar.part034",
+      "bytes": 100663296,
+      "sha256": "a5bf3a78e7caa2d44291a2fe6d99cd46752dd822e9fdb21111eace3aa19012bd"
+    },
+    {
+      "asset": "qwen-coder.tar.part035",
+      "bytes": 100663296,
+      "sha256": "63b802e6fed8073ea18185498cc5805538289242e6d56ec693c673aaa2b523e0"
+    },
+    {
+      "asset": "qwen-coder.tar.part036",
+      "bytes": 100663296,
+      "sha256": "4bf68d6941db737aa08dd820f244116f63e1adeacbe2c3f955ba1f7880923e9b"
+    },
+    {
+      "asset": "qwen-coder.tar.part037",
+      "bytes": 100663296,
+      "sha256": "5651af767d39182aefe4af964f0e43fefec816b4d3a9816a3d52551c14848e72"
+    },
+    {
+      "asset": "qwen-coder.tar.part038",
+      "bytes": 100663296,
+      "sha256": "232a64eb5ac0847c998c7dd1c63bb12652151b73301cd80bc219266fc4b8e664"
+    },
+    {
+      "asset": "qwen-coder.tar.part039",
+      "bytes": 100663296,
+      "sha256": "385371906ecf4afc1cefbbd03a397a0d751c12a82200a973e67993abbab4569c"
+    },
+    {
+      "asset": "qwen-coder.tar.part040",
+      "bytes": 100663296,
+      "sha256": "42e9461f66b3c95e551eb2bc1c857ca6f5b27975f2a52f9d14866b206f190047"
+    },
+    {
+      "asset": "qwen-coder.tar.part041",
+      "bytes": 100663296,
+      "sha256": "8b101ba186d5c83620bae5f9be7f2cdd03df7b8591246cd00f460cb4515f69e7"
+    },
+    {
+      "asset": "qwen-coder.tar.part042",
+      "bytes": 100663296,
+      "sha256": "74fcb4db72132030951ea0e9880ede1f1d30ae8032853c96c1548c0e09723c82"
+    },
+    {
+      "asset": "qwen-coder.tar.part043",
+      "bytes": 100663296,
+      "sha256": "a87393933e4b4c3f342cd750be3eeb2723c7564939105817fde0e1464f639ce6"
+    },
+    {
+      "asset": "qwen-coder.tar.part044",
+      "bytes": 100663296,
+      "sha256": "175af54602161e009b8ad9fa8cb1517969725b2f3d204b0cfc4fc906224c9b99"
+    },
+    {
+      "asset": "qwen-coder.tar.part045",
+      "bytes": 100663296,
+      "sha256": "42df004759f4aa6c3d8ea5f104e3b8badd5eef1255a4f32324c0d9f8b80bc38e"
+    },
+    {
+      "asset": "qwen-coder.tar.part046",
+      "bytes": 100663296,
+      "sha256": "7dd3cb46c8e41f20b9a4a47158b69b9b74b576c883dba872727e98903944b405"
+    },
+    {
+      "asset": "qwen-coder.tar.part047",
+      "bytes": 52578304,
+      "sha256": "ef0d00a15899655718faebe800e4350e00ad51b7fbbb586187b31e7b36b65a98"
+    }
+  ],
+  "aliases": {
+    "18": "qwen.gguf",
+    "27": "qwen.gguf",
+    "29": "coder7.gguf"
+  }
+}
