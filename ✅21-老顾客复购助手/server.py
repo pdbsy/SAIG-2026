@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """Local-only SAIG 21 demo. Standard library, synthetic in-memory ledger."""
 import argparse
+import http.client
 import json
 import os
 import re
+import secrets
 import threading
 from copy import deepcopy
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.error import URLError
-from urllib.request import Request, urlopen
 from urllib.parse import urlsplit
 
 TODAY = "2026-12-18"
+HOSTED = bool(os.environ.get("SAIG_TENANT"))
+if HOSTED:
+    from tenant_store import TenantStore, SaveError
 START = "2026-12-01"
 CHANNELS = {"inbox": "站内提醒", "sms": "短信（模拟）"}
 SAMPLE_IDS = {"01": "A", "02": "B", "03": "C"}
@@ -40,12 +43,12 @@ class Rejected(Exception):
 
 
 def user_id(number):
-    return SAMPLE_IDS.get(number, number)
+    return number if HOSTED else SAMPLE_IDS.get(number, number)
 
 
 def new_guest(number):
     return {"id": number, "number": number, "name": f"顾客{number}",
-            "birthday": f"06-{1 + int(number) % 28:02d}", "joined": False, "consent": []}
+            "birthday": "" if HOSTED else f"06-{1 + int(number) % 28:02d}", "joined": False, "consent": []}
 
 
 def cents(value):
@@ -63,10 +66,40 @@ class Demo:
         self.lock = threading.RLock()
         self.cloud = cloud
         self.today = today
+        self.start = START
+        self.version = secrets.token_hex(16)
+        self.tick()
         self.reset()
+        self.store = None
+        if HOSTED:
+            self.store = TenantStore("21", self.ledger())
+            self.restore(self.store.current)
+            self.checked_day = None
+            self.tick()
+
+    def tick(self):
+        if HOSTED:
+            current = datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+            if getattr(self,"checked_day",None)==current:
+                return
+            self.today = self.checked_day = current
+            self.start = self.today[:7] + "-01"
+            for coupon in getattr(self,"coupons",{}).values():
+                if coupon["status"]=="available" and coupon["expires"] and coupon["expires"] < self.today:
+                    coupon["status"]="expired"
+
+    def ledger(self):
+        return {k: getattr(self, k) for k in ("generation","members","orders","coupons","reminders","events")}
+
+    def restore(self, data):
+        for key in self.ledger():
+            setattr(self, key, data[key])
 
     def reset(self):
         self.generation = getattr(self, "generation", 0) + 1
+        if HOSTED:
+            self.members, self.orders, self.coupons, self.reminders, self.events = {}, {}, {}, {}, []
+            return
         self.members = {
             "A": {"id": "A", "name": "小禾", "birthday": "12-18", "joined": False, "consent": []},
             "B": {"id": "B", "name": "阿青", "birthday": "06-08", "joined": True, "consent": []},
@@ -84,6 +117,7 @@ class Demo:
 
     def log(self, member, title, detail, tone="ok"):
         self.events.append({"seq": len(self.events) + 1, "member": member,
+                            "at": datetime.now(timezone.utc).isoformat(timespec="seconds") if HOSTED else self.today,
                             "title": title, "detail": detail, "tone": tone})
 
     def member(self, data, joined=True):
@@ -97,14 +131,18 @@ class Demo:
 
     def channel(self, data):
         channel = data.get("channel")
-        if not isinstance(channel, str) or channel not in CHANNELS:
+        if not isinstance(channel, str) or channel not in CHANNELS or (HOSTED and channel != "inbox"):
             raise Rejected("请选择支持的提醒渠道。")
         return channel
 
-    def recommendation(self, member):
+    def active_orders(self, mid):
+        return [o for o in self.orders.values() if o["member"] == mid and not o.get("refunded")]
+
+    def recommendation(self, member, orders=None):
         if not member["joined"]:
             return None
-        orders = [row for row in self.orders.values() if row["member"] == member["id"]]
+        if orders is None:
+            orders = self.active_orders(member["id"])
         if member["birthday"] == self.today[5:]:
             kind = "birthday"
         elif not orders:
@@ -114,13 +152,16 @@ class Demo:
         else:
             kind = "return"
         coupon_id = f'{member["id"]}-{kind}-{self.today[:7]}'
+        if HOSTED and kind == "welcome":
+            coupon_id = f'{member["id"]}-welcome'
         return dict(RULES[kind], kind=kind, id=coupon_id, issued=coupon_id in self.coupons)
 
-    def summary(self, member):
-        orders = [row for row in self.orders.values() if row["member"] == member["id"]]
-        count = sum(START <= row["date"] <= self.today for row in orders)
+    def summary(self, member, orders=None):
+        if orders is None:
+            orders = self.active_orders(member["id"])
+        count = sum(self.start <= row["date"] <= self.today for row in orders)
         return dict(member, points=sum(row["points"] for row in orders),
-                    orders=count, recommendation=self.recommendation(member))
+                    orders=count, recommendation=self.recommendation(member, orders))
 
     def state(self, number="00"):
         if number != "00":
@@ -128,24 +169,30 @@ class Demo:
             own = self.summary(self.members.get(mid) or new_guest(number))
             if own["recommendation"]:
                 own["recommendation"] = {"name": own["recommendation"]["name"]}
-            return deepcopy(dict(generation=self.generation, members=[own],
+            return deepcopy(dict(generation=self.generation, hosted=HOSTED, date=self.today, members=[own],
                                  coupons=[c for c in self.coupons.values() if c["member"] == mid],
                                  reminders=[r for r in self.reminders.values() if r["member"] == mid],
                                  external_sent=0))
         members = []
         counts = {}
+        by_member = {mid: [] for mid in self.members}
+        for order in self.orders.values():
+            if not order.get("refunded"):
+                by_member[order["member"]].append(order)
         for member in self.members.values():
-            row = self.summary(member)
+            row = self.summary(member, by_member[member["id"]])
+            if HOSTED:
+                row.pop("birthday", None)
             counts[member["id"]] = row["orders"]
             members.append(row)
         buyers = sum(count >= 1 for count in counts.values())
         repeat = sum(count >= 2 for count in counts.values())
-        return deepcopy(dict(date=self.today, start=START, members=members, generation=self.generation,
-                             orders=[o for o in self.orders.values() if START <= o["date"] <= self.today],
+        return deepcopy(dict(date=self.today, start=self.start, members=members, generation=self.generation,
+                             orders=[o for o in self.orders.values() if HOSTED or self.start <= o["date"] <= self.today],
                              coupons=list(self.coupons.values()),
                              reminders=list(self.reminders.values()), events=self.events,
                              buyers=buyers, repeat=repeat, rate=repeat / buyers if buyers else None,
-                             cloud=self.cloud, external_sent=0))
+                             hosted=HOSTED, cloud=self.cloud, external_sent=0))
 
     def action(self, data):
         with self.lock:
@@ -155,7 +202,19 @@ class Demo:
                 return "演示已重置。"
             if action == "join" and data.get("voluntary") is True:
                 mid = data.get("member")
-                if isinstance(mid, str) and re.fullmatch(r"[0-9]{2}", mid) and mid >= "04":
+                if HOSTED and mid not in self.members:
+                    guest = new_guest(mid)
+                    birthday = data.get("birthday","")
+                    if birthday != "":
+                        if not isinstance(birthday,str) or not re.fullmatch("[0-9]{2}-[0-9]{2}", birthday):
+                            raise Rejected("生日请按月-日填写，如 06-18。")
+                        try:
+                            date.fromisoformat("2000-"+birthday)
+                        except ValueError:
+                            raise Rejected("请核对生日的月和日。")
+                        guest["birthday"] = birthday
+                    self.members[mid] = guest
+                elif isinstance(mid, str) and re.fullmatch(r"[0-9]{2}", mid) and mid >= "04":
                     self.members.setdefault(mid, new_guest(mid))
             member = self.member(data, joined=action != "join")
             mid = member["id"]
@@ -189,6 +248,9 @@ class Demo:
                 if channel not in member["consent"]:
                     self.log(mid, "提醒被拦截", CHANNELS[channel] + "未获授权。", "blocked")
                     raise Rejected(f"{CHANNELS[channel]}未授权，提醒已拦截。")
+                if HOSTED and any(r["member"]==mid and r.get("delivered")==self.today
+                                  for r in self.reminders.values()):
+                    raise Rejected("今天已有一条站内提醒，不重复投递。")
                 if any(r["member"] == mid and r["channel"] == channel and r["status"] == "pending"
                        for r in self.reminders.values()):
                     raise Rejected("该渠道已有待发任务，请先处理。")
@@ -198,7 +260,7 @@ class Demo:
                 if action == "remind":
                     return self.process_reminder(member, self.reminders[rid])
                 self.log(mid, "提醒排队", f"{rid} · {CHANNELS[channel]}")
-                return "已创建模拟待发任务。"
+                return "已加入站内待发队列。" if HOSTED else "已创建模拟待发任务。"
             if action == "process":
                 rid = data.get("reminder")
                 if not isinstance(rid, str) or rid not in self.reminders:
@@ -214,6 +276,8 @@ class Demo:
                 if offer["id"] in self.coupons:
                     raise Rejected("该活动券已领取，不可重复发券。")
                 draft = data.get("draft", offer["drafts"][0])
+                if HOSTED and (draft not in offer["drafts"] or data.get("draft_source")=="cloud"):
+                    raise Rejected("托管模式仅支持预设祝语。")
                 if not safe_draft(draft):
                     raise Rejected("祝语格式不符合要求，请使用预设祝语。")
                 source = "预设模板" if draft in offer["drafts"] else "店主审核文案"
@@ -226,10 +290,23 @@ class Demo:
                     "kind": offer["kind"], "issued": self.today,
                     "expires": self.today if offer["kind"] == "birthday" else None,
                 }
-                self.log(mid, "券已入包", f'{offer["name"]} · 仅入个人模拟券包。')
+                self.log(mid, "券已入包", f'{offer["name"]} · 仅入个人券包。')
                 return "已发入券包，未触发提醒。"
             if action == "purchase":
                 return self.purchase(member, data)
+            if action == "refund":
+                oid = data.get("order_id")
+                order = self.orders.get(oid) if isinstance(oid, str) else None
+                if not order or order["member"] != mid:
+                    raise Rejected("请核对顾客和原订单号。")
+                if order.get("refunded"):
+                    raise Rejected("原单已退款，不重复扣回积分。")
+                if order["coupon"]:
+                    self.coupons[order["coupon"]]["status"] = "void"
+                order["refunded"] = self.today
+                detail = f'{oid} · 退回 ¥{order["paid"] / 100:.2f} · 扣回 {order["points"]} 积分'
+                self.log(mid, "全额退款登记" if HOSTED else "模拟全额退款", detail)
+                return ("已登记退款，" if HOSTED else "模拟退款已入账，") + detail
             raise Rejected("不支持的操作。")
 
     def process_reminder(self, member, reminder):
@@ -243,6 +320,11 @@ class Demo:
             raise Rejected("当前无授权，任务取消。")
         reminder["status"] = "previewed"
         reminder["text"] = "陶仙居鱼籽炸酱面，欢迎下次来吃面。可在会员卡一键退订。"
+        if HOSTED:
+            reminder["delivered"] = self.today
+            reminder["text"] = "欢迎下次光临。可在会员卡一键退订。"
+            self.log(mid, "站内提醒已入箱", reminder["id"])
+            return "提醒已存入会员站内信箱，未外发。"
         self.log(mid, "模拟提醒完成", f'{reminder["id"]} · {CHANNELS[reminder["channel"]]}，本地预览。')
         return "授权有效，已生成本地提醒预览。"
 
@@ -264,6 +346,8 @@ class Demo:
             coupon = self.coupons[coupon_id]
             if coupon["member"] != mid:
                 raise Rejected("不能使用其他会员的券。")
+            if coupon["status"] == "void":
+                raise Rejected("原单已退款，券已作废。")
             if coupon["status"] == "expired" or (coupon["expires"] and coupon["expires"] != self.today):
                 raise Rejected("该券已过使用期，订单未入账。")
             if coupon["status"] != "available":
@@ -293,34 +377,49 @@ def safe_draft(value):
         "治疗", "有效", "药", "健康", "无敌", "折", "返现", "扫码", "联系", "电话"))
 
 
+class DraftError(Exception):
+    """Only fixed, user-safe errors are returned to the browser."""
+
+
 def drafts(kind, mode, cloud):
     if not isinstance(kind, str) or kind not in RULES:
         raise Rejected("请选择有效券场景。")
-    fallback = {"drafts": RULES[kind]["drafts"], "source": "预设模板"}
+    if mode in ("template", None):
+        return {"drafts": RULES[kind]["drafts"], "source": "预设模板"}
     if mode != "cloud":
-        return fallback
+        raise Rejected("请指定有效的拟稿方式。")
     if not cloud:
-        return dict(fallback, note="云端模式未启用，已使用模板。")
-    key = os.environ.get("SAIG_API_KEY")
-    if not key:
-        return dict(fallback, note="云端环境未配置，已使用模板。")
+        raise DraftError("云端未开启。请使用 --cloud 重启后再试。")
+    key = os.getenv("SAIG21_API_KEY") or os.getenv("SAIG_API_KEY","")
+    model = os.getenv("SAIG21_MODEL") or os.getenv("SAIG_CHAT_MODEL","qwen3.8-flash")
+    if model not in ("qwen3.8-flash","qwen4-max") or not re.fullmatch(r"[!-~]{1,512}",key) or key.lower().startswith(("sk-proj-","sk-svcacct-","sk-admin-")):
+        raise DraftError("请检查比赛网关授权和模型后重启。")
     # Only the fixed synthetic scenario crosses this optional boundary.
-    payload = {"model": "qwen3.8-flash", "messages": [
+    payload = {"model": model, "messages": [
         {"role": "system", "content": "拟两条4至32字的中文到店祝语。仅祝语，无金额、折扣、功效、绝对承诺或个人信息。输出 JSON 字符串数组。"},
         {"role": "user", "content": "虚构街坊小店。券场景：" + RULES[kind]["name"] + "。语气亲切。"}],
         "max_tokens": 180}
-    request = Request("https://llm.markyin.com/v1/chat/completions",
-                      data=json.dumps(payload, ensure_ascii=False).encode(),
-                      headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+    # Fixed host, no redirects and no upstream body in an error response.
+    conn = http.client.HTTPSConnection("llm.markyin.com", timeout=12)
     try:
-        with urlopen(request, timeout=12) as result:
-            response = json.loads(result.read(100_000))
+        conn.request("POST","/v1/chat/completions",json.dumps(payload,ensure_ascii=False).encode(),
+                     {"Authorization":"Bearer "+key,"Content-Type":"application/json"})
+        result = conn.getresponse()
+        if result.status in (401,403):
+            raise DraftError("云端授权失败，请核对权限后重启。")
+        if result.status != 200:
+            raise DraftError("云端暂不可用，请检查额度或稍后重试。")
+        response = json.loads(result.read(100_000))
         values = json.loads(response["choices"][0]["message"]["content"])
         if isinstance(values, list) and len(values) == 2 and all(safe_draft(v) for v in values):
             return {"drafts": values, "source": "云端 AI 生成，店主需审阅"}
-    except (URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError, OSError):
+    except (OSError, http.client.HTTPException):
+        raise DraftError("云端连接失败，请检查网络后重试。") from None
+    except (ValueError, KeyError, IndexError, TypeError, RecursionError):
         pass
-    return dict(fallback, note="云端结果不可用，已使用模板。")
+    finally:
+        conn.close()
+    raise DraftError("云端祝语未通过校验，请重试或选择预设祝语。")
 
 
 class LocalServer(ThreadingHTTPServer):
@@ -329,6 +428,12 @@ class LocalServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def allowed(self, number):
+        if not HOSTED:
+            return True
+        user = self.headers.get("X-Saig-User", "")
+        return bool(re.fullmatch(r"staff_[a-z0-9_]+", user)) if number == "00" else user == "card" + number
+
     def api_route(self):
         path = urlsplit(self.path).path
         match = re.fullmatch(r"/api/(?:([0-9]{2})/)?(state|action|drafts)", path)
@@ -336,6 +441,9 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(404, {"error": "接口不存在。"})
             return None
         number = match.group(1) or "00"
+        if not self.allowed(number):
+            self.reply(403, {"error":"当前账号无权访问该会员或后台。"})
+            return None
         # An open demo URL identifies each tab independently. No shared role cookie.
         page = urlsplit(self.headers.get("Referer", "")).path.rstrip("/")
         if re.fullmatch(r"/[0-9]{2}", page) and page != "/" + number:
@@ -343,18 +451,23 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return number, match.group(2)
 
-    def reply(self, status, payload, content_type="application/json; charset=utf-8"):
+    def reply(self, status, payload, content_type="application/json; charset=utf-8", etag=None):
         body = json.dumps(payload, ensure_ascii=False).encode() if isinstance(payload, dict) else payload
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if etag:
+            self.send_header("ETag", etag)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if HOSTED and (path == "/" or re.fullmatch(r"/[0-9]{2}/?", path)):
+            if not self.allowed(path.strip("/") or "00"):
+                return self.reply(403, {"error":"请使用本人入口。"})
         if path.startswith("/api/"):
             route = self.api_route()
             if not route:
@@ -362,8 +475,16 @@ class Handler(BaseHTTPRequestHandler):
             if route[1] != "state":
                 return self.reply(405, {"error": "需要提交操作。"})
             with self.server.demo.lock:
-                snapshot = self.server.demo.state(route[0])
-            return self.reply(200, snapshot)
+                demo = self.server.demo
+                demo.tick()
+                etag = f'"{demo.version}-{demo.today}-{route[0]}"' if HOSTED else None
+                if etag and self.headers.get("If-None-Match") == etag:
+                    self.send_response(304)
+                    self.send_header("ETag",etag)
+                    self.end_headers()
+                    return
+                snapshot = demo.state(route[0])
+            return self.reply(200, snapshot, etag=etag)
         if re.fullmatch(r"/[0-9]{2}/?", path):
             path = "/"
         assets = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
@@ -408,10 +529,14 @@ class Handler(BaseHTTPRequestHandler):
         if operation == "drafts":
             try:
                 self.reply(200, drafts(data.get("kind"), data.get("mode"), demo.cloud))
+            except DraftError as error:
+                self.reply(503, {"error": str(error)})
             except Rejected as error:
                 self.reply(400, {"error": str(error)})
             return
         if number == "00":
+            if HOSTED and data.get("action") == "reset":
+                return self.reply(403, {"error": "托管账本禁止重置。"})
             if data.get("action") in USER_ACTIONS:
                 return self.reply(403, {"error": "入会、授权与退订须由顾客本人操作。"})
         else:
@@ -420,12 +545,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(403, {"error": "此编号仅能操作自己的会员卡。"})
             data["member"] = mid
         with demo.lock:
+            demo.tick()
+            before = deepcopy(demo.ledger()) if demo.store else None
             try:
                 if data.get("generation", demo.generation) != demo.generation:
                     raise Rejected("样例已重置，请核对新状态后操作。")
                 message = demo.action(data)
+                if demo.store:
+                    try:
+                        demo.store.save(demo.ledger(), self.headers["X-Saig-User"], data["action"])
+                        demo.version = secrets.token_hex(16)
+                    except SaveError as exc:
+                        demo.restore(before)
+                        return self.reply(503, {"error":str(exc)})
                 status, result = 200, {"message": message}
             except Rejected as error:
+                if before is not None:
+                    demo.restore(before)
                 status, result = 409, {"error": str(error)}
             result["state"] = demo.state(number)
         self.reply(status, result)

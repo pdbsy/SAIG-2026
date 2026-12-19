@@ -490,3 +490,26 @@ footer span { margin: 0 7px; }
   html[data-saig-tone] .demo span { width:100%; }
   html[data-saig-tone] .line { gap:6px; }
 }
+@media screen {
+  html[data-saig-tone] #members .lookup { flex-wrap:wrap; gap:8px; margin-block:10px; }
+  html[data-saig-tone] #lookup, html[data-saig-tone] .order-filter { display:flex; align-items:center; gap:8px; flex:1 1 180px; }
+  html[data-saig-tone] #lookup-key, html[data-saig-tone] #order-filter { min-width:0; flex:1; }
+  html[data-saig-tone] #lookup button { flex:none; }
+  html[data-saig-tone] .order-filter { max-width:400px; }
+  html[data-saig-tone] #refund-dialog { max-width:min(400px,92vw); overflow-wrap:anywhere; margin:auto; padding:22px; border:1px solid var(--af-border); color:var(--af-text); background:var(--af-surface); }
+  html[data-saig-tone] #refund-dialog::backdrop { background:rgb(0 0 0 / 0.5); }
+  html[data-saig-tone] #refund-dialog p { margin:12px 0; }
+  html[data-saig-tone] #ledger tr[hidden] { display:none; }
+  html[data-saig-tone] #ledger td:first-child { overflow-wrap:anywhere; }
+}
+@media screen and (max-width:780px) {
+  html[data-saig-tone] #ledger .after-sale { grid-column:1/-1; text-align:right; }
+}
+@media print {
+  #lookup, .order-filter, #matches, [data-refund], #refund-dialog { display:none; }
+}
+@media screen {
+  html[data-saig-tone] .membership [hidden]{display:none!important}
+  html[data-saig-tone] #birthday {display:block;width:100%;margin:6px 0 14px}
+  html[data-saig-tone] .rate .line {flex-wrap:wrap}
+}

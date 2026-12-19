@@ -30,5 +30,13 @@
     <div id="content" aria-busy="true">正在载入模拟会员…</div>
     <footer>陶仙居鱼籽炸酱面 <span>·</span> 老顾客复购助手 <span>·</span> 本机模拟</footer>
   </main>
+  <dialog id="refund-dialog" aria-labelledby="refund-title" aria-describedby="refund-order refund-money">
+    <h2 id="refund-title">模拟全额退款</h2>
+    <p id="refund-order"></p><p id="refund-money"></p>
+    <form class="line" method="dialog">
+      <button class="outline" value="cancel" autofocus>返回</button>
+      <button class="primary" value="yes">确认退款</button>
+    </form>
+  </dialog>
 </body>
 </html>
