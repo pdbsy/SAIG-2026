@@ -23,7 +23,7 @@ USER_API = {"/api/users/" + code: code for code in DEMO_USERS}
 LOCK = threading.RLock()
 STATE = {}
 MAX_BODY = 256_000
-CLOUD_ENABLED = os.environ.get("SAIG_ENABLE_CLOUD") == "1"
+CLOUD_ENABLED = "SAIG_TENANT" not in os.environ and bool(os.getenv("SAIG24_API_KEY") or os.getenv("SAIG_API_KEY"))
 HOSTED = bool(os.environ.get("SAIG_TENANT"))
 STORE = None
 if HOSTED:
@@ -290,7 +290,7 @@ def advance(body):
 
 def require_cloud():
     if not CLOUD_ENABLED:
-        raise Problem("当前为本地演示，请从统一入口启用本题云端模式。", 403)
+        raise Problem("模型未配置，请配置 SAIG API 后重试。", 403)
 
 
 def dispatch(path, body):
@@ -302,10 +302,13 @@ def dispatch(path, body):
     if path in ("/api/parse", "/api/poster-image"):
         with LOCK:
             verify_event(body)
+            if STATE["event"]["process"] == "custom":
+                raise Problem("自填工艺仅使用本机表单和海报，不发送模型。",403)
         if path == "/api/parse":
-            if body.get("mode") == "cloud":
-                require_cloud()
-            result = activity_ai.parse_brief(body.get("description"), body.get("mode"))
+            require_cloud()
+            if body.get("mode", "cloud") != "cloud":
+                raise Problem("自然语言整理只使用比赛模型，请重新提交公开描述。")
+            result = activity_ai.parse_brief(body.get("description"))
             with LOCK:
                 verify_event(body)
             return result
@@ -333,8 +336,14 @@ def dispatch(path, body):
             elif STATE["records"] and body.get("replace") is not True:
                 raise Problem("本场已有报名。请确认后再新建活动。", 409)
         event = plan_for(body)
-        if body.get("mode") == "cloud":
+        if HOSTED or event["process"] == "custom":
+            event["publicity"] = f'{event["theme"]}\n{event["start"]} · {event["venue"]} · 名额 {event["capacity"]} 人'
+            event["mode"] = "受邀活动 · 固定活动信息" if HOSTED else "人工工艺 · 固定活动信息"
+            event["poster"]["subtitle"] = "活动时间 · 场地 · 名额"
+        else:
             require_cloud()
+            if body.get("mode", "cloud") != "cloud":
+                raise Problem("公开工艺招募文案只使用比赛模型，请重新生成。")
             event["publicity"] = activity_ai.recruitment(event)
             event["mode"] = "AI 云端文案 · 待核对"
         with LOCK:

@@ -42,9 +42,9 @@ def public_text(value, limit):
 
 def request_model(endpoint, payload, *, image=False):
     # Only the fixed SAIG host receives Authorization. No automatic redirects or retries.
-    key = (os.environ.get("SAIG_IMAGE_API_KEY") if image else None) or os.environ.get("SAIG_API_KEY")
+    key = (os.environ.get("SAIG_IMAGE_API_KEY") if image else None) or os.getenv("SAIG24_API_KEY") or os.environ.get("SAIG_API_KEY")
     if not key:
-        raise Problem("服务端尚未配置此用途的授权，请使用本地模式。", 503)
+        raise Problem("服务端尚未配置此用途的授权，请配置 SAIG API 后重试。", 503)
     limit = MAX_IMAGE * 4 // 3 + 65536 if image else 256000
     conn = http.client.HTTPSConnection(ORIGIN, timeout=180 if image else 60)
     try:
@@ -82,12 +82,12 @@ def chat(system, content, tokens):
             raise ValueError()
         return value.strip()
     except (ValueError, TypeError, IndexError, KeyError):
-        raise Problem("模型未返回可用文字，请修改描述或改用本地规则。", 502) from None
+        raise Problem("模型未返回可用文字，请修改描述后重试。", 502) from None
 
 
 def recruitment(event):
     if event["process"] == "custom":
-        raise Problem("自填工艺只支持本地文案。")
+        raise Problem("自填工艺只发布确定性活动信息，不提交模型。")
     payload = {k: event[k] for k in ("theme", "venue", "start", "end", "capacity")}
     public_text(event["theme"] + " " + event["venue"], 120)
     payload["活动形式"] = CRAFTS[event["process"]]
@@ -117,79 +117,13 @@ def extract(description, today):
             raise ValueError()
         return obj
     except (ValueError, RecursionError):
-        raise Problem("模型未返回标准活动 JSON，表单没有改动。请补充描述或使用本地整理。", 502) from None
+        raise Problem("模型未返回标准活动 JSON，表单没有改动。请补充公开描述后重试，也可直接填写活动信息。", 502) from None
 
 
-def numeric_time(match):
-    digits="零一二三四五六七八九"
-    word=match[0].replace("两","二")
-    if "十" in word:
-        tens,units=word.split("十",1)
-        return str((digits.find(tens) if tens else 1)*10+(digits.find(units) if units else 0))
-    return str(digits.index(word))
-
-
-def local_extract(description, today):
-    """Offline convenience for common Chinese phrases. No external calls."""
-    fields = {}
-    def take(key, pattern):
-        match = re.search(pattern, description)
-        if match:
-            fields[key] = match[1].strip()
-
-    take("theme", r"[《「“](.{1,48}?)[》」”]")
-    if not fields.get("theme"):
-        take("theme", r"(?:主题(?:为|是|叫)?|举办|组织|开展|办)(?:一场|一次|一个)?[：: ]*([^，,。；;！!]{2,48})")
-    take("venue", r"(?:地点(?:在|是)?|场地(?:为|是)?|在)[：: ]*(.{1,70}?)(?=举办|组织|开展|办一|[，,。；;]|$)")
-    take("owner", r"(?:负责人(?:为|是)?|统筹[：:]|由)[：: ]*([^，,。；; ]{1,18}?)(?=负责|统筹|[，,。；; ]|$)")
-    take("capacity", r"(?:限额|限|招募|名额|预计|人数)?[：: ]*(\d+)\s*(?:个名额|人|位)")
-    take("budget", r"(?:总预算|预算|经费)[约共为是：: ￥¥]*(\d+(?:\.\d+)?)")
-    time_text = re.sub(r"(?:[一二两三四五六七八九]?十[一二三四五六七八九]?|[零一二两三四五六七八九])(?=点|时|个半小时|小时|分钟)",
-                       numeric_time, description)
-    duration = re.search(r"(\d+(?:\.\d+)?)\s*(小时|分钟|个半小时)(?:\s*(\d+)\s*分钟)?", time_text)
-    if duration:
-        n, unit, extra = duration.groups()
-        minutes = float(n)*(1 if unit=="分钟" else 60)+(30 if unit=="个半小时" else 0)+int(extra or 0)
-        if minutes.is_integer():
-            fields["duration"] = int(minutes)
-
-    day = None
-    calendar = re.search(r"(?:(\d{4})[年/-])?(\d{1,2})[月/-](\d{1,2})[日号]?",description)
-    relative = re.search(r"(今天|明天|后天)", description)
-    weekday = re.search(r"(下|本|这)?(?:周|星期)([一二三四五六日天])", description)
-    clock = re.search(r"(上午|中午|下午|晚上)?\s*(\d{1,2})(?:[:：点时](\d{1,2}|半)?)",time_text)
-    try:
-        if calendar:
-            year, month, date = calendar.groups()
-            day = dt.date(int(year or today.year),int(month),int(date))
-            if not year and day<today:
-                day=day.replace(year=today.year+1)
-        elif relative:
-            day=today+dt.timedelta(days=("今天","明天","后天").index(relative[1]))
-        elif weekday:
-            delta="一二三四五六日天".index(weekday[2])%7-today.weekday()
-            day=today+dt.timedelta(days=delta+(7 if weekday[1]=="下" or (not weekday[1] and delta<0) else 0))
-        if clock and day:
-            part, hour, minute=clock.groups()
-            h=int(hour)
-            if part in ("下午","晚上","中午") and h<12:
-                h+=12
-            start = dt.time(h,30 if minute=="半" else int(minute or 0))
-            fields["start"]=f"{day.isoformat()}T{start:%H:%M}"
-    except ValueError:
-        pass
-    return fields
-
-
-def parse_brief(value, mode):
+def parse_brief(value):
     description = public_text(value, 800)
     today = dt.datetime.now(TZ).date()
-    if mode == "cloud":
-        raw = extract(description, today)
-    elif mode == "local":
-        raw = local_extract(description, today)
-    else:
-        raise Problem("请选择本地整理或云端 AI。")
+    raw = extract(description, today)
     fields, invalid = {}, []
     for key, limit in (("theme",48),("venue",70),("owner",18)):
         if raw.get(key) in (None,""):
@@ -225,7 +159,7 @@ def parse_brief(value, mode):
         valid = isinstance(craft,str) and craft in CRAFTS and craft!="custom"
         explicit = [key for key, pattern in PROCESS_WORDS.items() if re.search(pattern,fields["theme"])]
         fields["craft"] = craft if valid and (not explicit or craft in explicit) else "auto"
-    return {"fields":fields, "invalid":invalid, "source":text_model() if mode=="cloud" else "本地规则"}
+    return {"fields":fields, "invalid":invalid, "source":text_model()}
 
 
 def download_art(url):

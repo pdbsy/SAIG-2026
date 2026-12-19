@@ -44,8 +44,7 @@
       </div>
       <textarea rows="2" maxlength="800" required id="brief" aria-describedby="briefHint" placeholder="明天下午 2 点在汉口江滩举办《江滩摄影漫步》，90 分钟，限 20 人，预算 240 元，由小林负责。"></textarea>
       <div class="brief-actions">
-        <select id="briefMode" aria-label="整理方式"><option value="local">本地规则</option><option id="briefCloud" value="cloud" disabled>云端 AI（未启用）</option></select>
-        <button class="primary" id="parseBrief" type="submit">整理到表单 ↓</button>
+        <button class="primary" id="parseBrief" type="submit">AI 整理到表单 ↓</button>
       </div>
       <div id="briefFoot">
         <span id="briefHint" class="tip"></span>
@@ -73,7 +72,6 @@
             <label>预算（元）<input name="budget" type="number" inputmode="decimal" min="0" max="100000" step=".01" required></label>
             <label>执行负责人<input name="owner" maxlength="18" required></label>
           </div>
-          <label>文案来源<select name="mode"><option value="local">本地规则生成</option><option value="cloud" id="cloudOption" disabled>SAIG 云端 AI（未启用）</option></select></label>
           <p class="tip" id="modeHelp"></p>
           <button class="primary" type="submit" id="generate">生成活动方案</button>
         </form>

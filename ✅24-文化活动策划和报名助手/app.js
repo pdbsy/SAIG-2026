@@ -12,7 +12,7 @@ const hosted=document.documentElement.hasAttribute("data-hosted");
 const labels = {draft:"样例草稿 · 未开放报名",open:"报名开放", active:"活动进行中", ended:"活动已结束"};
 const statusLabels = {confirmed:"已确认", waiting:"候补中", canceled:"已取消"};
 const sample = {theme:"江岸·老街明信片手绘工坊", venue:"黎黄陂路社区活动室 A（模拟）",
-  start:"2026-12-20T14:00", duration:60, capacity:12, budget:60, owner:"小岸", craft:"auto", mode:"local"};
+  start:"2026-12-20T14:00", duration:60, capacity:12, budget:60, owner:"小岸", craft:"auto"};
 const money = value => "¥"+value.toFixed(2);
 const dateText = time => time.replace("T","  ");
 const times = e => dateText(e.start)+" – "+(e.end.slice(0,10)===e.start.slice(0,10)?"":"次日 ")+e.end.slice(11);
@@ -136,12 +136,11 @@ function report(id,message,error=false) {
   $(id).classList.toggle("error",error);
 }
 
-function briefMode() {
-  const cloud=$("briefMode").value==="cloud";
-  text("briefHint",cloud
+function briefHint() {
+  text("briefHint",state.cloud_enabled
     ? state.text_model+" · 仅发送这段文字，按次消耗额度。只填公开活动和代称，勿填报名资料。"
-    : "本地规则 · 用《》标出主题，支持日期、时长、名额、预算和负责人。"+(state.cloud_enabled?"":" 云端 AI 未启用。"));
-  text("parseBrief",cloud?"AI 整理到表单 ↓":"整理到表单 ↓");
+    : "模型未配置，请配置 SAIG API 后重试。");
+  text("parseBrief","AI 整理到表单 ↓");
 }
 
 function clearBrief() {
@@ -156,32 +155,32 @@ function clearBrief() {
 function configureDraft() {
   clearBrief();
   const legacy=!Object.hasOwn(state,"image_model");
-  $("briefForm").hidden=legacy;
-  $("artPrompt").closest(".art-editor").hidden=legacy;
+  $("briefForm").hidden=legacy||hosted;
+  $("artPrompt").closest(".art-editor").hidden=legacy||hosted;
   $("brief").value="";
-  $("briefCloud").disabled=!state.cloud_enabled;
-  text("briefCloud",state.cloud_enabled?"云端 AI":"云端 AI（未启用）");
-  $("briefMode").value=state.cloud_enabled?"cloud":"local";
-  briefMode();
+  briefHint();
   const poster=state.event.poster;
-  $("artPrompt").value="武汉江岸，「"+state.event.theme+"」，以活动主题为主体，复古丝网印刷风格，横向构图，画面中心突出主体，不含文字、标志和水印。";
-  $("makeArt").disabled=generatingArt || !state.image_model;
-  text("artHint",state.image_model ? state.image_model+" · 仅发送画面描述。每次生成 1 张，消耗额度。请勿填写个人资料。"
-    : "当前使用本地插画。通过统一入口启用云端后可用 qwen-image-3.0-pro 生成配图。");
+  const custom=state.event.process==="custom";
+  $("artPrompt").value=custom?"":"武汉江岸，「"+state.event.theme+"」，以活动主题为主体，复古丝网印刷风格，横向构图，画面中心突出主体，不含文字、标志和水印。";
+  $("makeArt").disabled=generatingArt || !state.image_model || custom;
+  $("artPrompt").readOnly=$("artExample").disabled=custom;
+  text("artHint",custom?"自填工艺仅使用本机海报，活动资料不提交图片模型。":state.image_model ? state.image_model+" · 仅发送画面描述。每次生成 1 张，消耗额度。请勿填写个人资料。"
+    : "未配置图片模型。可编辑现有海报；配置服务端比赛授权后生成配图。");
   report("artStatus",poster.image?"已使用 AI 生成配图。":"");
 }
 
 async function parseBrief() {
-  const form=$("planForm"), mode=$("briefMode").value;
+  const form=$("planForm");
+  if(form.elements.craft.value==="custom"||state.event.process==="custom")return report("briefStatus","自填工艺只填写本机结构化表单。",true);
   const description=$("brief").value.trim();
   if(!description)return report("briefStatus","请先填写活动描述。",true);
   const event=state.event.id;
   const saved=formData(form);
-  $("parseBrief").disabled=$("brief").readOnly=$("briefMode").disabled=$("briefExample").disabled=true;
+  $("parseBrief").disabled=$("brief").readOnly=$("briefExample").disabled=true;
   text("parseBrief","正在整理…");
-  report("briefStatus",mode==="cloud"?"等待文字模型返回标准字段…":"正在提取活动字段…");
+  report("briefStatus","等待文字模型返回标准字段…");
   try {
-    const result=await api("parse",{event,description,mode});
+    const result=await api("parse",{event,description});
     if(event!==state.event.id)return;
     if(JSON.stringify(saved)!==JSON.stringify(formData(form)))throw Error("表单刚刚已被修改，未覆盖内容，请重新整理。");
     const {fields,invalid,source}=result;
@@ -205,13 +204,13 @@ async function parseBrief() {
   } catch(error) {
     report("briefStatus",error.message,true);
   } finally {
-    $("parseBrief").disabled=$("brief").readOnly=$("briefMode").disabled=$("briefExample").disabled=false;
-    briefMode();
+    $("parseBrief").disabled=$("brief").readOnly=$("briefExample").disabled=false;
+    briefHint();
   }
 }
 
 async function makeArt() {
-  if(generatingArt || !state.image_model)return;
+  if(generatingArt || !state.image_model || state.event.process==="custom")return;
   const prompt=$("artPrompt").value.trim();
   if(!prompt)return report("artStatus","请先描述想要的画面。",true);
   const event=state.event.id;
@@ -233,15 +232,16 @@ async function makeArt() {
     if(event===state.event.id)report("artStatus",error.message,true);
   } finally {
     generatingArt=false;
-    $("makeArt").disabled=!state.image_model;
-    $("artPrompt").readOnly=$("artExample").disabled=$("localArt").disabled=false;
+    const custom=state.event.process==="custom";
+    $("makeArt").disabled=!state.image_model||custom;
+    $("artPrompt").readOnly=$("artExample").disabled=custom;
+    $("localArt").disabled=false;
     $("savePoster").disabled=$("download").disabled=false;
     text("makeArt","AI 生成配图");
   }
 }
 
 function initAssistant() {
-  $("briefMode").onchange=briefMode;
   $("briefExample").onclick=()=>{
     $("brief").value="明天下午2点在汉口江滩举办《江滩摄影漫步》，90分钟，限20人，预算240元，由小林负责。";
     $("brief").focus();
@@ -292,8 +292,6 @@ function planInfo(e) {
   }
   $("requirements").replaceChildren(...e.requirements.map(item=>el("li",item)));
   text("publicity",e.publicity);
-  $("cloudOption").disabled=!state.cloud_enabled || $("planForm").elements.craft.value==="custom";
-  text("cloudOption",state.cloud_enabled?"SAIG 云端 AI · 仅文案":"SAIG 云端 AI（未启用）");
   const link=location.origin+"/?event="+encodeURIComponent(e.id);
   const draft=state.phase==="draft";
   $("shareLink").value=draft?"":link;
@@ -319,18 +317,17 @@ function updateMode() {
   const form=$("planForm");
   const custom=form.elements.craft.value==="custom";
   $("customCraft").disabled=$("customCraft").hidden=!custom;
-  if(custom)form.elements.mode.value="local";
-  $("cloudOption").disabled=custom || !state.cloud_enabled;
+  const cloud=!hosted&&!custom;
+  $("briefForm").hidden=hosted||custom||state.event.process==="custom"||!Object.hasOwn(state,"image_model");
   const current=form.elements.theme.value.trim()===state.event.theme && state.event.craft==="auto";
   form.elements.craft.options[0].textContent=current?"自动识别 · "+state.craft_options[state.event.process]:"按主题自动识别";
-  const cloud=form.elements.mode.value==="cloud";
-  const dirty=Object.entries(formData(form)).some(([k,v])=>k!=="mode" && String(state.event[k])!==v);
+  const dirty=Object.entries(formData(form)).some(([k,v])=>String(state.event[k])!==v);
   form.classList.toggle("changed",dirty);
   let help="使用虚构样例，报名和提醒仅在本机演示。";
-  if(custom)help="自填工艺仅在本机生成。请填写可公开的步骤和物料。";
-  if(cloud)help="将向比赛服务提交主题、活动形式、时间、地点和名额。仅填写公开信息，生成会消耗额度。";
+  if(custom)help="自填工艺在本机安排执行步骤和预算，只呈现固定活动信息；禁止外发自填工艺，不自动拟招募文案。";
+  if(cloud)help=state.cloud_enabled?"将向比赛服务提交主题、活动形式、时间、地点和名额。仅填写公开信息，生成会消耗额度。":"模型未配置，生成文案需配置 SAIG API。";
   text("modeHelp",(dirty?"有待生成的修改。":"")+help);
-  text("generate",cloud?"生成方案并调用云端文案":"生成活动方案");
+  text("generate",cloud?"生成方案并调用云端文案":"创建活动与固定报名信息");
   if(hosted) {
     const locked=state.records.length>0 && state.phase!=="ended";
     $("generate").disabled=locked;
@@ -346,7 +343,7 @@ function populateForms() {
   const choices=Object.entries(state.craft_options).map(([key,label])=>new Option(label,key));
   form.elements.craft.replaceChildren(new Option("自动识别","auto"),...choices);
   form.reset();
-  fillForm(form,{...state.event,mode:"local"});
+  fillForm(form,state.event);
   if(hosted&&state.phase==="draft")fillForm(form,{theme:"",venue:"",owner:""});
   fillForm($("posterForm"),{image:"",...state.event.poster});
   configureDraft();
