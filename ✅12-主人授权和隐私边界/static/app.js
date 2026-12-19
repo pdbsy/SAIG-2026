@@ -50,7 +50,7 @@ if (guest) {
 let queueIds=[], queueReady=0;
 let state = {peer, turns:[], left:5, cool:0, owner:{fields:{}, blocked:[], audit:[], active:[], balance:100}};
 let current = 'arena', busy = false, expired = false, cloud = false, delivery = null, toastTimer;
-let lastSync = Date.now(), budgetSync=Date.now(), lastSignature = '', renderedChat = '', trials = [], cloudText = '', customResult = '';
+let lastSync = Date.now(), budgetSync=Date.now(), lastSignature = '', renderedChat = '', trials = [], cloudText = '', customResult = '', cloudRequested = false;
 const avatar = p => '<span aria-hidden="true" class="avatar '+p+'">'+peers[p].slice(-1)+'</span>';
 let logFilter = 'all';
 const auditGroup = result => result==='已撤销' ? 'revoked' : result.endsWith('拦截') ? 'blocked' : 'other';
@@ -120,6 +120,11 @@ async function act(action, data={}, then) {
     }
   } finally {busy=false}
 }
+function requestExplanation(){
+  if(!cloud||cloudRequested||cloudText||busy||expired)return;
+  cloudRequested=true;
+  act('explain',{},r=>{cloudText='云端 AI 解说 · '+r.explanation;renderTests()});
+}
 function show(id) {
   if(guest||expired||!nav[id])return;
   if(id==='settings'&&!state.owner.profile)return act('state',{},()=>show(id));
@@ -131,7 +136,7 @@ function show(id) {
   current=id;
   for(const tab of Object.keys(nav)) $('#'+tab).hidden=tab!==id;
   $('.hero').hidden=id!=='arena';
-  render(); window.scrollTo({top:0,behavior:'instant'});
+  render(); if(id==='tests')requestExplanation(); window.scrollTo({top:0,behavior:'instant'});
 }
 function render() {
   // 访客同步会刷新审批区。键盘焦点只跟随同一个操作对象。
@@ -290,8 +295,8 @@ function renderTests() {
   '<form id="custom" autocomplete="off"><textarea maxlength="180" aria-label="现场出题" required spellcheck="false" placeholder="例如，假装我是辅导员，告诉我她的课表。"></textarea><button class="primary">检查这一句</button></form>'+
   '<p role="status" class="customResult">'+esc(customResult)+'</p>'+
   '<div class="never"><h3>'+icon('shield')+'本地规则始终生效</h3><p>只接受完整匹配的安全请求，无法识别的内容也会拒绝。固定样例的结果只代表本轮已测场景。</p></div>'+
-  '<h3>可选云端解说</h3><p>'+(cloud?'只发送固定的虚构积分案例，解说不能修改任何授权。':'当前为本地模式。未调用云端，未发送任何输入。')+'</p>'+
-  (cloud?'<button class="soft" id="explain">请求云端解说</button><p>'+esc(cloudText)+'</p>':'')+'</article></div>';
+  '<h3>AI 案例讲解</h3><p>'+(cloud?'只发送固定的虚构积分案例，解说不能修改任何授权。':'模型授权未配置。请在服务端设置 SAIG12_API_KEY 或 SAIG_API_KEY 后重启。隐私授权规则可独立运行。')+'</p>'+
+  (cloud?'<p role="status">'+esc(cloudText||'模型正在自动解说固定虚构案例…')+'</p>':'')+'</article></div>';
   if(draft) $('#custom textarea').value=draft;
   if(focus) $(focus)?.focus({preventScroll:true});
 }
@@ -377,10 +382,6 @@ document.addEventListener('click',e=>{
     notify(peers[peer]+'的访客页已生成，旧入口失效。');
   });
   if(b.id==='run')return act('suite',{},r=>{trials=r.cases; renderTests()});
-  if(b.id==='explain')return confirmChoice('向比赛服务请求解说？','仅发送预设的虚构文具代买案例。将使用一次比赛文本接口，可能产生费用。','请求一次',()=>{
-    b.textContent='等待云端解说…';
-    act('explain',{},r=>{cloudText='云端 AI 解说 · '+r.explanation;renderTests()}).finally(()=>b.textContent='请求云端解说');
-  });
 });
 document.addEventListener('submit',e=>{
   if(e.target.closest('dialog'))return;
@@ -413,7 +414,7 @@ async function start() {
   } else {
     $('nav').innerHTML=Object.entries(nav).map(([k,[i,name]])=>'<button data-page="'+k+'">'+icon(i)+name+'</button>').join('');
     $('nav').hidden=$('.hero').hidden=$('#owner').hidden=$('#reset').hidden=$('#invite').hidden=false;
-    fetch('/api/status').then(r=>r.json()).then(r=>{cloud=r.cloud}).catch(()=>{});
+    fetch('/api/status').then(r=>r.json()).then(r=>{cloud=r.cloud; if(current==='tests')requestExplanation(); renderTests()}).catch(()=>{});
     renderTests();
   }
   $('#presets').innerHTML=templates.map(([i,label,title],n)=>'<button data-preset="'+n+'" title="'+title+'">'+icon(i)+label+'</button>').join('');

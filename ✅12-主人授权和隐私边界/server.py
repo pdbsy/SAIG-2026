@@ -24,23 +24,27 @@ MODEL = "qwen3.8-flash"
 LIFETIME = 1800
 
 
+def api_key():
+    return (os.environ.get("SAIG12_API_KEY", "").strip() or os.environ.get("SAIG_API_KEY", "").strip())
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
 
 
 def cloud_ready():
-    return os.environ.get("SAIG_ENABLE_CLOUD") == "1" and bool(os.environ.get("SAIG_API_KEY", "").strip())
+    return bool(api_key())
 
 
 def explain():
     # URL、模型、提示均为常量。该函数无法接收活动、身份或自由输入。
     if not cloud_ready():
-        raise Refused("未开启云端解说。")
+        raise Refused("请在服务端配置比赛模型授权后重启，再请求解说。")
     try:
         data = json.dumps({"model": MODEL, "messages": [{"role": "user", "content": PROMPT}],
                            "max_tokens": 200, "stream": False}, ensure_ascii=False).encode()
-        key = os.environ["SAIG_API_KEY"].strip()
+        key = api_key()
         req = Request(URL, data=data, headers={"Content-Type": "application/json", "Authorization": "Bearer " + key})
         with build_opener(ProxyHandler({}), NoRedirect()).open(req, timeout=15) as res:
             message = json.loads(res.read(32768))["choices"][0]["message"]["content"].strip()
@@ -154,7 +158,7 @@ class Sessions:
             return trial(data.get("text"))
         elif action == "explain":
             if not cloud_ready():
-                raise Refused("未开启云端解说。")
+                raise Refused("请在服务端配置比赛模型授权后重启，再请求解说。")
             if self.last_cloud is not None and now - self.last_cloud < 60:
                 raise Refused("请间隔一分钟再获取解说。")
             self.last_cloud = now
