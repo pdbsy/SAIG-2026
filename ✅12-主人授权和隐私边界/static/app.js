@@ -38,6 +38,8 @@ const guest = location.pathname==='/guest';
 const storageKey = guest ? 'tuntun12.guest' : 'tuntun12.owner';
 let token = sessionStorage.getItem(storageKey) || '';
 let peer = guest ? sessionStorage.getItem('tuntun12.peer') : 'leaf';
+const launchTicket = /^#open-([\w-]{32})$/.exec(location.hash)?.[1];
+if (launchTicket) history.replaceState(null,'',location.pathname);
 if (guest && location.hash) {
   const [who,key] = location.hash.slice(1).split('.');
   history.replaceState(null,'','/guest');
@@ -393,6 +395,13 @@ document.addEventListener('submit',e=>{
 });
 async function start() {
   $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
+  if(launchTicket) {
+    try {
+      token=(await api({action:'open',ticket:launchTicket,page:location.pathname})).token;
+      sessionStorage.setItem(storageKey,token);
+      if(guest){peer='leaf';sessionStorage.setItem('tuntun12.peer',peer)}
+    } catch {return endSession()}
+  }
   if(guest && (!token||!Object.hasOwn(peers,peer)))return endSession();
   if(guest) {
     document.body.classList.add('visitor');

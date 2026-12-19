@@ -56,6 +56,19 @@ class Sessions:
         self.rooms = {}
         self.lock = threading.RLock()
         self.last_cloud = None
+        self.launch_links = {}
+
+    def paired_links(self):
+        """一次性启动票据。浏览器仅兑换本角色的会话，地址不含主人的令牌。"""
+        owner = self.dispatch("", {"action": "start"})["token"]
+        guest = self.dispatch(owner, {"action": "invite", "peer": "leaf"})["guest"]
+        paths = []
+        with self.lock:
+            for path, identity in (("/", owner), ("/guest", guest)):
+                ticket = secrets.token_urlsafe(24)
+                self.launch_links[ticket] = (path, identity, time.monotonic() + 120)
+                paths.append(path + "#open-" + ticket)
+        return paths
 
     def dispatch(self, token, data):
         # 判定、扣减与一次性授权核销在同一临界区内。
@@ -70,6 +83,13 @@ class Sessions:
             raise Refused("无效请求。")
         action = data.get("action")
         now = time.monotonic()
+        if action == "open":
+            ticket = data.get("ticket")
+            link = self.launch_links.get(ticket) if isinstance(ticket, str) else None
+            if not link or data.get("page") != link[0] or now > link[2]:
+                raise Refused("启动链接已失效，请从主人页重新打开访客。")
+            del self.launch_links[ticket]
+            return {"token": link[1]}
         for key, entry in list(self.rooms.items()):
             if now - entry["time"] > LIFETIME:
                 del self.rooms[key]
