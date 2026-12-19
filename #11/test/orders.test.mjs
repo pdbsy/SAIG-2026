@@ -1,3 +1,4 @@
+import {approved} from './approval.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
@@ -11,7 +12,7 @@ function session(){
   const current=task=>demo.read().orders.find(o=>o.task===task)
   const act=async(actor,o,type,data={},id=randomUUID())=>{
     const {task,rev}=current(o.task)??o
-    return (await demo.send(demo.read().actors[actor],{task,rev,id,type,data})).order
+    return (await demo.send(demo.read().actors[actor],{task,rev,id,type,data:approved(type,data)})).order
   }
   const fresh=()=>demo.read().order
   const send=async(patch={})=>{
@@ -19,8 +20,9 @@ function session(){
     return act('A',fresh(),'match',{...meal,...patch})
   }
   const copy=async(order,patch={})=>{
-    const draft=await act('T',order,'start',{copy:true})
-    return act('T',draft,'match',{...draft.draft,...patch})
+    const compose=await act('T',order,'start')
+    const draft=await act('T',compose,'parse',{text:'帮我带一份饭'})
+    return act('T',draft,'match',{...order.draft,...patch})
   }
   const complete=async(o)=>{
     const {requester:p}=o
@@ -33,6 +35,13 @@ function session(){
     return act(p,o,'rate',{stars:5})
   }
   return {demo,current,act,send,copy,complete}
+}
+async function reachHelper(act,o,id){
+  while(o.phase==='invited'&&!o.invited.includes(id)){
+    for(const peer of o.invited)o=await act(peer,o,'reply',{accept:false})
+  }
+  assert.ok(o.invited.includes(id))
+  return o
 }
 const group=(...orders)=>({accept:true,group:orders.map(({task,rev})=>({task,rev}))})
 const along=(...orders)=>({...group(...orders),combine:'along'})
@@ -75,10 +84,10 @@ test('顺路合接要求本人仍有全部有效邀请，拒绝无关路段、�
   for(const patch of [{pickup:'二食堂',place:'二教'},{place:'1栋南门',deadline:'11:45'}]){
     const {act,send,demo}=session()
     if(!patch.deadline)await act('A',demo.read().order,'campus',{time:'11:50'})
-    const a=await send({deadline:patch.deadline?'11:48':'12:20'})
+    const a=await reachHelper(act,await send({deadline:patch.deadline?'11:48':'12:20'}),'C')
     const compose=await act('T',a,'start')
     const draft=await act('T',compose,'parse',{text:'一份饭'})
-    const b=await act('T',draft,'match',{...a.draft,...patch})
+    const b=await reachHelper(act,await act('T',draft,'match',{...a.draft,...patch}),'C')
     if(patch.deadline){
       assert.equal(alongTrip([a,b],'C',places),null)
       await assert.rejects(act('C',a,'reply',along(a,b)),/时间/)
@@ -93,7 +102,7 @@ test('顺路合接要求本人仍有全部有效邀请，拒绝无关路段、�
     const a=await send(),b=await copy(a,{place:'1栋南门'})
     await assert.rejects(act('C',a,'reply',along(a,a)))
     await assert.rejects(act('T',a,'reply',along(a,b)))
-    await act(change==='reply'?'D':'T',b,change,change==='reply'?{accept:true}:{})
+    await act(change==='reply'?'I':'T',b,change,change==='reply'?{accept:true}:{})
     await assert.rejects(act('C',a,'reply',along(a,b)))
     assert.equal(current(a.task).phase,'invited')
   }
@@ -154,7 +163,7 @@ test('不同费用或校门不能冒充同款。撤销或抢单后合接不得�
   for(const change of ['cancel','edit','reply']){
     const {act,current,send,copy}=session()
     const a=await send(),b=await copy(a)
-    await act(change==='reply'?'D':'T',b,change,change==='reply'?{accept:true}:{})
+    await act(change==='reply'?'I':'T',b,change,change==='reply'?{accept:true}:{})
     await assert.rejects(act('C',a,'reply',group(a,b)))
     assert.equal(current(a.task).phase,'invited')
   }
@@ -192,7 +201,7 @@ test('连续六单后余额不足则发单前拦截，地图时间和课表保�
   const {demo,act,send,complete}=session()
   await act('C',demo.read().order,'campus',{time:'11:31',tables:{'03':[]},addresses:[{name:'实验楼',x:80,y:80,type:'教学楼'}]})
   for(let i=0;i<6;i++){
-    const a=await send()
+    const a=await reachHelper(act,await send(),'C')
     await act('C',a,'reply',{accept:true})
     await complete(a)
     await act('A',a,'next')

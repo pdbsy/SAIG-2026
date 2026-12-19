@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import {explainMatch} from './schedules.mjs'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
@@ -9,6 +10,10 @@ import { canReply,number } from './public/campus.js'
 import { scheduleFor } from './schedules.mjs'
 
 const assets=new Map([
+  ['/rounds.js','text/javascript'],
+  ['/af-crayon-hand.woff2','font/woff2'], ['/af-frame.svg','image/svg+xml'], ['/af-rule.svg','image/svg+xml'],
+  ['/appearance.js','text/javascript'], ['/appearance.css','text/css'],
+  ['/console.js','text/javascript'],['/console.css','text/css'],['/credit.html','text/html'],
   ['/a2a.js','text/javascript'],
   ['/roads.js','text/javascript'],
   ['/addresses.js','text/javascript'],['/campus.js','text/javascript'],['/map.js','text/javascript'],
@@ -21,44 +26,53 @@ const publicMatch=({id,eta})=>({id,eta})
 function publicEvent(event){
   const {type,data}=event
   if(type==='eligible')return {...event,data:{replyTo:data.replyTo,match:publicMatch(data.match)}}
-  if(type==='reject'&&['course','leave','late'].includes(data.code))
-    return {...event,data:{...data,code:'unavailable',reason:'该时段无法接单'}}
+  if(type==='reject'&&data.source==='agent'&&data.code!=='timeout')
+    return {...event,data:{...data,code:'unavailable',reason:'本次邀请已撤回'}}
   if(type==='match'){
-    const {course,leave,late,...other}=data.excluded
-    return {...event,data:{...data,excluded:{...other,unavailable:course+leave+late}}}
+    return {...event,data:{...data,excluded:undefined}}
   }
   return event
 }
-function accountView({actors,orders,order,people,version,mode,history},account,isOwner) {
+function accountView({actors,orders,order,people,version,mode,history,desk},account,isOwner) {
   const involved=o=>o.requester===account||o.candidate===account
   const visible=orders.filter(o=>involved(o)||canReply(o,account)||!o.requester)
   const main=visible.includes(order)?order:visible.find(involved)??visible[0]??order
-  function project({tables,...o}){
-    // Never spread the private calendars into any order (including other tasks).
-    o.events=o.events.filter(e=>e.type!=='campus'||e.from==='owner:'+account).map(publicEvent)
-    o.matches=o.matches.map(m=>{
-      if(m.id!==account)return publicMatch(m)
+  function project(o){
+    const payer=o.requester===account,helper=o.candidate===account,pending=canReply(o,account)
+    const {task,rev,time,addresses}=o
+    const shared={task,rev,time,addresses,balances:{[account]:o.balances[account]}}
+    if(!payer&&!helper&&!pending){
+      return {...shared,phase:o.requester?'idle':'compose',requester:null,candidate:null,draft:null,terms:null,
+        text:'',ratings:{},confirmed:[],group:null,invited:[],declined:[],matches:[],events:[]}
+    }
+    const matches=o.matches.filter(m=>payer||m.id===account).map(m=>{
+      if(m.id!==account)return {...publicMatch(m),reason:explainMatch(m)}
       const {id,spot,distance,delivery,total,minutes,eta,preferred,onWay}=m
       return {id,spot,distance,delivery,total,minutes,eta,preferred,
         onWay:onWay&&{extra:onWay.extra,reason:'与预计行程同路'}}
     })
-    if(!o.requester||o.requester===account)return o
-    if(o.candidate===account)return {...o,matches:o.matches.filter(m=>m.id===account),events:o.events.filter(e=>{
+    const events=o.events.filter(e=>{
+      if(e.type==='campus')return e.from==='owner:'+account
+      if(payer)return e.type!=='ask_owner'
+      if(e.rev!==rev)return false
+      if(e.type==='ask_owner')return e.to==='owner:'+account
+      if(!helper)return false
       if(e.type==='invite')return e.to==='agent:'+account
-      if(['eligible','reject','ask_owner'].includes(e.type))return e.from==='agent:'+account
-      return true
-    })}
-    const pending=canReply(o,account)
-    return {...o,text:'',draft:pending?o.draft:null,terms:null,ratings:{},confirmed:[],group:null,
-      invited:o.invited.filter(id=>id===account),declined:o.declined.filter(id=>id===account),
-      matches:pending?o.matches.filter(m=>m.id===account):[],
-      events:pending?o.events.filter(e=>e.rev===o.rev&&e.type==='ask_owner'&&e.to==='owner:'+account):[]}
+      if(['eligible','reject','reply','auto'].includes(e.type))return e.from.endsWith(':'+account)
+      return ['propose','terms_checked','confirm','pickup','deliver','receive','transfer','rate','dispute','resolve','refund'].includes(e.type)
+    }).map(e=>e.type==='receive'&&!payer?{...e,id:undefined}:publicEvent(e))
+    const {phase,requester,candidate,draft,terms,ratings,confirmed,along,auto,round,roundEnd,expires}=o
+    return {...shared,phase,requester,candidate,draft,terms,ratings,confirmed,along,auto,round,roundEnd,expires,
+      source:payer?o.source:null,text:payer?o.text:'',group:helper?o.group:null,
+      invited:payer?o.invited:[account],declined:payer?o.declined:[],matches,events,
+      rounds:payer?o.rounds:undefined,style:o.voices?.[account]}
   }
-  const profiles=people.map(({rules,bio,...p})=>p.id===account?{...p,rules,bio}:p)
-  return {people:profiles,mode,version,account,actor:actors[account],canReadTimetable:isOwner,order:project(main),
+  const profiles=people.map(({id,name,online,gender,building,rules,preferences,trait,bio})=>id===account?
+    {id,name,online,gender,building,rules,bio,preferences,trait}:{id,name,online})
+  return {people:profiles,mode,version,account,actor:actors[account],canReadTimetable:isOwner,order:project(main),desk:desk(account),
     others:visible.filter(o=>o!==main).map(project),
-    canStart:!!main.requester&&!orders.some(o=>o.requester===account&&o.phase!=='done'),
-    multiple:orders.length>1,historyCount:history.filter(involved).length,hasHistory:history.length>0}
+    canStart:!!main.requester&&!orders.some(o=>o.requester===account&&['compose','draft'].includes(o.phase)),
+    multiple:orders.length>1,historyCount:history.filter(involved).length,hasHistory:history.some(involved)}
 }
 async function readBody(req) {
   const chunks=[]
@@ -82,7 +96,7 @@ export function makeServer(model) {
     parse:(text,source,time)=>source==='cloud'?model.parse(text,time):local.parse(text),
     dialogue:local.dialogue
   }:model
-  return createServer(async(req,res)=>{
+  const server=createServer(async(req,res)=>{
     const host=req.headers.host
     const port=req.socket.localPort
     res.setHeader('Cache-Control','no-store')
@@ -106,6 +120,20 @@ export function makeServer(model) {
     const cookie='saig11_'+port
     const id=(req.headers.cookie??'').split('; ').find(c=>c.startsWith(cookie+'='))?.split('=')[1]
     let session=sessions.get(id)
+    session?.demo.tick()
+    if(req.url==='/api/demo/reviewer'){
+      if(req.method!=='POST'||req.headers.origin!=='http://'+host||
+        req.headers['content-type']?.split(';')[0]!=='application/json'||!session)return json(403,{error:'请从模拟复核台进入。'})
+      try{
+        const data=await readBody(req)
+        if(data.enter===true&&Object.values(session.demo.read().actors).includes(req.headers['x-demo-owner'])){
+          session.reviewer??=randomUUID()
+          return json(200,{token:session.reviewer,...session.demo.reviews()})
+        }
+        if(!session.reviewer||req.headers['x-reviewer']!==session.reviewer)return json(403,{error:'请切换至模拟复核员身份。'})
+        return json(200,session.demo.resolve(data))
+      }catch(e){return json(400,{error:e.message})}
+    }
     if(req.url==='/api/demo/a2a'){
       if(req.method!=='POST'||req.headers.origin!=='http://'+host||
         req.headers['content-type']?.split(';')[0]!=='application/json'||!session||
@@ -131,7 +159,8 @@ export function makeServer(model) {
     }
     if(match?.[2]==='/history'){
       if(!session||req.method!=='GET'||req.headers['x-demo-owner']!==session.demo.read().actors[account])return json(403,{error:'请在本人账号内查看历史订单。'})
-      return json(200,session.demo.read().history.filter(o=>o.requester===account||o.candidate===account))
+      return json(200,session.demo.read().history.filter(o=>o.requester===account||o.candidate===account).map(o=>({...o,
+        events:o.events.map(e=>e.type==='receive'&&o.requester!==account?{...e,id:undefined}:e)})))
     }
     if(req.method==='GET') {
       if(!session) {
@@ -172,6 +201,10 @@ export function makeServer(model) {
     } catch(e) {json(400,{error:e.message})}
     finally {session.writing--}
   })
+  let timer
+  server.on('listening',()=>{timer=setInterval(()=>{for(const entry of sessions.values())entry.demo.tick()},1000).unref()})
+  server.on('close',()=>clearInterval(timer))
+  return server
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {

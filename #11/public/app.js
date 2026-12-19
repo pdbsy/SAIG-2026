@@ -1,3 +1,5 @@
+import {consoleUI} from './console.js'
+import {setHome} from './campus.js'
 import {campusPanel,routeGraphic} from './map.js'
 import {places as base,locate,routeFor,deliveryRoute,mins,hhmm,offerKey,canReply,overlap,alongTrip,onLeave,simDate} from './campus.js'
 const $ = selector=>document.querySelector(selector)
@@ -25,6 +27,11 @@ const sample = [
   '麻烦从一食堂买一份炒饭，12:05 前送到 一教大厅，餐费 10 积分。'
 ]
 let sampleIndex=0, view, s, busy=false, timer, polling=false, generation=0
+const dashboard=consoleUI({account,endpoint,send,notify,icon,esc,avatar,refresh,select(task){
+  history.pushState({number},'','/'+number)
+  render(selectTask(view,task))
+  $('#work').scrollIntoView({block:'start'})
+}})
 const updates=new BroadcastChannel('saig11-accounts')
 const modal=$('#popup')
 modal.addEventListener('close',()=>{
@@ -37,13 +44,14 @@ const mine=()=>requester()===account
 const partner=()=>mine()?s.candidate:requester()
 const stages=['发单','邀请','双确认','取餐','送达','收货','互评']
 const fields={item:'餐品与数量',pickup:'取餐地点',place:'交付地点',deadline:'截止时间',meal:'餐费（积分）',fee:'跑腿费（积分）'}
-const position={compose:0,draft:0,invited:1,unmatched:1,confirm:2,agreed:3,picked:4,delivered:5,review:6,done:7}
+const position={idle:0,compose:0,draft:0,invited:1,unmatched:1,confirm:2,agreed:3,picked:4,delivered:5,review:6,done:7}
 
 let places=base,route=null
 const campus=campusPanel($('#campus'),account,send,notify,esc,(key,address)=>{
   const form=$('#draft')
   if(!form||!mine()||!['pickup','place'].includes(key))return
   form.elements.namedItem(key).value=address
+  for(const box of form.querySelectorAll('input[type=checkbox]'))box.checked=false
   updateInputs()
   $('.tabs [data-order-link]').click()
   form.elements.namedItem(key).focus()
@@ -101,7 +109,7 @@ function toggleMerge(task){
   render(view)
   $('#stage').scrollIntoView({block:'nearest'})
 }
-const actionLabels={compose:'发单',draft:'核对',invited:'待答复',confirm:'待确认',agreed:'待取餐',picked:'配送中',delivered:'待收货',review:'待互评',done:'已完成',unmatched:'无人接单'}
+const actionLabels={dispute:'争议中',refunded:'已退款',compose:'发单',draft:'核对',invited:'待答复',confirm:'待确认',agreed:'待取餐',picked:'配送中',delivered:'待收货',review:'待互评',done:'已完成',unmatched:'无人接单'}
 function taskSwitch(){
   const tabs=groups.length<2?'':groups.map(([o,...rest])=>{
     const who=o.requester===account?'我发的':rest.length&&mixed([o,...rest])?'顺路合送':name(o.requester)
@@ -160,6 +168,7 @@ function showTab(){
   $('#incoming').hidden=!(map&&inbox.length)
   if(inbox.length) $('#incoming').textContent=inbox.length+' 笔带饭邀请，点此查看并答复 →'
   if(view) document.title=(map?'地图与课表 · ':'')+name(account)+' /'+number+' · 豚豚互助'
+  if(view)dashboard(view)
   if(map&&view) {
     campus(view)
     $('#campus [data-do="route"]').hidden=!route
@@ -171,12 +180,13 @@ function navigate(){
   window.scrollTo(0,0)
 }
 window.addEventListener('popstate',navigate)
+window.addEventListener('hashchange',navigate)
 document.addEventListener('click',event=>{
   const link=event.target.closest('a[href="/map"],a[data-order-link]')
   if(!link||event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey) return
   event.preventDefault()
   if(link.id==='incoming')render(selectTask(view,orders().find(waiting)?.task))
-  if(location.pathname!==link.pathname) history.pushState({number},'',link.pathname)
+  if(location.pathname!==link.pathname||location.hash) history.pushState({number},'',link.pathname)
   navigate()
 })
 function notify(message) {
@@ -254,12 +264,11 @@ function compose() {
   return title('今天想吃什么？',`<span class="owner">${avatar(account)}${name(account)} · 委托人 ${accountNumber(account)}</span>`)+`
     <label class="prompt"><textarea aria-label="虚拟带饭需求" maxlength="240" placeholder="想吃什么、在哪取、送到哪、最晚几点送达，餐费和跑腿费各多少？">${esc(s.text || initial)}</textarea>
     <span id="count"></span></label>
-    <div class="parse-note">${cloud?
-      '云端仅解析本次原话，每次生成消耗一次调用。只填虚构需求，请勿输入个人信息或密钥。':
-      '模拟解析会整理为 6 项需求，可核对并复制 JSON。<button class="link" data-do="cloud-help">如何用云端解析</button>'}</div>
-    <div class="dispatch-note">${icon('people')}<span>邀请先发给同学的豚豚。宿舍限同性，有课或不符合接单规则时自动拒绝。</span></div>
+    ${cloud?'<div class="parse-note">云端仅解析本次原话，每次生成消耗一次调用。只填虚构需求，请勿输入个人信息或密钥。</div>':''}
     <div class="row actions compose-actions"><button class="link" data-do="example">${icon('swap')}换个示例</button>
-    <div class="buttons">${cloud?'<button class="secondary" data-do="parse">模拟解析</button>'+primary('cloud-parse','云端生成任务卡'):primary('parse','生成任务卡')}</div></div>`
+    <div class="buttons">${cloud?'<button class="secondary" data-do="parse">模拟解析</button>'+primary('cloud-parse','云端生成任务卡'):primary('parse','生成任务卡')}</div></div>
+    ${cloud?'':'<div class="parse-note">模拟解析会整理为 6 项需求，可核对并复制 JSON。<button class="link" data-do="cloud-help">如何用云端解析</button></div>'}
+    <div class="dispatch-note">${icon('people')}<span>邀请先发给同学的豚豚。宿舍限同性，有课或不符合接单规则时自动拒绝。</span></div>`
 }
 
 function draft() {
@@ -271,7 +280,7 @@ function draft() {
     </div>
     <form id="draft">
       <div class="fields">${Object.entries(fields).map(([key,label])=>`
-        <label>${label}<input name="${key}" required ${['meal','fee'].includes(key)?'type="number" inputmode="numeric" min="0" step="1" max="50"':key==='deadline'?'type="time"':'maxlength="40" list="options-'+key+'"'} value="${esc(s.draft[key])}" placeholder="请补充"></label>`).join('')}</div>
+        <label>${label}<input name="${key}" required ${['meal','fee'].includes(key)?'type="number" inputmode="numeric" min="0" step="1" max="100"':key==='deadline'?'type="time"':'maxlength="40" list="options-'+key+'"'} value="${esc(s.draft[key])}" placeholder="请补充"></label>`).join('')}</div>
       <datalist id="options-pickup"></datalist><datalist id="options-place"></datalist>
       <a class="address-link" href="/map">${icon('pin')}从地图选择或导入地址</a>
       <p id="draft-warning"  class="warning" role="status" hidden></p>
@@ -283,9 +292,13 @@ function draft() {
         </div>
       </details>
       <div id="audience"></div>
+      <div class="permissions">
+        <label><input type="checkbox" name="consentFee" required><span id="approve-fee">授权本单费用</span></label>
+        <label><input type="checkbox" name="consentPlace" required><span id="approve-place">同意本单交接位置随邀请披露</span></label>
+      </div>
       <div class="row actions"><div id="total"></div>
-      <button type="submit" class="primary">发给全部在线豚豚${icon('arrow')}</button></div>
-      <p class="hint">豚豚按各自主人的规则筛选。第一位愿意接单的同学进入双确认，收货后才扣积分。</p>
+      <button type="submit" class="primary">确认并分轮邀请${icon('arrow')}</button></div>
+      <p class="hint">每轮最多 3 位，首位接单后停止邀请。双方都确认才能见面，收货时一次结算。</p>
     </form>`
 }
 
@@ -356,7 +369,7 @@ function terms() {
 }
 function quote(id) {
   return `<div class="quote">${avatar(id)}<div><strong>${name(id)}的豚豚</strong>
-    <p>${esc(s.events.at(-1).data.text)}</p></div></div>`
+    <p>${esc(s.events.findLast(e=>e.type==='ask_owner')?.data.text)}</p></div></div>`
 }
 function tripBoard(preview){
   const group=groups[0]
@@ -407,11 +420,11 @@ function agentSummary(){
       ${avatar(id)}<span><b>${name(id)}的豚豚</b><small>${esc(e.data.reason)}</small></span>
       <code>reject</code>${icon('next')}</button>`
   })
-  const example=events.find(e=>e.type==='eligible')
+  const example=s.phase==='invited'&&events.find(e=>e.type==='eligible'&&s.invited.includes(e.from.slice(-1))&&!s.declined.includes(e.from.slice(-1)))
   return `<section class="agent-summary" aria-label="A2A 筛选结果">
-    <div class="row"><strong>A2A · ${received.length} 个豚豚收到邀请</strong>
+    <div class="row"><strong>A2A · 累计联系 ${received.length} 位</strong>
     ${example?`<button class="link" data-do="wire" data-receipt="${example.id}">通过回执 ${icon('code')}</button>`:''}</div>
-    <p>${s.invited.length} 位转交主人 · ${rejected.length} 位自动拒绝</p>
+    <p>每轮最多 3 位 · ${rejected.length} 条超时或退回</p>
     ${rows[0]??''}
     ${rows.length>1?`<details><summary>查看其余 ${rows.length-1} 条拒绝原因</summary>${rows.slice(1).join('')}</details>`:''}
   </section>`
@@ -447,14 +460,16 @@ async function showWire(id){
 function invitation() {
   if(mine()){
     const count=s.invited.length
-    return title('豚豚已完成筛选',edit())+`
+    return title('第 '+s.round+' 轮 · 正在邀请',edit())+`
+      <p class="speech">${s.style} · ${esc(s.events.findLast(e=>e.type==='match')?.data.text)}</p>
       ${agentSummary()}
       <p class="sub">${count-s.declined.length} 人待回复 · ${s.declined.length} 人已婉拒。第一位接单后，其他邀请自动结束。</p>
       ${terms()}
+      <div class="timeout"><small>每轮 120 秒 · 最多 8 分钟</small><button class="link" data-do="skip">模拟本轮超时</button><button class="link" data-do="expire">模拟整单超时</button></div>
       <div class="push-heading"><b>已转交主人</b><span>打开账号可演示本人回复</span></div>
       <div class="push-list">${s.matches.map(m=>`<div class="push-row" data-pushed="${m.id}">
         ${avatar(m.id)}<div><b>${name(m.id)} · <a class="quiet-link" href="/${accountNumber(m.id)}">/${accountNumber(m.id)}</a></b>
-        <p>预计 ${m.eta} 送达</p></div>
+        <p>预计 ${m.eta} 送达 · ${m.reason}</p></div>
         ${s.declined.includes(m.id)?'<span class="status muted">已婉拒</span>':`<button class="link" data-do="open-account" data-id="${m.id}" aria-label="查看${name(m.id)}收件箱">查看页面${icon('next')}</button>`}
       </div>`).join('')}</div>`
   }
@@ -480,7 +495,7 @@ function confirmCard(id) {
   return `<section class="decision" data-owner="${id}">
     <div class="who">${avatar(id)}${name(id)} · ${id===requester()?'委托人':'接单人'} ${accountNumber(id)}</div>
     ${ok?`<p data-confirmed>${icon('check')}已确认费用和见面</p>`:`
-      <label><input type="checkbox" name="points">${id===requester()?'收货后扣除':'收货后收取'} ${s.terms.total} 积分</label>
+      <label><input type="checkbox" name="points">${id===requester()?'确认结算':'确认收取'} ${s.terms.total} 积分</label>
       <label><input type="checkbox" name="meet">同意上述时间地点见面</label>
       <button data-do="confirm" class="primary" disabled>${name(id)}本人确认</button>`}
     </section>`
@@ -488,10 +503,17 @@ function confirmCard(id) {
 function confirmation() {
   const helper=s.candidate
   const other=partner()
+  const proposal=s.events.findLast(e=>e.type==='propose')?.data.text
+  const response=s.events.findLast(e=>e.type==='terms_checked')?.data.text
   const message=s.confirmed.length?`等待${name(s.confirmed[0]===requester()?helper:requester())}本人确认，暂未约定见面。`:
     route?'已接单，路线图已送达。双方确认费用和见面安排后再出发。':
-    name(helper)+'的豚豚说“'+esc(s.events.at(-1).data.text)+'”'
-  return title('双方核对交接安排',mine()?edit():'')+`<p class="sub">${message}</p>${terms()}
+    '等双方本人逐项确认。'
+  return title('双方核对交接安排',mine()?edit():'<button class="link" data-do="withdraw">退出本单</button>')+
+    (s.auto?'<div class="auto-win">豚豚已代接 · '+(mine()?'已停止其他邀请':'符合时段、费用、路程与隐私规则')+'。尚需本人授权。</div>':'')+
+    `<div class="speech exchange" role="group" aria-label="本单协商">
+      <p><b>${name(helper)}的豚豚</b><span>${esc(proposal)}</span></p>
+      <p><b>${name(requester())}的豚豚</b><span>${esc(response)}</span></p>
+    </div><p class="sub">${message}</p>${terms()}
     <div class="pair">${confirmCard(account)}<section class="decision counterpart"><div class="who">${avatar(other)}${name(other)} · 对方</div>
       <p>${s.confirmed.includes(other)?'已确认费用和见面':'待本人确认'}</p>${openLink(other,'打开'+name(other)+'账号')}</section></div>`
 }
@@ -516,7 +538,7 @@ function reviewCard(id) {
     ${score?`<div data-rated><div class="stars">${'★'.repeat(score.stars)}${'☆'.repeat(5-score.stars)}</div>
       <p>${esc(score.comment)||'已评价'}</p></div>`:`
       <div class="stars">${[1,2,3,4,5].map(i=>`<label><input required type="radio" name="stars" value="${i}" aria-label="${i} 星"><span aria-hidden="true">★</span></label>`).join('')}</div>
-      <input name="comment" maxlength="80" placeholder="留言给对方（可选）" aria-label="评价留言">
+      <select name="comment" aria-label="评价留言">${view.desk.comments.map(t=>`<option value="${t}">${t||'选择短评（可选）'}</option>`).join('')}</select>
       <button class="primary">提交评价</button>`}
   </form>`
 }
@@ -546,6 +568,8 @@ function status(id) {
   if(s.declined.includes(id)) return '已婉拒'
   if(id!==requester() && id!==s.candidate) return s.invited.includes(id)?(s.phase==='invited'?'待答复':'已结束'):id===account&&myLocation()?.busy?'上课中':'在线'
   if(s.phase==='done') return '已互评'
+  if(s.phase==='refunded')return '已退款'
+  if(s.phase==='dispute')return '待复核'
   if(s.ratings[id]) return '已评价'
   if(s.phase==='confirm') return s.confirmed.includes(id)?'已确认':'待确认'
   return ({compose:'在线',draft:'核对中',invited:id===requester()?'等待中':'待回复',agreed:id===requester()?'等取餐':'待取餐',picked:id===requester()?'等送达':'配送中',
@@ -560,8 +584,7 @@ function sidebar() {
       <div class="friend">
         <div class="portrait">${avatar(p.id)}</div>
         <div class="profile"><b>${p.name}</b><span>${p.id===account?'当前账号':p.id===requester()?'委托人':p.id===s.candidate && s.terms?'接单人':'账号'} /${accountNumber(p.id)}</span>
-          <p>${p.gender} · ${p.building} 栋 · ${s.balances[p.id]} 积分</p>
-          <p class="preference">偏好 ${esc(p.preferences.join('、'))}</p></div>
+          <p>${p.id===account?esc(p.preferences.join('、')):'虚拟同学'}</p></div>
         <div class="friend-actions"><span class="status ${status(p.id)==='已婉拒'||status(p.id)==='上课中'?'muted':''}">${status(p.id)}</span>
         ${p.id===account?'':`<button data-do="open-account" data-id="${p.id}" class="link" aria-label="打开${p.name}账号">打开${icon('next')}</button>`}</div>
       </div>`).join('')}</div>
@@ -569,27 +592,40 @@ function sidebar() {
 }
 // The browser validates addresses locally. Only aggregate availability leaves
 // the server, and an earlier response must not replace a newer draft preview.
-let audienceTimer, audienceVersion=0
+let audienceTimer, audienceRequest, audienceVersion=0
+function stopAudiencePreview(){
+  clearTimeout(audienceTimer)
+  audienceVersion++
+  audienceRequest?.abort()
+  audienceRequest=null
+}
+function updateDraftConsent(form){
+  form.querySelector('[type="submit"]').disabled=!$('#draft-warning').hidden||
+    !form.elements.consentFee.checked||!form.elements.consentPlace.checked
+}
 function previewAudience(data) {
   const current=audienceVersion
   const label=$('#availability')
   const command={id:crypto.randomUUID(),task:s.task,rev:s.rev,type:'audience',data}
   audienceTimer=setTimeout(async()=>{
+    if(current!==audienceVersion||!label.isConnected)return
+    const request=audienceRequest=new AbortController()
     try {
       const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json','X-Demo-Owner':view.actor},
-        body:JSON.stringify(command)})
+        signal:request.signal,body:JSON.stringify(command)})
       if(!res.ok)throw Error()
       const {count,earliest}=await res.json()
       if(current!==audienceVersion)return
       label.textContent=count?`预计 ${count} 人可送 · 预计最早 ${earliest} 送达`:'预计无人能送，建议调整时间或交付点。'
     }catch{
       if(current===audienceVersion)label.textContent='暂时无法预估，发单时由豚豚核对。'
+    }finally{
+      if(audienceRequest===request)audienceRequest=null
     }
   },150)
 }
 function updateInputs() {
-  clearTimeout(audienceTimer)
-  audienceVersion++
+  stopAudiencePreview()
   if($('#count')) {
     const text=$('#stage textarea').value
     $('#count').textContent=text.length+' / 240'
@@ -607,26 +643,31 @@ function updateInputs() {
   else if(missing.length) messages.push('请补充'+missing.map(k=>fields[k]).join('、')+'。')
   if(deadline && mins(deadline)<mins(s.time)+10) messages.push('截止时间须比模拟发单时间 '+s.time+' 晚至少 10 分钟。')
   $('#audience').textContent=''
-  if(!messages.length && sum<=50){
+  const {limits,wallet,dorm}=view.desk
+  if(!messages.length && sum<=limits.single){
     try{
       const route=routeFor(data,account,places)
+      if(route.gender&&!dorm)messages.push('你已禁止披露楼栋，请改选公共交接点。')
       $('#audience').innerHTML=`<strong id="availability">正在预估可送人数…</strong> · ${route.gender?'限'+route.gender+'生接单':'公共交付点'}<br>${esc(places[route.pickup].name)} → ${esc(places[route.drop].name)}，送餐段 ${route.delivery} 米 · <a href="/map">查看地图</a>`
       previewAudience(data)
     }catch(e){messages.push(e.message)}
   }
-  if(sum>50) messages.push('合计超过 50 积分，请调整费用。')
-  else if(sum>s.balances[account]) messages.push('余额仅剩 '+s.balances[account]+' 积分，请调整费用。')
+  if(sum>limits.single) messages.push('合计超过单笔上限 '+limits.single+' 积分，请调整费用。')
+  else if(sum+wallet.reserved>wallet.balance) messages.push('订单预算超过余额，请调整费用。')
+  else if(sum+wallet.reserved+wallet.spent>limits.daily)messages.push('超过当日限额，请调整费用。')
+  $('#approve-fee').textContent='我同意本单预算 '+(sum??'—')+' 积分，现在冻结跑腿费 '+(fee??'—')+' 积分'
+  $('#approve-place').textContent='仅向分轮获邀者披露 '+(data.pickup||'取餐点')+' → '+(data.place||'交付点')
   for(const k of Object.keys(fields)) {
     const input=form.elements.namedItem(k)
-    input.setAttribute('aria-invalid',String(data[k]===null || !input.validity.valid || (input.type==='number' && sum>50)))
+    input.setAttribute('aria-invalid',String(data[k]===null || !input.validity.valid || (input.type==='number' && sum>limits.single)))
   }
   $('#field-count').textContent='已填 '+(6-missing.length)+' / 6 项'
   $('#draft-warning').textContent=messages.join(' ')
   $('#draft-warning').hidden=!messages.length
   $('#request-json').textContent=JSON.stringify(data,null,2)
   $('#total').innerHTML=sum===null?'待补全费用':`合计 <b>${sum}</b> 积分`
-  $('#total').classList.toggle('warning',sum>50)
-  form.querySelector('[type="submit"]').disabled=!!messages.length
+  $('#total').classList.toggle('warning',sum>limits.single)
+  updateDraftConsent(form)
 }
 function render(result,phase=result.order.phase) {
   // Preserve the other owner's unfinished form only for this exact version and step.
@@ -636,6 +677,7 @@ function render(result,phase=result.order.phase) {
   if(previous==='compose'&&!s.text&&$('#stage textarea')?.value===example(s.time)) $('#stage textarea').value=example(result.order.time)
   if(previous==='compose'||previous==='draft') phase=previous
   const sameRevision=s && s.task===result.order.task && s.rev===result.order.rev
+  if(!sameRevision&&$('#draft'))for(const box of document.querySelectorAll('#draft input[type=checkbox]'))box.checked=false
   const unchanged=sameRevision && s.phase===phase
   const pending=unchanged ? [...document.querySelectorAll('.decision[data-owner]')].filter(card=>{
     const id=card.dataset.owner
@@ -646,6 +688,7 @@ function render(result,phase=result.order.phase) {
   if(s&&s.task!==result.order.task&&phase==='compose')sampleIndex=0
   view=result
   s=view.order
+  setHome(account,person(account).building)
   places={...base,...s.addresses}
   groups=offerGroups()
   const preview=waiting(s)&&mixed(groups[0])
@@ -664,25 +707,34 @@ function render(result,phase=result.order.phase) {
   renderPersonal(me,filters)
   $('#account').innerHTML=`<div class="who">${avatar(account)}<span><b>${me.name}</b> <small>当前账号 /${accountNumber(account)}</small></span></div>
     ${me.bio?'<button data-do="personal" class="link my-profile">个人资料'+icon('next')+'</button>':''}
-    <span class="account-balance">${s.balances[account]} 积分</span>
+    <a href="#auto" class="auto-link">自主接单 · ${view.desk.auto.enabled?'已开启':'设置'}</a>
+    <a class="account-balance" href="#13">可用 ${view.desk.wallet.available} 分</a>
     ${me.rules?`<button class="rules-link" data-do="rules" aria-label="接单规则">${icon('shield')}接单规则<span>${filters.length?esc(filters.join('、')):'按课表、宿舍和时间筛选'}</span>${icon('next')}</button>`:''}`
-  $('[data-do="reset"]').hidden=view.multiple||view.hasHistory||!!s.requester&&!mine()||['picked','delivered','review','done'].includes(s.phase)
+  $('[data-do="reset"]').hidden=view.multiple||view.hasHistory||!!s.requester&&!mine()||['picked','delivered','review','done','dispute','refunded','idle'].includes(s.phase)
   $('[data-do="log"]').hidden=!!s.requester&&!mine()&&account!==s.candidate&&!pendingInvite()
   $('#mode').textContent=view.mode==='mock'?'模拟响应 · 0 消耗':'云端解析可用'
   $('#mode').classList.toggle('cloud',view.mode==='cloud')
+  // 争议或退款只能标记实际走过的步骤，不能把未发生的收货和互评打勾。
+  const interrupted=['dispute','refunded'].includes(phase)
+  const pos=interrupted?(s.events.some(e=>e.rev===s.rev&&e.type==='deliver')?5:4):position[phase]
   $('#steps').innerHTML=stages.map((label,i)=>{
-    const pos=position[phase]
-    return `<li class="${pos===i?'active':pos>i?'past':''}"><span>${pos>i?icon('check'):i+1}</span>${label}</li>`
+    const status=pos!==i?label:phase==='dispute'?'争议':phase==='refunded'?'退款':phase==='unmatched'?'解冻':label
+    return `<li class="${pos===i?'active':pos>i?'past':''}"${pos===i?' aria-current="step"':''}><span aria-hidden="true">${pos>i?icon('check'):i+1}</span>${status}</li>`
   }).join('')
   taskSwitch()
   const content={compose,draft,invited:invitation,confirm:confirmation,agreed:handover,picked:handover,delivered:handover,
-    unmatched:()=>title('暂时无人接单',edit())+agentSummary()+terms()+'<p class="sub">'+esc(s.events.at(-1).data.reason)+'</p>',
+    unmatched:()=>title('暂时无人接单',edit())+agentSummary()+terms()+'<p class="sub">'+esc(s.events.findLast(e=>e.type==='unmatched')?.data.reason)+'</p>',
+    dispute:()=>title('已转模拟人工复核')+terms()+'<p>冻结保留，裁定前不能收货或结算。</p><a href="#dispute">查看争议进度 →</a>',
+    refunded:()=>title('复核完成 · 已退款')+terms()+primary('next','继续处理订单'),
     review,done:review}
-  const involved=!s.requester||mine()||account===s.candidate||pendingInvite()
+  const involved=s.phase!=='idle'&&(!s.requester||mine()||account===s.candidate||pendingInvite())
   $('#steps').hidden=!involved
   if(!preserve||!['compose','draft'].includes(previous)){
     const overview=onTrip(s)&&groups[0].length>1?tripBoard(false):''
     $('#stage').innerHTML=overview+(involved?content[phase]:idle)()
+    if(['picked','delivered'].includes(phase))$('#stage').insertAdjacentHTML('beforeend','<button class="link" data-do="dispute">交接有问题，发起争议</button>')
+    if(['review','done','unmatched','confirm','agreed','picked','delivered'].includes(phase)&&involved)
+      $('#stage').insertAdjacentHTML('beforeend','<a class="diary-link" href="#16">打开本单日记 →</a>')
   }
   if(modal.open && !mine() && !pendingInvite() && account!==s.candidate) modal.close()
   for(const card of pending) {
@@ -705,15 +757,21 @@ function eventLabel(e) {
   const d=e.data
   switch(e.type) {
     case 'copy': return actor+'复制了同款需求，等待核对后发单'
-    case 'parse': return actor+'说“'+d.text+'”'
+    case 'parse': return actor+'提交任务原话（仅本人可见）'
     case 'draft': return '豚豚整理好任务卡，交给主人核对'
     case 'campus': return 'addresses' in d?actor+(d.addresses?'导入 '+d.addresses+' 个地址':'清空导入地址'):actor+'更新模拟课表或时间 · '+d.time
-    case 'match': return actor+'的豚豚发出 '+(d.agents??d.recipients).length+' 份 A2A 邀请'
+    case 'match': return actor+'授权逐轮披露交接点 · '+d.text
+    case 'auto': return actor+'的豚豚按授权代接，停止其他邀请'
+    case 'freeze': return '冻结跑腿费 '+d.fee+' 积分'
+    case 'refund': return d.reason
+    case 'dispute': return '提交争议 · '+d.reason
+    case 'resolve': return '模拟人工裁定'+d.decision
     case 'invite': return actor+'的豚豚 → '+name(e.to.slice(-1))+'的豚豚 · invite'
     case 'eligible': return actor+'的豚豚核验通过 · 预计 '+d.match.eta+' 送达'
     case 'ask_owner': return actor+'的豚豚询问主人 · '+d.text
     case 'reject': return actor+'的豚豚返回 reject · '+d.reason
     case 'reply': return actor+(d.accept?' 愿意接单':' 拒绝了本次邀请')
+    case 'terms_checked': return actor+'的豚豚 · '+d.text
     case 'propose': return actor+' 提议 '+d.meet_at.slice(11,16)+' 在'+d.place+'见面，共 '+d.total+' 积分'
     case 'confirm': return actor+' 确认费用和见面条件'
     case 'edit': return actor+'撤回本版条件，原确认已失效'
@@ -727,8 +785,11 @@ function eventLabel(e) {
   }
 }
 function popup(label,body) {
+  const refresh=modal.open
   modal.innerHTML=title(label,`<button data-do="close" aria-label="关闭">${icon('close')}</button>`)+body
-  if(!modal.open) modal.showModal()
+  modal.querySelector('h2').id='dialog-title'
+  if(!refresh) modal.showModal()
+  else (modal.querySelector('.tools button')||modal.querySelector('[data-do="close"]')).focus({preventScroll:true})
   modal.scrollTop=0
 }
 async function replayReceipt() {
@@ -742,20 +803,20 @@ async function replayReceipt() {
   $('#replay-result').textContent= same && count===1 ? '已重放 · 仍只有 1 笔记账' : '余额或笔数异常，请检查记录'
 }
 function logs(json=false) {
-  const rows=s.events.map(e=>`<li><small>v${e.rev}</small>${esc(eventLabel(e))}</li>`)
+  const rows=s.events.map(e=>`<li><small>v${e.rev} · <time datetime="${esc(e.at)}">${new Date(e.at).toLocaleTimeString('zh-CN',{hour12:false})}</time></small><span>${esc(eventLabel(e))}</span></li>`)
   popup('消息记录',`<div class="row tools"><code>${s.task}</code>
     <button class="link" data-do="${json?'log':'json'}">${icon(json?'log':'code')}${json?'查看进度':'查看 JSON'}</button></div>
     ${!json && mine() && s.events.some(e=>e.type==='receive')?`<div class="replay">
       <div class="row"><b>收货核验</b><button class="link" data-do="replay">${icon('refresh')}重放收货消息</button></div>
       <p id="replay-result" aria-live="polite">用原消息编号再次提交，核对余额和记账笔数。</p>
     </div>`:''}
-    ${json?`<pre>${esc(JSON.stringify(s.events,null,2))}</pre>`:rows.length?`<ol class="log">${rows.join('')}</ol>`:'<p>生成任务卡后，消息会出现在这里。</p>'}`)
+    ${json?`<pre>${esc(JSON.stringify(s.events,null,2))}</pre>`:rows.length?`<p class="sub">按发生顺序排列 · 本机时间</p><ol class="log">${rows.join('')}</ol>`:'<p>生成任务卡后，消息会出现在这里。</p>'}`)
 }
 function roster() {
   popup('同学名册',`<p class="sub">共 20 位虚拟同学，当前 ${view.people.filter(p=>p.online).length} 位在线。点击账号地址可在本页切换，或打开独立页面。</p>
     ${view.people.map(p=>`<div data-student class="row student"><b>/${accountNumber(p.id)} · ${p.name}</b>
-      <span>${p.gender} · ${p.trait} · ${p.building} 栋</span><span>${status(p.id)}</span>
-      <small class="${p.online?'':'muted'}">${p.online?'在线':'离线'}</small><div class="student-pref">偏好 ${esc(p.preferences.join('、'))}
+      <span>${p.id===account?p.trait:'虚拟同学'}</span><span>${status(p.id)}</span>
+      <small class="${p.online?'':'muted'}">${p.online?'在线':'离线'}</small><div class="student-pref">${p.id===account?esc(p.preferences.join("、")):""}
       ${p.id===account?' · 当前账号':`<span><a href="/${accountNumber(p.id)}" class="quiet-link">切换</a> <button class="link" data-do="open-account" data-id="${p.id}">打开页面${icon('next')}</button></span>`}</div></div>`).join('')}`)
 }
 const personalInput=$('#personal-text'),profilePreview=$('#profile-preview')
@@ -894,7 +955,11 @@ async function showHistory(){
   }catch{notify('暂时无法读取历史订单，请稍后重试。')}
 }
 document.addEventListener('input',event=>{
-  if(event.target.closest('#campus'))return
+  if(event.target.closest('#campus,#console'))return
+  if(event.target.closest('#draft')){
+    if(event.target.type==='checkbox')return updateDraftConsent(event.target.form)
+    for(const box of document.querySelectorAll('#draft input[type=checkbox]'))box.checked=false
+  }
   const section=event.target.closest('.decision')
   if(section && !section.classList.contains('rating')) {
     section.querySelector('button').disabled=section.querySelectorAll(':checked').length!==2
@@ -911,7 +976,11 @@ document.addEventListener('submit',event=>{
       if(result)notify('接单规则已保存，豚豚已重新核对待答复邀请。')
     })
   } else if(form.id==='draft') {
-    if(!form.querySelector('[type="submit"]').disabled) send(account,'match',requirements(form))
+    if(!form.querySelector('[type="submit"]').disabled){
+      stopAudiencePreview()
+      const d=requirements(form)
+      send(account,'match',{...d,approval:{freeze:d.fee,budget:d.fee+d.meal,location:d.place,pickup:d.pickup}})
+    }
   } else if(form.matches('.rating')) {
     const rating=Object.fromEntries(new FormData(form))
     send(form.dataset.owner,'rate',{...rating,stars:Number(rating.stars)})
@@ -928,10 +997,11 @@ document.addEventListener('click',event=>{
       break
     case 'back': render(view,'compose');break
     case 'cloud-help':
-      popup('启用云端解析',`<p>本页使用模拟响应。可从统一入口启动云端服务，或在服务端配置比赛授权后，从本题目录独立启动。</p>
-        <pre>PORT=18711 node server.mjs --cloud</pre>
-        <p>启动成功后，打开 <a class="quiet-link" href="http://127.0.0.1:18711/${accountNumber(account)}" target="_blank" rel="noopener">云端账号 /${accountNumber(account)}</a>，点击“云端生成任务卡”。</p>
-        <p class="hint">仅服务器读取比赛授权，网页无需填写密钥。每次点击会消耗额度，仅可输入虚构需求。</p>`)
+      popup('启用云端解析',`<p>云端可把一句求助整理成任务卡，也能把接单偏好和请假时间整理成待确认的设置。匹配、代接、积分和信用复核都在本机执行。</p>
+        <p>如需试用，请在本机项目根目录通过统一入口另开云端服务。当前模拟订单会保留。</p>
+        <pre>python3 -B 演示中心/hub.py --cloud 11 --port 18711</pre>
+        <p>启动成功后打开 <a class="quiet-link" href="http://127.0.0.1:18711/${accountNumber(account)}" target="_blank" rel="noopener">云端账号 /${accountNumber(account)} ↗</a>。模拟和云端会话分开，参与同一订单的角色请使用相同端口。</p>
+        <p class="hint">仅在点击“云端生成任务卡”或“云端识别”时提交本次虚构原话，可能产生费用。网页无需填写密钥。</p>`)
       break
     case 'cloud-parse':
     case 'parse': send(account,'parse',{text:$('#stage textarea').value,source:btn.dataset.do==='cloud-parse'?'cloud':'mock'});break
@@ -948,6 +1018,16 @@ document.addEventListener('click',event=>{
     case 'start': send(account,'start');break
     case 'copy-order': send(account,'start',{copy:true});break
     case 'accept': reply(true);break
+    case 'skip':
+    case 'expire':send(account,'timeout',{round:s.round,final:btn.dataset.do==='expire'});break
+    case 'withdraw':send(account,'withdraw');break
+    case 'dispute':popup('发起争议','<p>提交后暂停收货，保持冻结，等待模拟人工裁定。</p><select id="dispute-reason"><option>未收到餐品</option><option>交接异常</option><option>餐品不符</option></select>'+primary('dispute-ok','提交争议',false));break
+    case 'dispute-ok':{
+      const reason=$('#dispute-reason').value
+      modal.close()
+      send(account,'dispute',{reason})
+      break
+    }
     case 'route':
       if(route) popup('配送路线图',routeCard(true))
       break
@@ -1012,7 +1092,7 @@ async function refresh() {
     const result=await response.json()
     if(busy||generation!==requestedGeneration) return
     const order=result.order
-    if(!('canReadTimetable' in result)){$('#stage').textContent='请重启本题网页服务后再使用校园地图和群发。';return}
+    if(!('canReadTimetable' in result)){$('#stage').textContent='请重启本题网页服务后再使用校园地图和分轮邀请。';return}
     await loadTimetable(result)
     if(busy||generation!==requestedGeneration)return
     const selected=s?selectTask(result,s.task):result
@@ -1032,4 +1112,3 @@ updates.addEventListener('message',refresh)
 window.addEventListener('focus',refresh)
 setInterval(refresh,1000)
 refresh()
-

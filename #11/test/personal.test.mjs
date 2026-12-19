@@ -1,3 +1,4 @@
+import {approved} from './approval.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
@@ -11,11 +12,12 @@ function setup(model=createModel()){
   const demo=createDemo(model),state=()=>demo.read().order
   const person=id=>demo.read().people.find(p=>p.id===id)
   const act=(id,type,data={},msg=randomUUID())=>demo.send(demo.read().actors[id],
-    {task:state().task,rev:state().rev,id:msg,type,data})
+    {task:state().task,rev:state().rev,id:msg,type,data:approved(type,data)})
   const preview=async(id,text)=> (await act(id,'profile_preview',{text})).preview
   const confirm=(id,p,msg)=>act(id,'profile_apply',{previewId:p.id,confirm:true},msg)
   const change=async(id,text)=>confirm(id,await preview(id,text))
   async function invite(patch={}){
+    for(const id of ['L','D','P','T'])await act(id,'rules',{blockedCanteens:['一食堂'],onlyPreferred:false})
     await act('A','parse',{text:'帮我从一食堂带一份饭'})
     await act('A','match',{...meal,...patch})
   }
@@ -109,7 +111,7 @@ test('Bio 只作展示，喜好可更新并与严格偏好筛选一致',async()=
   await change('C','我喜欢米饭和点心，只接偏好餐品')
   assert.deepEqual(person('C').preferences,['饭类','点心'])
   await invite()
-  assert.equal(state().events.find(e=>e.type==='reject'&&e.from==='agent:C').data.code,'food')
+  assert.ok(!state().invited.includes('C'))
   const other=setup()
   await other.change('C','喜欢奶茶和热干面，只接偏好餐品')
   await other.invite()

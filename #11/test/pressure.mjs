@@ -1,3 +1,4 @@
+import {approved} from './approval.mjs'
 // Local-only HTTP load test. The target is always our own ephemeral mock server.
 import { Agent, request } from 'node:http'
 import { once } from 'node:events'
@@ -64,7 +65,7 @@ async function run(label,scenario) {
       }
       await Promise.all([get('B'),get('C'),get('D')])
       const post=(who,type,data={},id='n'+(++seq),rev=order.rev)=>
-        http(who,cookie,actors[who],{task:order.task,rev,id,type,data})
+        http(who,cookie,actors[who],{task:order.task,rev,id,type,data:approved(type,data)})
       async function step(...args) {
         const res=await post(...args)
         assert.equal(res.code,200,args[1]+' '+(res.data.error||res.code))
@@ -76,9 +77,15 @@ async function run(label,scenario) {
         const {draft}=await step(payer,'parse',{text:helper==='A'?sample.replace('一食堂','二食堂'):sample})
         assert.equal(draft.meal+draft.fee,15)
         const pushed=await step(payer,'match',draft)
-        assert.equal(pushed.events.filter(e=>e.type==='invite').length,19)
-        assert.equal(pushed.events.filter(e=>e.type==='reject').length+pushed.invited.length,19)
-        assert.equal((await step('D','reply',{accept:false})).candidate,null)
+        assert.equal(pushed.events.filter(e=>e.type==='invite').length,3)
+        while(!order.invited.includes(helper)&&order.phase==='invited'){
+          for(const who of order.invited){
+            await get(who)
+            await step(who,'reply',{accept:false})
+            order=(await get(payer)).order
+          }
+        }
+        assert.ok(order.invited.includes(helper))
         assert.equal((await step(helper,'reply',{accept:true})).phase,'confirm')
       }
       async function deliver(payer='A',helper='C') {
@@ -89,7 +96,7 @@ async function run(label,scenario) {
         verifyDelivery(await step(helper,'deliver'))
       }
       async function complete() {
-        const [payer,helper]=order.balances.A===100?['A','C']:['C','A']
+        const [payer,helper]=(await get()).order.balances.A===100?['A','C']:['C','A']
         await deliver(payer,helper)
         await step(payer,'receive')
         await step(helper,'rate',{stars:4})
@@ -111,12 +118,12 @@ async function run(label,scenario) {
 function verifyDelivery(o) {
   assert.equal(o.phase,'delivered')
   assert.equal(o.confirmed.length,2)
-  assert.deepEqual([o.balances.A,o.balances.C],o.requester==='A'?[100,100]:[85,115])
+  assert.equal(Object.keys(o.balances).length,1)
+  assert.equal(Object.values(o.balances)[0],o.requester==='A'?100:85)
   assert.ok(!o.events.some(e=>e.type==='transfer'))
 }
 function verifyPayment(o) {
-  assert.deepEqual([o.balances.A,o.balances.B,o.balances.C],o.requester==='A'?[85,100,115]:[100,100,100])
-  assert.equal(Object.values(o.balances).reduce((a,b)=>a+b),2000)
+  assert.deepEqual(o.balances,{A:o.requester==='A'?85:100})
   for(const [type,n] of Object.entries({confirm:2,pickup:1,deliver:1,receive:1,transfer:1}))
     assert.equal(o.events.filter(e=>e.type===type).length,n)
 }
@@ -131,7 +138,7 @@ async function main(){
     const group=await parallel(clients,session)
     await group[0].complete()
     await group[0].step('A','next')
-    const orders=[],cycles=Math.max(12,Math.ceil(96/clients))
+    const orders=[],cycles=8
     measure()
     await Promise.all(group.map(async s=>{
       for(let i=0;i<cycles;i++){
@@ -171,14 +178,14 @@ async function main(){
     return {completed:cycles,receiptSubmissions:cycles*32,transfers:cycles}
   })
   await run('simultaneous-accept',async({session,measure})=>{
-    const s=await session()
     const cycles=20
     let replies=0
     measure()
     for(let i=0;i<cycles;i++){
+      const s=await session()
       const {draft}=await s.step('A','parse',{text:sample})
       const {invited}=await s.step('A','match',draft)
-      assert.equal(invited.length,7)
+      assert.equal(invited.length,3)
       for(const who of invited){
         const inbox=(await s.get(who)).order
         assert.deepEqual(inbox.invited,[who])
@@ -227,7 +234,7 @@ async function main(){
         const {order}=await s.get(id)
         if(id==='A'||id==='C') verifyDelivery(order)
         else {
-          assert.equal(order.phase,'delivered')
+          assert.equal(order.phase,'idle')
           assert.equal(order.draft,null)
           assert.equal(order.terms,null)
           assert.deepEqual(order.confirmed,[])

@@ -13,7 +13,8 @@ export const places={
   D5:{name:'男宿5栋',x:330,y:414,gender:'男'},
   D6:{name:'男宿6栋',x:555,y:414,gender:'男'}
 }
-const buildings=[3,4,2,1,5,6,3,4,2,5,6,1,4,3,5,2,1,6,4,3]
+const buildings=[]
+export function setHome(id,building){buildings[id.charCodeAt(0)-65]=building}
 export const number=id=>String(id.charCodeAt(0)-64).padStart(2,'0')
 export const dorm=id=>'D'+buildings[id.charCodeAt(0)-65]
 export const profile=id=>({gender:places[dorm(id)].gender,building:Number(dorm(id)[1])})
@@ -55,7 +56,7 @@ export function routeFor(fields,requester,map=places) {
   if(!pickup?.startsWith('F')) throw Error('请填写地图中已有的食堂，或先在地图导入食堂地址。')
   if(!drop) throw Error('地图无法识别交付点，请使用已有地点或先导入地址。')
   const gender=map[drop].gender
-  if(gender && gender!==profile(requester).gender) throw Error('宿舍单限同性接单，请填写本人同性宿舍或改为公共交付点。')
+  if(gender && buildings[requester.charCodeAt(0)-65] && gender!==profile(requester).gender) throw Error('宿舍单限同性接单，请填写本人同性宿舍或改为公共交付点。')
   return {pickup,drop,gender,delivery:distance(pickup,drop,map)}
 }
 
@@ -116,7 +117,7 @@ export function locate(id,time,rows,map=places) {
 export function foodKind(item) {
   if (/饺|包子|馒头|糕|面包|烧麦|点心|饼/.test(item)) return '点心'
   if (/面|粉|米线|馄饨/.test(item)) return '面食'
-  if (/饭|便当|套餐|米饭|盖浇/.test(item)) return '饭类'
+  if (/饭|便当|套餐|米饭|盖浇|黄焖鸡/.test(item)) return '饭类'
   return '其他'
 }
 // Each receiving agent applies its own rules. Only this agent needs its schedule.

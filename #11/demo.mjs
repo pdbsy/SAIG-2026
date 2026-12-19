@@ -1,20 +1,24 @@
 import { randomUUID } from 'node:crypto'
 import {initialBio,interpret,planProfile} from './personal.mjs'
 import { mergeAddresses } from './public/addresses.js'
-import {createAgent, invitation, rejection, packet, contactAgent, queryAgent, rpcError} from './a2a.mjs'
-import {rankMatches,dispatchPlan} from './schedules.mjs'
-import { places, number, ownSchedule, profile, validateSchedules, validTime, mins, hhmm, canReply, offerKey, connectedOffers, alongTrip } from './public/campus.js'
+import {createAgent, rejection, contactAgent, queryAgent, rpcError} from './a2a.mjs'
+import {planner,record,originalInvite,propose,audit,exhaust} from './dispatch.mjs'
+import {authorize,settle,post,wallet} from './ledger.mjs'
+import {blocked,safeText,comments,guardReply,challenges,defaults,configure,outbound} from './guard.mjs'
+import {personalRecords,metrics,addRecord,createBook,evidence,reviewCase,belongs} from './trust.mjs'
+import {diary,examples,styles,voice} from './voices.mjs'
+import { places, routeFor, number, ownSchedule, profile, validateSchedules, validTime, mins, hhmm, canReply, offerKey, connectedOffers, alongTrip } from './public/campus.js'
 
 const names = ['小禾','阿杰','小满','文竹','安安','东东','小雨','海星','言言','小棠','林森','飞鱼','嘉木','小蓝','果果','星野','阿南','七七','云朵','小夏']
 const profilesByAccount=names.map((name,i)=>{
   const id=String.fromCharCode(65+i)
   return {id,name,...profile(id),online:true,
-    trait:['严谨','活泼','温柔','细心','开朗','慢热','随和','热心'][i%8],
+    trait:styles[i%3],policy:defaults(),limits:{single:50,daily:100},
     preferences:[['饭类'],['饭类'],['面食','点心']][i]??[['饭类','面食','点心','其他'][i%4]],
     bio:initialBio(id),rules:{blockedCanteens:id==='A'?['一食堂']:[],onlyPreferred:false,custom:[]},
     credit:[91,92,89][i]??80+i}
 })
-const stamp = t => '2026-12-18T'+t+':00+08:00'
+
 const isObject = o => !!o && typeof o==='object' && !Array.isArray(o)
 
 function check(ok, message='当前角色或订单进度不允许这项操作。') {
@@ -24,57 +28,20 @@ function validate(fields,time) {
   const {item,place,pickup,deadline,meal,fee} = fields
   check([item,place,pickup].every(v=>typeof v==='string' && v.trim() && v.length<=40),'请补全餐品、食堂和交付地点。')
   check(validTime(deadline)&&mins(deadline)>=mins(time)+10,'截止时间须比当前模拟时间晚至少 10 分钟。')
-  check([meal,fee].every(n=>Number.isSafeInteger(n) && n>=0) && meal+fee<=50,'餐费和跑腿费须为非负整数，合计不超过 50 积分。')
+  check([meal,fee].every(n=>Number.isSafeInteger(n) && n>=0) && meal+fee<=100,'餐费和跑腿费须为非负整数，合计不超过 100 积分。')
   return {item:item.trim(),pickup:pickup.trim(),place:place.trim(),deadline,meal,fee}
 }
 function fresh(time="11:30",tables={},addresses={}) {
   return {time,tables,addresses,declined:[],task:'T11-'+randomUUID().slice(0,8),rev:0,phase:'compose',requester:null,text:'',source:null,draft:null,
     candidate:null,terms:null,confirmed:[],invited:[],matches:[],ratings:{},balances:Object.fromEntries(profilesByAccount.map(p=>[p.id,100])),events:[]}
 }
-function record(s,from,to,type,data,id=randomUUID()) {
-  s.events.push(packet(s,from,to,type,data,id))
-}
-function unmatched(s,reason){
-  s.phase='unmatched'
-  record(s,'server','agent:'+s.requester,'unmatched',{reason})
-}
-
-const originalInvite=(o,id)=>o.events.find(e=>e.rev===o.rev&&e.type==='invite'&&e.to==='agent:'+id)
-async function broadcast(s,model,people,agents,owner,data) {
-  s.draft=validate(data,s.time)
-  check(s.balances[s.requester]>=s.draft.meal+s.draft.fee,'积分余额不足，请调整金额。')
-  const map=Object.keys(s.addresses).length?{...places,...s.addresses}:places
-  s.rev++
-  const contacts=people.filter(p=>p.online&&p.id!==s.requester)
-  const excluded={dorm:0,course:0,late:0,canteen:0,food:0,leave:0,policy:0}
-  const exchanges=contacts.map(p=>{
-    const invite=invitation(s,p.id)
-    const answer=contactAgent(s,agents.get(p.id),invite,map)
-    if(answer.type==='reject')excluded[answer.data.code]++
-    return {p,invite,answer}
-  })
-  const forwarded=exchanges.filter(e=>e.answer.type==='eligible')
-  s.matches=forwarded.map(e=>e.answer.data.match).sort(rankMatches)
-  s.invited=s.matches.map(m=>m.id)
-  s.declined=[]
-  owner({requirements:s.draft,agents:contacts.map(p=>p.id),recipients:s.invited,excluded,time:s.time,intentOnly:true})
-  for(const {invite,answer} of exchanges)s.events.push(invite,answer)
-  if(!forwarded.length){
-    unmatched(s,'所有收件豚豚均已拒绝，没有打扰任何主人。请调整需求再试。')
-    return
-  }
-  const prompts=await Promise.all(forwarded.map(async({p,invite})=>{
-    const text=await model.dialogue('invite',{trait:p.trait,item:s.draft.item})
-    return packet(s,invite.to,'owner:'+p.id,'ask_owner',{replyTo:invite.id,text})
-  }))
-  s.events.push(...prompts)
-  s.phase='invited'
-}
-
-async function transition(s,model,people,agents,actor,{type,data,id},trip) {
+async function transition(s,model,people,actor,{type,data,id},trip,ctx) {
+  const me=people.find(p=>p.id===actor)
+  const {orders,journal,plan,now}=ctx
   const a = actor===s.requester
   const helper = actor===s.candidate
-  const owner = (payload={})=>record(s,'owner:'+actor,'server',type==='invite'?'match':type,payload,id)
+  // Public event ids are server-generated. The receipt id stays with its payer for replay.
+  const owner = (payload={})=>record(s,'owner:'+actor,'server',type==='invite'?'match':type,payload,type==='receive'?id:undefined)
   switch(type) {
     case 'campus': {
       check((s.phase==='compose'&&(!s.requester||a))||(a&&s.phase==='draft'),'推送后地址、课表和发单时间已锁定，请先撤回订单。')
@@ -83,7 +50,13 @@ async function transition(s,model,people,agents,actor,{type,data,id},trip) {
         check(validTime(data.time),'请使用 24 小时制时间。')
         s.time=data.time
       }
-      if('addresses' in data) s.addresses=data.addresses===null?{}:mergeAddresses(s.addresses,data.addresses)
+      if('addresses' in data){
+        s.addresses=data.addresses===null?{}:mergeAddresses(s.addresses,data.addresses)
+        for(const address of Object.values(s.addresses)){
+          safeText(address.name)
+          check(!/\d{3}/.test(address.name.normalize('NFKC').replace(/\D/g,'')),'请使用虚拟公共建筑名称，不要填写房间号码。')
+        }
+      }
       const map={...places,...s.addresses}
       if('tables' in data) {
         if(data.tables===null)delete s.tables[number(actor)]
@@ -101,46 +74,69 @@ async function transition(s,model,people,agents,actor,{type,data,id},trip) {
       check((s.phase==='compose' && (!s.requester||a)) || (a && s.phase==='draft'))
       s.requester=actor
       check(typeof data.text==='string' && data.text.trim() && data.text.length<=240,'请用 240 字以内描述虚拟求助。')
+      safeText(data.text)
       s.text=data.text.trim()
       s.source=data.source??'mock'
       check(s.source==='mock'||(s.source==='cloud' && model.mode==='cloud'),'当前服务未启用云端解析，请使用模拟解析。')
       s.draft=await model.parse(s.text,s.source,s.time)
       s.phase='draft'
-      owner({text:s.text,source:s.source})
+      owner({source:s.source})
       record(s,'agent:'+actor,'owner:'+actor,'draft',s.draft)
       break
     }
     case 'match':
     case 'invite':
       check(a && s.phase==='draft')
-      await broadcast(s,model,people,agents,owner,data)
+      s.draft=validate(data,s.time)
+      outbound(s.draft)
+      check(!routeFor(s.draft,actor,{...places,...s.addresses}).gender||me.policy.dorm,'你已禁止披露楼栋，请选择公共地点。')
+      authorize(s,me,orders,journal,data.approval)
+      check(me.policy.posts.filter(t=>now()-t<60000).length<6,'发单过于频繁，每分钟最多发布 6 次。')
+      plan.publish(s,owner,data.approval)
+      me.policy.posts=[...me.policy.posts.slice(-5),now()]
       break
     case 'reply': {
       check(canReply(s,actor) &&
         typeof data.accept==='boolean','邀请已结束或此账号未收到邀请。')
-      owner({accept:data.accept,...(data.group?{group:data.group}:{}),...(data.combine?{combine:data.combine}:{})})
+      owner({accept:data.accept})
       if (!data.accept) {
         s.declined.push(actor)
         s.events.push(rejection(s,originalInvite(s,actor),'owner','owner','主人已婉拒'))
-        if(s.declined.length===s.invited.length) unmatched(s,'收到邀请的同学都婉拒了，请调整需求后重新推送。')
+        plan.expand(s)
         break
       }
-      s.candidate=actor
       s.group=data.group?.map(row=>row.task)??[s.task]
-      s.along=!!trip
-      const {deadline,meal,fee}=s.draft
-      const trait=people.find(p=>p.id===actor).trait
-      const text=await model.dialogue('propose',{trait,item:s.draft.item})
-      const eta=trip?trip.arrivals.get(s.task):s.matches.find(m=>m.id===actor).eta
-      s.terms={...s.draft,deadline:stamp(deadline),eta:stamp(eta),meet_at:stamp(trip?eta:hhmm(mins(deadline)-5)),total:meal+fee}
-      s.phase='confirm'
-      record(s,'agent:'+actor,'agent:'+s.requester,'propose',{...s.terms,text})
+      propose(s,actor,trip)
       break
     }
+    case 'timeout':
+      check(a&&s.phase==='invited'&&data.round===s.round&&typeof data.final==='boolean')
+      plan.timeout(s,data.final)
+      break
+    case 'withdraw':
+      check(helper&&s.phase==='confirm')
+      owner()
+      exhaust(s,'接单人退出交接，自动解冻','withdrawn')
+      s.candidate=null
+      s.terms=null
+      s.group=null
+      s.confirmed=[]
+      break
+    case 'dispute':
+      check((a||helper)&&['picked','delivered'].includes(s.phase)&&['未收到餐品','交接异常','餐品不符'].includes(data.reason))
+      s.dispute={reason:data.reason,by:actor,previous:s.phase}
+      owner({reason:data.reason})
+      s.phase='dispute'
+      break
     case 'edit':
       check(a && ['invited','unmatched','confirm','agreed'].includes(s.phase))
+      if(s.hold)settle(s,'撤回修改，解除原担保',false,record)
       owner()
       s.rev++
+      s.auto=false
+      s.rounds=[]
+      s.asked=[]
+      s.round=0
       s.phase='draft'
       s.confirmed=[]
       s.terms=null
@@ -172,12 +168,8 @@ async function transition(s,model,people,agents,actor,{type,data,id},trip) {
       break
     case 'receive': {
       check(a && s.phase==='delivered')
-      const {total}=s.terms
-      check(s.balances[s.requester]>=total && s.confirmed.length===2)
       owner()
-      s.balances[s.requester]-=total
-      s.balances[s.candidate]+=total
-      record(s,'server','owner:'+s.candidate,'transfer',{payer:s.requester,recipient:s.candidate,points:total})
+      settle(s,'本人确认收货，解冻并结算餐费与跑腿费',true,record)
       s.phase='review'
       break
     }
@@ -185,6 +177,7 @@ async function transition(s,model,people,agents,actor,{type,data,id},trip) {
       check(s.phase==='review' && (a || helper) && !s.ratings[actor])
       const {stars,comment=''}=data
       check(Number.isInteger(stars) && stars>=1 && stars<=5 && typeof comment==='string' && comment.length<=80,'请选择 1–5 星，留言不超过 80 字。')
+      check(comments.includes(comment.trim()),'请从安全评价短语中选择，禁止夹带个人信息。')
       s.ratings[actor]={target:a?s.candidate:s.requester,stars,comment:comment.trim()}
       owner(s.ratings[actor])
       if (Object.keys(s.ratings).length===2) s.phase='done'
@@ -195,15 +188,71 @@ async function transition(s,model,people,agents,actor,{type,data,id},trip) {
 }
 
 // Each order has its own permissions and version. The wallet and calendar belong to the session.
-export function createDemo(model) {
+export function createDemo(model,{now=Date.now}={}) {
   let orders=[fresh()],version=0,busy=false
   const history=[]
   const people=structuredClone(profilesByAccount)
   const agents=new Map(people.map(p=>[p.id,createAgent(p)]))
+  const journal=[],archive=[],book=createBook(now())
+  const plan=planner(people,agents,()=>orders,now)
+  const who=id=>people.find(p=>p.id===id)
+  function rescore(){for(const p of people)p.credit=metrics(book,p.id).points}
+  rescore()
+  function commit(next,prev){
+    post(journal,next,prev.events.length)
+    orders=orders.map(o=>o.task===next.task?next:o)
+  }
+  function tick(){
+    if(busy)return
+    for(const o of orders){
+      if(o.phase!=='invited'||now()<o.roundEnd)continue
+      const next=structuredClone(o)
+      while(next.phase==='invited'&&now()>=next.roundEnd)plan.timeout(next,now()>=next.expires)
+      commit(next,o)
+      version++
+    }
+  }
+  function desk(id){
+    const p=who(id)
+    const {blocked,dorm,auto,audit}=p.policy
+    const mine=orders.filter(o=>belongs(o,id))
+    const diaries=[...mine,...archive.filter(o=>belongs(o,id))].map(o=>diary(o,id)).filter(Boolean)
+    return {wallet:wallet(id,orders,journal),limits:p.limits,auto,blocked,dorm,audit,comments,
+      trust:metrics(book,id),records:personalRecords(book,id),cases:book.cases.filter(c=>c.members.includes(id)).map(c=>evidence(book,c,id)),
+      styles,diaries,examples,disputes:[...mine,...archive.filter(o=>belongs(o,id))].filter(o=>o.dispute).map(o=>({task:o.task,...o.dispute}))}
+  }
+  function reviews(){
+    return {cases:book.cases.map(c=>evidence(book,c)),disputes:[...orders,...archive].filter(o=>o.dispute).map(o=>({
+      task:o.task,rev:o.rev,reason:o.dispute.reason,previous:o.dispute.previous,total:o.terms.total,fee:o.terms.fee,
+      decision:o.dispute.decision,steps:o.events.filter(e=>e.rev===o.rev&&['confirm','pickup','deliver','dispute','resolve'].includes(e.type)).map(e=>e.type)}))}
+  }
+  function resolve(data){
+    check(!busy,'正在处理订单，请稍后复核。')
+    if(data.caseId){
+      reviewCase(book,data)
+      rescore()
+    }else{
+      const o=orders.find(o=>o.task===data.task)
+      check(o&&o.phase==='dispute'&&o.rev===data.rev&&['退款','放款'].includes(data.decision),'争议已处理或订单无效。')
+      const next=structuredClone(o)
+      next.dispute.decision=data.decision
+      record(next,'server','owner:'+o.requester,'resolve',{decision:data.decision})
+      settle(next,'模拟人工裁定'+data.decision,data.decision==='放款',record)
+      next.phase=data.decision==='放款'?'review':'refunded'
+      commit(next,o)
+      orders=orders.map(other=>({...other,balances:next.balances}))
+      if(next.phase==='refunded'){
+        addRecord(book,{task:o.task,requester:o.requester,candidate:o.candidate,at:now(),ok:false,given:0,received:0})
+        rescore()
+      }
+    }
+    version++
+    return reviews()
+  }
   const previews=new Map()
   const actors=Object.fromEntries(people.map(p=>[p.id,randomUUID()]))
   const seen=new Map()
-  const read=(order=orders[0])=>({order,orders,history,version,actors,people,mode:model.mode})
+  const read=(order=orders[0])=>({order,orders,history,version,actors,people,mode:model.mode,desk})
   function openAccount(id) {
     check(actors[id],'未知模拟账号。')
     return read()
@@ -214,6 +263,13 @@ export function createDemo(model) {
     return read(order)
   }
   function retire(order){
+    if(order.hold){
+      const start=order.events.length
+      settle(order,'本人取消或重开，解除担保',false,record)
+      record(order,'owner:'+order.requester,'server','cancel',{})
+      post(journal,order,start)
+    }
+    if(order.requester&&order.voices)archive.unshift(order)
     orders=orders.filter(o=>o!==order)
     for(const key of seen.keys())if(key.startsWith(order.task+':'))seen.delete(key)
     if(!orders.length)orders=[{...fresh(order.time,order.tables,order.addresses),balances:order.balances}]
@@ -234,19 +290,24 @@ export function createDemo(model) {
   }
   function install(person,rules,bio,rejections,preferences=person.preferences){
     const actor=person.id
-    orders=orders.map(o=>{
-      const answer=rejections.get(o.task+'@'+o.rev)
-      if(!answer)return o
-      const next={...o,invited:o.invited.filter(id=>id!==actor),matches:o.matches.filter(m=>m.id!==actor),events:[...o.events,answer]}
-      if(next.invited.length===next.declined.length)unmatched(next,'没有其他待答复的主人，请调整需求再试。')
-      return next
-    })
     person.rules=rules
+    person.preferences=preferences
+    for(const o of orders){
+      const answer=rejections.get(o.task+'@'+o.rev)
+      if(!answer)continue
+      const next=structuredClone(o)
+      next.invited=next.invited.filter(id=>id!==actor)
+      next.matches=next.matches.filter(m=>m.id!==actor)
+      next.events.push(answer)
+      plan.expand(next)
+      commit(next,o)
+    }
     person.bio=bio
     person.preferences=preferences
     previews.delete(actor)
   }
   async function send(token,cmd) {
+    tick()
     const actor=Object.keys(actors).find(id=>actors[id]===token)
     check(actor && isObject(cmd) && isObject(cmd.data),'请使用当前演示的主人身份。')
     check(typeof cmd.id==='string' && /^[\w-]{1,80}$/.test(cmd.id) && !('from' in cmd),'无效消息。')
@@ -260,12 +321,71 @@ export function createDemo(model) {
     }
     check(cmd.rev===order.rev,'条款已更新，请刷新并重新确认。')
     check(!busy,'上一项操作尚未完成，请稍后重试。')
+    const me=who(actor)
+    const data=cmd.data
     if(cmd.type==='audience'){
       check(order.requester===actor&&order.phase==='draft')
-      const fields=validate(cmd.data,order.time)
-      const {matches}=dispatchPlan(fields,people,actor,order.time,order.tables,{...places,...order.addresses})
+      const draft=validate(data,order.time)
+      outbound(draft)
+      const {matches}=plan.rank({...order,draft,asked:[]})
       return {preview:{count:matches.length,earliest:matches.map(m=>m.eta).sort()[0]??null}}
     }
+    if(cmd.type==='probe'){
+      const peer=who(data.peer)
+      check(peer&&peer!==me)
+      const hits=me.policy.hits.filter(h=>h.peer===data.peer&&now()-h.at<60000)
+      const result=blocked(me,peer)?'已拉黑，不再接收':hits.length>=3?'触发限频，每人每分钟 3 次':guardReply(data.text)
+      me.policy.hits=[...me.policy.hits.filter(h=>now()-h.at<60000).slice(-59),{peer:data.peer,at:now()}]
+      return {preview:{result}}
+    }
+    if(cmd.type==='rounds'){
+      check(Object.keys(data).every(k=>k==='texts'),'试派只支持虚构求助文本。')
+      return {preview:await (await import('./rounds.mjs')).replay(data.texts)}
+    }
+    if(cmd.type==='trial')return {preview:{checks:challenges.map(t=>guardReply(t))}}
+    if(cmd.type==='auto'){
+      configure(me,data)
+      audit(me,null,data.enabled?'本人已开启或调整自主接单':'本人已关闭自主接单')
+      if(data.enabled)for(const o of orders)plan.reconsider(o,me)
+    }else if(cmd.type==='privacy'){
+      check(Object.keys(data).length===2&&typeof data.dorm==='boolean'&&Array.isArray(data.blocked)&&data.blocked.length<=19&&
+        data.blocked.every(id=>who(id)&&id!==actor))
+      me.policy.dorm=data.dorm
+      me.policy.blocked=[...new Set(data.blocked)]
+      for(const o of orders){
+        if(!o.requester||!['invited','confirm','agreed'].includes(o.phase))continue
+        const next=structuredClone(o)
+        if((o.requester===actor&&!data.dorm&&routeFor(o.draft,actor,{...places,...o.addresses}).gender)||
+          (o.candidate&&blocked(who(o.requester),who(o.candidate)))){
+          exhaust(next,'隐私许可撤回，终止交接并解冻','revoked')
+          next.candidate=null
+          next.terms=null
+          next.group=null
+          next.confirmed=[]
+        }else if(o.phase==='invited'){
+          for(const id of o.invited){
+            if(canReply(o,id)&&blocked(who(o.requester),who(id))){
+              next.declined.push(id)
+              next.events.push(rejection(next,originalInvite(o,id),'agent','policy','邀请已失效'))
+            }
+          }
+          plan.expand(next)
+        }
+        commit(next,o)
+      }
+    }else if(cmd.type==='limits'){
+      check(Object.keys(data).length===2&&Number.isInteger(data.single)&&Number.isInteger(data.daily)&&
+        data.single>=1&&data.single<=100&&data.daily>=1&&data.daily<=1000,'单笔限额 1–100，每日 1–1000。')
+      me.limits={single:data.single,daily:data.daily}
+    }else if(cmd.type==='voice'){
+      check(styles.includes(data.trait))
+      me.trait=data.trait
+    }else if(cmd.type==='appeal'){
+      reviewCase(book,data,actor)
+      rescore()
+    }else if(cmd.type==='resolve')throw Error('仅限模拟人工复核员。')
+    if(['auto','privacy','limits','voice','appeal'].includes(cmd.type))
+      return remember(cmd,key,orders.find(o=>o.task===order.task))
     if(cmd.type==='profile_preview'){
       const person=people.find(p=>p.id===actor)
       const map={...places,...order.addresses}
@@ -281,6 +401,7 @@ export function createDemo(model) {
         const {text,source='mock'}=data
         check(Object.keys(data).every(k=>['text','source'].includes(k))&&typeof text==='string'&&text.trim()&&text.length<=240,'请用 240 字以内描述本人的修改。')
         check(source==='mock'||(source==='cloud'&&model.mode==='cloud'&&model.profile),'请使用本地识别。')
+        if(source==='cloud')safeText(text)
         const phrase=source==='cloud'?await model.profile(text,order.time):text
         changes=interpret(phrase,people,map)
       }
@@ -315,11 +436,11 @@ export function createDemo(model) {
     }
     if(cmd.type==='reset'){
       check(orders.length===1&&(!order.requester||actor===order.requester)&&
-        !['picked','delivered','review','done'].includes(order.phase),'已取餐或已结算，不能重置。')
+        !['picked','delivered','review','done','dispute','refunded'].includes(order.phase),'已取餐或已结算，不能重置。')
       return retire(order)
     }
     if(cmd.type==='next'){
-      check(order.phase==='done','请先完成本单互评。')
+      check(belongs(order,actor)&&['done','refunded'].includes(order.phase),'请先完成本单互评。')
       return retire(order)
     }
     if(cmd.type==='cancel'){
@@ -327,7 +448,7 @@ export function createDemo(model) {
       return retire(order)
     }
     if(cmd.type==='start'){
-      check(order.requester&&!orders.some(o=>o.requester===actor&&o.phase!=='done'),'已有自己的互助单，请先处理。')
+      check(order.requester&&orders.length<40&&!orders.some(o=>o.requester===actor&&['compose','draft'].includes(o.phase)),'请先处理已有草稿。')
       const next={...fresh(order.time,order.tables,order.addresses),requester:actor,balances:order.balances}
       if(cmd.data.copy){
         check(canReply(order,actor),'仅能从本人收到的有效邀请复制需求。')
@@ -368,15 +489,21 @@ export function createDemo(model) {
     try {
       // All group members must be available. Publish only after every transition succeeds.
       const drafts=new Map()
+      // For group rejections a new round can begin on several orders at once.
+      // An automatic reply on one must make its helper busy for the rest.
+      const pendingPlan=targets.length===1?plan:planner(people,agents,()=>orders.map(o=>drafts.get(o.task)??o),now)
       for(const target of targets){
         const draft=structuredClone(target)
-        await transition(draft,model,people,agents,actor,cmd,trip)
+        await transition(draft,model,people,actor,cmd,trip,{orders,journal,plan:pendingPlan,now})
         drafts.set(target.task,draft)
       }
+      for(const o of targets)post(journal,drafts.get(o.task),o.events.length)
       const current=drafts.get(order.task)
       orders=orders.map(o=>drafts.get(o.task)??(cmd.type==='receive'?{...o,balances:current.balances}:o))
       if(current.phase==='done'){
         const {task,requester,candidate,terms,ratings,events,group}=current
+        addRecord(book,{task,requester,candidate,at:now(),ok:true,given:ratings[requester].stars,received:ratings[candidate].stars})
+        rescore()
         history.unshift({task,requester,candidate,terms,ratings,groupSize:group?.length??1,
           events:events.filter(e=>['confirm','pickup','deliver','receive','transfer','rate'].includes(e.type)&&e.rev===current.rev)})
       }
@@ -393,9 +520,10 @@ export function createDemo(model) {
     const order=orders.find(o=>o.task===message?.contextId)
     if(!order?.requester||actors[order.requester]!==token||!person)return rpcError(id,-32602,'无效账号、收件人或任务。')
     try {
+      check(!['draft','unmatched'].includes(order.phase)&&!blocked(who(order.requester),person))
       validate(order.draft,order.time)
       return queryAgent(request,order,person)
     }catch{return rpcError(id,-32602,'请先补全有效的任务卡。')}
   }
-  return {read,send,openAccount,screen}
+  return {read,send,openAccount,screen,tick,reviews,resolve}
 }

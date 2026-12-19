@@ -1,3 +1,4 @@
+import {approved} from './approval.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
@@ -14,19 +15,19 @@ function setup(){
   const demo=createDemo(createModel())
   const state=()=>demo.read().order
   const act=(id,type,data={},patch={})=>demo.send(demo.read().actors[id],
-    {task:state().task,rev:state().rev,id:randomUUID(),type,data,...patch})
+    {task:state().task,rev:state().rev,id:randomUUID(),type,data:approved(type,data),...patch})
   return {act,state,demo}
 }
 
-test('邀请先到 19 个豚豚，每条消息只有一张筛选回执，未通过的豚豚绝不打扰主人',async()=>{
+test('首轮只到前三个豚豚，每条消息只有一张筛选回执，未通过的豚豚绝不打扰主人',async()=>{
   const {act,state}=setup()
   await act('Q','parse',{text})
   await act('Q','match',meal,{id:'push'})
   await act('Q','match',meal,{id:'push',rev:0})
   const {events,invited,confirmed,candidate}=state()
   const invites=events.filter(e=>e.type==='invite')
-  assert.equal(invites.length,19)
-  assert.equal(new Set(invites.map(e=>e.to)).size,19)
+  assert.equal(invites.length,3)
+  assert.equal(new Set(invites.map(e=>e.to)).size,3)
   assert.equal(new Set(events.map(e=>e.id)).size,events.length)
   for(const msg of invites){
     assert.equal(msg.from,'agent:Q')
@@ -44,9 +45,6 @@ test('邀请先到 19 个豚豚，每条消息只有一张筛选回执，未通�
     if(asked.length)assert.equal(asked[0].to,'owner:'+id)
     else await assert.rejects(act(id,'reply',{accept:true}))
   }
-  assert.equal(events.find(e=>e.from==='agent:A').data.code,'canteen')
-  assert.equal(events.find(e=>e.from==='agent:B').data.code,'dorm')
-  assert.equal(events.find(e=>e.from==='agent:G').data.code,'course')
   assert.equal(candidate,null)
   assert.deepEqual(confirmed,[])
   await assert.rejects(act('A','reject',{code:'owner'}))
@@ -63,11 +61,12 @@ test('01 不去一食堂，兼容别名，能去二食堂，仍可委托别人�
   for(const pickup of ['一食堂','1食堂','第一食堂','一食堂南门']){
     await act('D','match',{...meal,pickup})
     const o=state()
-    assert.equal(o.events.find(e=>e.rev===o.rev&&e.from==='agent:A').data.reason,'不去一食堂')
+    assert.ok(!o.events.some(e=>e.rev===o.rev&&e.to==='agent:A'))
     assert.ok(!o.invited.includes('A'))
     await act('D','edit')
   }
   await act('D','match',{...meal,pickup:'二食堂'})
+  while(!state().invited.includes('A')&&state().phase==='invited')for(const id of state().invited)await act(id,'reply',{accept:false})
   assert.ok(state().invited.includes('A'))
   await act('A','reply',{accept:true})
   await act('D','cancel')
@@ -90,6 +89,7 @@ test('主人可设置食堂和餐品；收紧规则立即退回待答复邀请�
   await assert.rejects(act('C','reply',{accept:true}))
   await act('D','edit')
   await act('D','match',meal)
+  while(!state().invited.includes('A')&&state().phase==='invited')for(const id of state().invited)await act(id,'reply',{accept:false})
   assert.ok(state().invited.includes('A'))
   assert.ok(!state().invited.includes('C'))
   await act('A','reply',{accept:true})
@@ -98,13 +98,13 @@ test('主人可设置食堂和餐品；收紧规则立即退回待答复邀请�
   assert.equal(demo.read().people[0].rules.blockedCanteens[0],'一食堂')
 })
 
-test('零人符合时仍有 19 个 reject，未接单、未扣分，无 ask_owner',async()=>{
+test('零人符合时不发送邀请，未接单、未扣分，无 ask_owner',async()=>{
   const {act,state}=setup()
   await act('A','parse',{text})
   await act('A','match',{...meal,deadline:'11:40'})
   assert.equal(state().phase,'unmatched')
-  assert.equal(state().events.filter(e=>e.type==='reject').length,19)
-  assert.ok(state().events.some(e=>e.type==='reject'&&e.data.code==='late'))
+  assert.equal(state().events.filter(e=>e.type==='reject').length,0)
+  assert.ok(state().events.find(e=>e.type==='match').data.excluded.late)
   assert.equal(state().events.filter(e=>e.type==='ask_owner').length,0)
   assert.equal(state().balances.A,100)
 })
@@ -125,15 +125,12 @@ test('A2A Agent Card 与 message/send 预检、正式回执重读、越权和过
   const post=(url,req,token=actor)=>fetch(url,{method:'POST',headers:{cookie,origin:base,
     'content-type':'application/json','x-demo-owner':token},body:JSON.stringify(req)})
   const send=async(type,data={},rev=0)=>(await (await post(base+'/api/demo/17',
-    {id:randomUUID(),type,task:order.task,rev,data})).json()).order
+    {id:randomUUID(),type,task:order.task,rev,data:approved(type,data)})).json()).order
   const draft=await send('parse',{text})
   const request=inviteRequest(invitation(draft,'A'))
   const rpc=async(req,token)=>(await post(card.url,req,token)).json()
   const reply=await rpc(request)
-  assert.equal(reply.result.role,'agent')
-  assert.equal(reply.result.parts[0].data.type,'reject')
-  assert.equal(reply.result.parts[0].data.data.code,'canteen')
-  assert.equal((await rpc(inviteRequest(invitation(draft,'I')))).result.parts[0].data.type,'eligible')
+  assert.equal(reply.error.code,-32602)
   assert.equal((await get('17')).order.phase,'draft')
   assert.equal((await get('09')).order.draft,null)
   assert.equal((await rpc(request,(await get('01')).actor)).error.code,-32602)
@@ -141,10 +138,10 @@ test('A2A Agent Card 与 message/send 预检、正式回执重读、越权和过
   assert.equal((await post(card.url,request,'wrong')).status,403)
   const o=await send('match',meal)
   assert.equal((await rpc(request)).error.code,-32602)
-  const invite=o.events.find(e=>e.type==='invite'&&e.to==='agent:A')
+  const invite=o.events.find(e=>e.type==='invite'&&e.to==='agent:I')
   const issued=inviteRequest(invite)
   const result=await rpc(issued)
-  assert.deepEqual(result.result.parts[0].data,o.events.find(e=>e.type==='reject'&&e.data.replyTo===invite.id))
+  assert.deepEqual(result.result.parts[0].data,o.events.find(e=>e.type==='eligible'&&e.data.replyTo===invite.id))
   assert.deepEqual(await rpc(issued),result)
   const rejected=await get('01')
   assert.equal(rejected.order.draft,null)

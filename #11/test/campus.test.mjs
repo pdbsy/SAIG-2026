@@ -1,3 +1,4 @@
+import {approved} from './approval.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { places, locate, distance, resolvePlace, validateSchedules, deliveryRoute, dorm, profile } from '../public/campus.js'
@@ -12,7 +13,7 @@ function setup(){
   const demo=createDemo(createModel())
   const read=()=>demo.read().order
   const act=(who,type,data={},extra={})=>demo.send(demo.read().actors[who],
-    {id:randomUUID(),type,data,rev:read().rev,task:read().task,...extra})
+    {id:randomUUID(),type,data:approved(type,data),rev:read().rev,task:read().task,...extra})
   const draft=()=>act('A','parse',{text:'帮我带饭'})
   return {read,act,draft,people:demo.read().people}
 }
@@ -44,7 +45,7 @@ test('导入单人课表只在上课区间内标记有课，拒绝重叠及无�
     assert.throws(()=>validateSchedules(bad))
   }
 })
-test('自动推送所有且仅符合条件的人，默认女宿、公共教学楼、男宿分别核验',async()=>{
+test('只联系符合条件的前三位，默认女宿、公共教学楼、男宿分别核验',async()=>{
   for(const [who,place] of [['A','女宿3栋'],['A','二教'],['B','4栋西门']]){
     const {read,act,people}=setup()
     await act(who,'parse',{text:'帮我带饭'})
@@ -55,11 +56,11 @@ test('自动推送所有且仅符合条件的人，默认女宿、公共教学�
     const expect=people.filter(p=>p.id!==who && (place==='二教'||profile(p.id).gender===profile(who).gender) &&
       !scheduleFor(p.id,{}).some(c=>c.start<'12:00'&&c.end>'11:30')).map(p=>p.id)
     assert.ok(expect.length>=2)
-    assert.deepEqual([...o.invited].sort(),expect)
+    assert.deepEqual(o.invited,dispatchPlan(o.draft,people,who,o.time,{}).matches.slice(0,3).map(m=>m.id))
     const counts=o.events.find(e=>e.type==='match').data.excluded
-    assert.equal(Object.values(counts).reduce((sum,n)=>sum+n,0)+o.invited.length,19)
-    assert.deepEqual(o.events.filter(e=>e.type==='invite').map(e=>e.to).sort(),people.filter(p=>p.id!==who).map(p=>'agent:'+p.id))
-    assert.deepEqual(o.events.filter(e=>e.type==='ask_owner').map(e=>e.to).sort(),expect.map(id=>'owner:'+id))
+    assert.equal(Object.values(counts).reduce((sum,n)=>sum+n,0)+o.events.find(e=>e.type==='match').data.pool,19)
+    assert.deepEqual(o.events.filter(e=>e.type==='invite').map(e=>e.to).sort(),o.invited.map(id=>'agent:'+id).sort())
+    assert.deepEqual(o.events.filter(e=>e.type==='ask_owner').map(e=>e.to).sort(),o.invited.map(id=>'owner:'+id).sort())
     assert.ok(o.matches.every(m=>m.distance===distance(locate(m.id,o.time,scheduleFor(m.id,{})).spot,'F1')))
     await assert.rejects(act(who,'choose',{candidate:'C'}))
     const ineligible=people.find(p=>p.id!==who&&!expect.includes(p.id))
@@ -86,7 +87,7 @@ test('课表导入原子生效，当前及途中有课都不推送，发单后�
   await act('D','campus',{tables:null})
   await draft()
   await act('A','match',meal)
-  assert.ok(read().invited.includes('C')&&read().invited.includes('D'))
+  assert.ok(read().invited.includes('C')&&read().invited.length===3)
 })
 test('同一批同意只成功一个，拒接不触发补发，全部拒接结束',async()=>{
   const {act,read,draft}=setup()
@@ -97,7 +98,7 @@ test('同一批同意只成功一个，拒接不触发补发，全部拒接结�
   await act(ids[0],'reply',{accept:false})
   assert.equal(read().rev,rev)
   await assert.rejects(act(ids[0],'reply',{accept:true}))
-  assert.equal(read().events.filter(e=>e.type==='invite').length,19)
+  assert.equal(read().events.filter(e=>e.type==='invite').length,3)
   assert.equal(read().events.filter(e=>e.type==='ask_owner').length,ids.length)
   assert.equal(read().events.filter(e=>e.type==='reject'&&e.data.source==='owner').length,1)
   const replies=await Promise.allSettled(ids.slice(1).map(id=>act(id,'reply',{accept:true})))
@@ -106,7 +107,7 @@ test('同一批同意只成功一个，拒接不触发补发，全部拒接结�
   assert.equal(read().events.filter(e=>e.type==='propose').length,1)
   await act('A','edit')
   await act('A','match',meal)
-  for(const id of read().invited) await act(id,'reply',{accept:false})
+  while(read().phase==='invited')for(const id of read().invited) await act(id,'reply',{accept:false})
   assert.equal(read().phase,'unmatched')
   assert.ok(Object.values(read().balances).every(v=>v===100))
 })
@@ -135,6 +136,7 @@ test('仅首位接单人收到本人路线，接单不产生授权，撤单与�
   assert.equal(deliveryRoute(read(),'C'),null)
   await act('A','campus',{time:'12:00'})
   await act('A','match',{...meal,deadline:'12:35',place:'二教西门'})
+  while(!read().invited.includes('C')&&read().phase==='invited')for(const id of read().invited)await act(id,'reply',{accept:false})
   await act('C','reply',{accept:true})
   const second=deliveryRoute(read(),'C')
   assert.equal(second.legs[0].metres,0)
@@ -156,6 +158,7 @@ test('路线中三站都可以来自虚拟导入地址，门口名称原样保�
   await act('C','campus',{addresses,tables:{'03':[{...course,place:'实践楼',end:'11:25'}]}})
   await draft()
   await act('A','match',{...meal,pickup:'湖畔食堂',place:'图书馆北门'})
+  while(!read().invited.includes('C')&&read().phase==='invited')for(const id of read().invited)await act(id,'reply',{accept:false})
   await act('C','reply',{accept:true})
   const route=deliveryRoute(read(),'C')
   assert.deepEqual(route.stops.map(p=>p.name),['实践楼','湖畔食堂','图书馆北门'])

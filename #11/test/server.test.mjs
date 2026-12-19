@@ -1,3 +1,4 @@
+import {approved} from './approval.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -28,7 +29,7 @@ test('云端仅按明确选择拆单，原话进模型，六字段出模型，�
   const {actor,order}=await res.json()
   const send=async(id,type,data)=>{
     const reply=await fetch(url,{method:'POST',headers:{origin:base,cookie,'x-demo-owner':actor,'content-type':'application/json'},
-      body:JSON.stringify({id,task:order.task,rev:0,type,data})})
+      body:JSON.stringify({id,task:order.task,rev:0,type,data:approved(type,data)})})
     const result=await reply.json()
     assert.doesNotMatch(JSON.stringify(result),/test-placeholder/)
     assert.equal(reply.status,200,result.error)
@@ -46,9 +47,11 @@ test('云端仅按明确选择拆单，原话进模型，六字段出模型，�
   assert.deepEqual((await parse()).draft,expected)
   const pushed=await send('m','match',expected)
   assert.equal(pushed.phase,'invited')
-  for(const [route,id] of [['02','B'],['03','C'],['04','D'],['07','G']]){
+  assert.equal(pushed.invited.length,3)
+  for(const id of 'BCDEFGHIJKLMNOPQRST'){
+    const route=String(id.charCodeAt(0)-64).padStart(2,'0')
     const {order:inbox}=await (await fetch(base+'/api/demo/'+route,{headers:{cookie}})).json()
-    if(['B','G'].includes(id)){
+    if(!pushed.invited.includes(id)){
       assert.equal(inbox.draft,null)
       assert.deepEqual(inbox.events,[])
       assert.equal(inbox.text,'')
@@ -142,7 +145,7 @@ test('20 个账号地址共用演示订单，每页仅发放本人的操作凭�
   const submit=actor=>fetch(base+'/api/demo/20',{method:'POST',headers:{'content-type':'application/json',cookie,origin:base,'x-demo-owner':actor},body:JSON.stringify(req)})
   assert.equal((await submit(initial.actor)).status,400)
   assert.equal((await submit(last.actor)).status,200)
-  assert.equal((await (await fetch(base+'/api/demo/01',{headers:{cookie}})).json()).order.requester,'T')
+  assert.equal((await (await fetch(base+'/api/demo/01',{headers:{cookie}})).json()).order.requester,null)
   assert.equal((await fetch(base+'/21')).status,404)
 })
 test('地图独立入口直接载入网页，不占用账号编号',async t=>{
@@ -180,7 +183,7 @@ test('课表只由会话本人读取，其他角色、批量导入和重置都�
   let seq=0
   const send=async(n,actor,order,type,data={},status=200)=>{
     const res=await fetch(url(n),{method:'POST',headers:{cookie,origin:base,'content-type':'application/json','X-Demo-Owner':actor},
-      body:JSON.stringify({task:order.task,rev:order.rev,id:'p'+(++seq),type,data})})
+      body:JSON.stringify({task:order.task,rev:order.rev,id:'p'+(++seq),type,data:approved(type,data)})})
     const result=await res.json()
     assert.equal(res.status,status,result.error)
     verifyClean(result)
@@ -198,18 +201,19 @@ test('课表只由会话本人读取，其他角色、批量导入和重置都�
       body:JSON.stringify(inviteRequest(event))})
     const rpc=await res.json()
     verifyClean(rpc)
-    return rpc.result.parts[0].data
+    return rpc.error??rpc.result.parts[0].data
   }
-  assert.equal((await poll(invitation(draft,'C'))).data.code,'unavailable')
-  assert.deepEqual(Object.keys((await poll(invitation(draft,'I'))).data.match),['id','eta'])
+  assert.equal((await poll(invitation(draft,'C'))).code,-32602)
   const sent=await send('01',peer.actor,draft,'match',draft.draft)
   assert.ok(!sent.invited.includes('C'))
-  assert.ok(sent.matches.length&&sent.matches.every(m=>Object.keys(m).length===2))
-  const invite=sent.events.find(e=>e.type==='invite'&&e.to==='agent:C')
-  assert.equal((await poll(invite)).data.code,'unavailable')
+  assert.ok(sent.matches.length&&sent.matches.every(m=>Object.keys(m).length===3))
+  assert.ok(!sent.events.find(e=>e.type==='invite'&&e.to==='agent:C'))
+  const invite=sent.events.find(e=>e.type==='invite'&&e.to==='agent:I')
+  assert.deepEqual(Object.keys((await poll(invite)).data.match),['id','eta'])
   const other=await get('20')
-  const copy=await send('20',other.actor,sent,'start',{copy:true})
-  await send('20',other.actor,copy,'match',copy.draft)
+  const second=await send('20',other.actor,sent,'start',{})
+  const copy=await send('20',other.actor,second,'parse',{text:'带一份饭'})
+  await send('20',other.actor,copy,'match',sent.draft)
   const helper=await get('09')
   assert.equal(helper.others.length,1)
   verifyClean(helper)
@@ -246,7 +250,7 @@ test('多订单只返回各自收件箱，合接后历史和积分按本人隔�
   let seq=0
   const send=async(n,o,type,data={},status=200)=>{
     const res=await fetch(url(n),{method:'POST',headers:{cookie,origin:base,'content-type':'application/json','x-demo-owner':tokens[n]},
-      body:JSON.stringify({task:o.task,rev:o.rev,type,data,id:'m'+(++seq)})})
+      body:JSON.stringify({task:o.task,rev:o.rev,type,data:approved(type,data),id:'m'+(++seq)})})
     const result=await res.json()
     assert.equal(res.status,status,result.error)
     return result.order
@@ -278,5 +282,6 @@ test('多订单只返回各自收件箱，合接后历史和积分按本人隔�
   assert.deepEqual(await (await history('20')).json(),[])
   assert.equal((await (await history('03')).json())[0].task,a.task)
   assert.equal((await get('03')).historyCount,1)
-  assert.equal((await get('20')).order.balances.C,115)
+  assert.equal((await get('20')).order.balances.C,undefined)
+  assert.equal((await get('03')).order.balances.C,115)
 })

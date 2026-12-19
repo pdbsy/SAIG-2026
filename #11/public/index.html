@@ -6,10 +6,15 @@
   <meta name="theme-color" content="#f5f8f6">
   <title>豚豚互助 · 校园带饭</title>
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/console.css">
   <script type="module" src="/app.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" class="icons" aria-hidden="true">
+    <symbol id="bolt" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
     <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
     <symbol id="refresh" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></symbol>
     <symbol id="log" viewBox="0 0 24 24"><path d="M4 17V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-6 4zM8 8h8m-8 4h5"/></symbol>
@@ -32,22 +37,26 @@
       <span class="mode" id="mode">连接中</span>
       <button data-do="log" aria-label="消息记录"><svg class="icon"><use href="#log"/></svg><span>消息记录</span></button>
       <button data-do="reset" aria-label="重新演示"><svg class="icon"><use href="#refresh"/></svg><span>重新演示</span></button>
-    </div>
+    <saig-appearance data-saig-switch></saig-appearance></div>
   </nav></header>
-  <main class="wrap">
+  <div class="shell wrap">
+  <button id="drawer" aria-expanded="false" aria-controls="rail">☰　我的控制台</button>
+  <aside id="rail" class="panel" aria-label="我的控制台"></aside>
+  <main tabindex="-1">
+    <section id="console" class="panel" hidden></section>
     <a id="incoming" class="to-map" href="/01" data-order-link hidden></a>
     <div id="order-view">
     <section class="banner">
       <div class="weekday"><svg class="icon"><use href="#sun"/></svg> 12 月 18 日 <b>11:30</b><i></i>模拟校园</div>
       <h1>豚豚，帮我带饭<span>！</span></h1>
-      <p>豚豚先核对接单规则，合适再问主人。</p>
+      <p>先核对规则，每轮最多问 3 位同学。</p>
     </section>
     <div class="layout">
       <div class="order-column">
         <section class="panel" id="work" aria-label="互助单">
           <div id="account" class="account-strip"></div>
           <div id="task-switch" hidden></div>
-          <ol id="steps"></ol>
+          <ol id="steps" aria-label="订单进度"></ol>
           <div id="stage" aria-live="polite">正在连接豚豚…</div>
         </section>
         <section class="panel" id="side" aria-label="在线同学"></section>
@@ -76,8 +85,8 @@
     </div>
     </div>
     <section id="campus" aria-label="地图与课表" hidden></section>
-    <footer><svg class="icon"><use href="#shield"/></svg>仅限虚拟同学与虚拟积分，单笔上限 50 积分，不涉及真实支付</footer>
-  </main>
+    <footer><svg class="icon"><use href="#shield"/></svg>仅限虚拟同学与虚拟积分，单笔默认 50 积分，不涉及真实支付</footer>
+  </main></div>
   <dialog id="popup" aria-labelledby="dialog-title"></dialog>
   <div id="notice" role="alert" hidden></div>
 </body>

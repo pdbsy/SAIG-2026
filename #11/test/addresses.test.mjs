@@ -1,3 +1,4 @@
+import {approved} from './approval.mjs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
@@ -14,7 +15,7 @@ const school={name:'实验楼',type:'教学楼',x:580,y:220}
 function setup(){
   const demo=createDemo(createModel())
   const read=()=>demo.read().order
-  const act=(type,data={},actor='A')=>demo.send(demo.read().actors[actor],{id:randomUUID(),task:read().task,rev:read().rev,type,data})
+  const act=(type,data={},actor='A')=>demo.send(demo.read().actors[actor],{id:randomUUID(),task:read().task,rev:read().rev,type,data:approved(type,data)})
   return {read,act}
 }
 test('JSON、带引号的 CSV 与中文表头均可导入，定位、测距和课表使用同一组点',()=>{

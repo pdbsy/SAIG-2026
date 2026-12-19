@@ -1,7 +1,9 @@
 // Timetables stay on the server. The browser only receives its own rows.
-import {places,number,locate,routeFor,foodKind,simDate,resolvePlace,dorm,distance,
+import {setHome,places,number,locate,routeFor,foodKind,simDate,resolvePlace,dorm,distance,
   walkingSpeed,walkMinutes,pickupMinutes,mins,arrival} from './public/campus.js'
 
+// Building assignments are only installed on the server. Clients get their own.
+for(const [i,building] of [3,4,2,1,5,6,3,4,2,5,6,1,4,3,5,2,1,6,4,3].entries())setHome(String.fromCharCode(65+i),building)
 const subjects=['高等数学','大学英语','程序设计','大学物理','线性代数','数字媒体','设计基础','经济学']
 const defaults=Array.from({length:20},(_,i)=>{
   const lesson=(start,end,j)=>({start,end,course:subjects[(i+j)%subjects.length],place:(i+j)%2?'二教':'一教'})
@@ -55,6 +57,10 @@ export function assessInvitation(fields,p,requester,time,tables,map=places){
     food_kind:kind,preferred,onWay,score:Math.round(score*10)/10}}
 }
 export const rankMatches=(a,b)=>b.score-a.score||a.distance-b.distance||a.id.localeCompare(b.id)
+// An invitation may explain relevance, never another owner's score or timetable.
+export function explainMatch(m) {
+  return (m.distance<=200?'取餐较近':'路程可行')+' · 时段合适 · '+(m.preferred?'意愿较高':'愿意接此类')+' · 已计信用'
+}
 // Draft preview only. Eligibility of other accounts is decided by their agents.
 export function dispatchPlan(fields,people,requester,time,tables,map=places) {
   const route=routeFor(fields,requester,map)
