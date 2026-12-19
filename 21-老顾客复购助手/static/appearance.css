@@ -1,0 +1,236 @@
+/* A single native radio group. Controls are isolated from order and review forms. */
+@media screen {
+  html[data-saig-tone] saig-appearance[data-saig-switch] {
+    display:inline-flex; flex:0 0 auto!important; align-items:stretch; box-sizing:border-box;
+    width:138px!important; min-width:138px!important; max-width:138px!important;
+    height:46px!important; min-height:46px!important; padding:0!important;
+    border:1px solid var(--af-border-control); border-radius:7px!important;
+    color:var(--af-text); background:var(--af-surface) padding-box;
+    border-image:var(--af-journal-frame-panel-control) 24 / 14px / 3px stretch;
+    vertical-align:middle; isolation:isolate; font-family:var(--af-font-body);
+    position:relative; margin-block:0; box-shadow:none; line-height:1;
+  }
+  html[data-saig-tone] saig-appearance[data-saig-switch]:focus-within{outline:none}
+}
+@media print{
+  html saig-appearance[data-saig-switch], .saig-guide-switch {display:none!important}
+  :root {color-scheme:light!important}
+}
+
+/* AF Crayon Hand 0.5. See AF-Crayon-NOTICE.txt and OFL-Xiaolai.txt. */
+@font-face{font-family:"AF Crayon Hand";font-style:normal;font-weight:400;font-display:swap;src:url("af-crayon-hand.woff2") format("woff2")}
+@font-face{font-family:"AF Crayon Latin";font-style:normal;font-weight:400;font-display:swap;src:url("af-crayon-hand.woff2") format("woff2");unicode-range:U+0000-024F,U+2000-206F,U+20A0-20CF}
+@media screen {
+  :root {
+    --af-canvas:#f7f7f7; --af-surface:#fff; --af-surface-subtle:#f0f0f0; --af-surface-hover:#e8e8e8;
+    --af-text:#242424; --af-text-secondary:#606060; --af-border:#d4d4d4; --af-border-control:#858585;
+    --af-primary:#303030; --af-primary-hover:#151515; --af-on-primary:#fff;
+    --af-selected:#eaeaea; --af-selected-text:#151515;
+    --af-font-body:"AF Crayon Latin","AF Crayon Hand","Segoe Print","Bradley Hand","Kaiti SC",STKaiti,"PingFang SC","Microsoft YaHei",sans-serif;
+    --af-font-display:var(--af-font-body); --af-font-data:var(--af-font-body);
+    --af-size-page-title:32px; --af-leading-page-title:42px; --af-size-section-title:22px; --af-leading-section-title:32px;
+    --af-size-body:16px; --af-leading-body:24px; --af-size-ui:16px; --af-leading-ui:24px; --af-size-meta:14px; --af-leading-meta:20px;
+    --af-radius-panel:12px; --af-radius-control:6px; --af-radius-segment:3px;
+    --af-space-2:8px; --af-space-4:16px; --af-space-6:24px; --af-line-control:1px; --af-line-subtle:.5px;
+    --af-journal-frame-panel-control:url("af-frame.svg"); --af-rule:url("af-rule.svg");
+    --saig-control-bg:var(--af-surface); --saig-control-fg:var(--af-text); --saig-control-edge:var(--af-border-control);
+    color-scheme:light;
+  }
+  :root[data-saig-tone="dark"] {
+    color-scheme:dark;
+    --af-canvas:#151515; --af-surface:#202020; --af-surface-subtle:#2b2b2b; --af-surface-hover:#383838;
+    --af-text:#f2f2f2; --af-text-secondary:#c2c2c2; --af-border:#505050; --af-border-control:#989898;
+    --af-primary:#ededed; --af-primary-hover:#fff; --af-on-primary:#171717; --af-selected:#414141; --af-selected-text:#fff;
+  }
+  html[data-saig-tone], html[data-saig-tone] body {
+    font-family:var(--af-font-body); font-kerning:normal; color:var(--af-text); background-color:var(--af-canvas);
+  }
+  :where(html[data-saig-tone]) :where(input,textarea,select,option,dialog){background-color:var(--af-surface); color:var(--af-text)}
+  :where(html[data-saig-tone]) :where(button,a){color:inherit}
+  html[data-saig-tone] :where(input,textarea)::placeholder{color:var(--af-text-secondary);opacity:1}
+  html[data-saig-tone] :where(button,a,input,textarea,select,summary,[tabindex]):focus-visible,
+  html[data-saig-tone] summary:focus-visible{outline:2px solid var(--af-text);outline-offset:3px}
+  html[data-saig-tone] :where(button,select,input,textarea){accent-color:var(--af-primary)}
+  html[data-saig-tone] :where(time,td,output,.amount,.price,.number){font-variant-numeric:tabular-nums}
+  html[data-saig-tone] :where(h1,h2,h3,h4){letter-spacing:normal;text-wrap:pretty}
+  html[data-saig-tone] :where(button,select,textarea,input:not([type=radio],[type=checkbox],[type=range]),saig-appearance){border-radius:6px}
+  html[data-saig-tone] :where(hr){height:5px;background:var(--af-rule) center / 100% 5px no-repeat;border:0}
+  .saig-guide-switch{display:flex;justify-content:flex-end;margin-bottom:10px}
+  @media(forced-colors:active) {
+    html[data-saig-tone] :is(button,select,input,textarea,dialog,saig-appearance,section,article,aside,[role=tab]){border-image:none!important;border-color:CanvasText!important}
+    html[data-saig-tone] :focus-visible{outline:2px solid Highlight!important}
+  }
+}
+@media print{.saig-guide-switch{display:none!important}}
+
+@media screen {
+:root:where([data-saig-tone]){font-family:var(--af-font-body);color:var(--af-text);background:var(--af-canvas)}
+:where(html[data-saig-tone]) button,:where(html[data-saig-tone]) input,:where(html[data-saig-tone]) select{color:inherit;accent-color:var(--af-text)}
+:where(html[data-saig-tone]) button{background:transparent}
+:where(html[data-saig-tone]) :focus-visible{outline:3px solid var(--af-border-control)}
+:where(html[data-saig-tone]) a{color:var(--af-text)}
+:where(html[data-saig-tone]) h1{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) p,:where(html[data-saig-tone]) small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) header{background:var(--af-surface);border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .brand strong,:where(html[data-saig-tone]) .seal{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .seal{color:var(--af-on-primary);background:var(--af-primary);outline:1px solid var(--af-border)}
+:where(html[data-saig-tone]) nav{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) nav button{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) nav button[aria-pressed=true],:where(html[data-saig-tone]) .navy{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) #reset{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .demo{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .demo span{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .demo span:before{background:var(--af-primary)}
+:where(html[data-saig-tone]) #members label{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .personal .tools{color:var(--af-text)}
+:where(html[data-saig-tone]) #feedback{border:1px solid var(--af-border);background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #feedback.error{background:var(--af-surface-subtle);color:var(--af-text);border-color:var(--af-border)}
+:where(html[data-saig-tone]) .panel{background:var(--af-surface);border:1px solid var(--af-border);box-shadow:none}
+:where(html[data-saig-tone]) .badge{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .green{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .gold{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .wallet,:where(html[data-saig-tone]) .rate{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .wallet:before,:where(html[data-saig-tone]) .rate:before{background:repeating-radial-gradient(circle at 95% 100%,transparent 0 16px,color-mix(in srgb,var(--af-text) 7.06%,transparent) 17px 18px)}
+:where(html[data-saig-tone]) .card-brand{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .card-brand span{font-family:var(--af-font-body);color:var(--af-on-primary);border:1px solid color-mix(in srgb,var(--af-border) 53.33%,transparent)}
+:where(html[data-saig-tone]) .wallet h2{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .wallet p{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .balance{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .balance strong{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .primary{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .primary:disabled,:where(html[data-saig-tone]) .navy:disabled,:where(html[data-saig-tone]) .outline:disabled{background:var(--af-surface-subtle);color:var(--af-text-secondary);border-color:var(--af-border)}
+:where(html[data-saig-tone]) .outline{border-color:var(--af-border);color:var(--af-text)}
+:where(html[data-saig-tone]) .link{color:var(--af-text)}
+:where(html[data-saig-tone]) .withdraw{color:var(--af-text-secondary);border:1px solid var(--af-border);background:var(--af-surface)}
+:where(html[data-saig-tone]) .channel{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .channel:last-child{border-bottom:none}
+:where(html[data-saig-tone]) .notice{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .notice p{color:var(--af-text)}
+:where(html[data-saig-tone]) input:not([type=radio]),:where(html[data-saig-tone]) select{color:var(--af-text);border:1px solid var(--af-border);background:var(--af-surface)}
+:where(html[data-saig-tone]) #quote,:where(html[data-saig-tone]) .receipt{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]) #quote.warning{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]) .checks{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .receipt p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .ticket{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]) .face small{color:inherit}
+:where(html[data-saig-tone]) .ticket-copy{border-left:1px dashed var(--af-border-control)}
+:where(html[data-saig-tone]) .ticket p{color:inherit}
+:where(html[data-saig-tone]) .ticket.used,:where(html[data-saig-tone]) .ticket.expired{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .ticket.used .badge,:where(html[data-saig-tone]) .ticket.expired .badge{background:var(--af-selected)}
+:where(html[data-saig-tone]) .history{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .history .line{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .history strong{color:var(--af-text)}
+:where(html[data-saig-tone]) .reminder-row{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .rate span{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .rate strong{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) th,:where(html[data-saig-tone]) td,:where(html[data-saig-tone]) .log{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]) th{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) tr:last-child td,:where(html[data-saig-tone]) .log:last-child{border-bottom:none}
+:where(html[data-saig-tone]) .log .blocked{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .log span:nth-child(3){color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) footer{color:var(--af-text-secondary)}
+}
+@media screen {
+:where(html[data-saig-tone]):has(.saig-guide-switch) body{background:var(--af-canvas);color:var(--af-text);font-family:var(--af-font-body)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) main{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) header{border-bottom:2px solid var(--af-border-control)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) header strong{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) button{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) h1{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) h2 span{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) p,:where(html[data-saig-tone]):has(.saig-guide-switch) li{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) b{color:var(--af-text)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) aside{background:var(--af-surface-subtle);border-left:3px solid var(--af-border-control)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) footer{border-top:1px solid var(--af-border)}
+:root:where([data-saig-tone]):has(.saig-guide-switch){font-family:var(--af-font-body);color:var(--af-text);background:var(--af-canvas)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) button,:where(html[data-saig-tone]):has(.saig-guide-switch) input,:where(html[data-saig-tone]):has(.saig-guide-switch) select{color:inherit;accent-color:var(--af-text)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) button{background:transparent}
+:where(html[data-saig-tone]):has(.saig-guide-switch) :focus-visible{outline:3px solid var(--af-border-control)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) a{color:var(--af-text)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) h1{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) p,:where(html[data-saig-tone]):has(.saig-guide-switch) small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) header{background:var(--af-surface);border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .brand strong,:where(html[data-saig-tone]):has(.saig-guide-switch) .seal{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .seal{color:var(--af-on-primary);background:var(--af-primary);outline:1px solid var(--af-border)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) nav{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) nav button{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) nav button[aria-pressed=true],:where(html[data-saig-tone]):has(.saig-guide-switch) .navy{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) #reset{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .demo{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .demo span{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .demo span:before{background:var(--af-primary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) #members label{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .personal .tools{color:var(--af-text)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) #feedback{border:1px solid var(--af-border);background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) #feedback.error{background:var(--af-surface-subtle);color:var(--af-text);border-color:var(--af-border)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .panel{background:var(--af-surface);border:1px solid var(--af-border);box-shadow:none}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .badge{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .green{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .gold{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .wallet,:where(html[data-saig-tone]):has(.saig-guide-switch) .rate{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .wallet:before,:where(html[data-saig-tone]):has(.saig-guide-switch) .rate:before{background:repeating-radial-gradient(circle at 95% 100%,transparent 0 16px,color-mix(in srgb,var(--af-text) 7.06%,transparent) 17px 18px)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .card-brand{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .card-brand span{font-family:var(--af-font-body);color:var(--af-on-primary);border:1px solid color-mix(in srgb,var(--af-border) 53.33%,transparent)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .wallet h2{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .wallet p{color:var(--af-on-primary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .balance{color:var(--af-on-primary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .balance strong{color:var(--af-on-primary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .primary{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .primary:disabled,:where(html[data-saig-tone]):has(.saig-guide-switch) .navy:disabled,:where(html[data-saig-tone]):has(.saig-guide-switch) .outline:disabled{background:var(--af-surface-subtle);color:var(--af-text-secondary);border-color:var(--af-border)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .outline{border-color:var(--af-border);color:var(--af-text)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .link{color:var(--af-text)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .withdraw{color:var(--af-text-secondary);border:1px solid var(--af-border);background:var(--af-surface)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .channel{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .channel:last-child{border-bottom:none}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .notice{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .notice p{color:var(--af-text)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) input:not([type=radio]),:where(html[data-saig-tone]):has(.saig-guide-switch) select{color:var(--af-text);border:1px solid var(--af-border);background:var(--af-surface)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) #quote,:where(html[data-saig-tone]):has(.saig-guide-switch) .receipt{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) #quote.warning{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .checks{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .receipt p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .ticket{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .face small{color:inherit}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .ticket-copy{border-left:1px dashed var(--af-border-control)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .ticket p{color:inherit}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .ticket.used,:where(html[data-saig-tone]):has(.saig-guide-switch) .ticket.expired{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .ticket.used .badge,:where(html[data-saig-tone]):has(.saig-guide-switch) .ticket.expired .badge{background:var(--af-selected)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .history{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .history .line{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .history strong{color:var(--af-text)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .reminder-row{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .rate span{color:var(--af-on-primary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .rate strong{color:var(--af-on-primary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) th,:where(html[data-saig-tone]):has(.saig-guide-switch) td,:where(html[data-saig-tone]):has(.saig-guide-switch) .log{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) th{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) tr:last-child td,:where(html[data-saig-tone]):has(.saig-guide-switch) .log:last-child{border-bottom:none}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .log .blocked{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) .log span:nth-child(3){color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has(.saig-guide-switch) footer{color:var(--af-text-secondary)}
+@media screen{
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] body{font-family:var(--af-font-body)}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] h1{font-family:var(--af-font-body)}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] h2{font-family:var(--af-font-body)}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] :is(.badge,.ticket .badge,.ticket.used .badge,.ticket.expired .badge){background:none}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] header{background:none}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] .seal{font-family:var(--af-font-body)}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] .brand strong{font-family:var(--af-font-body)}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] nav{background:none}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] :is(nav button,.customer-row)[aria-pressed=true]::before{background:currentColor}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] :is(.panel,.rate,.wallet){background:none;box-shadow:none}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] .customer-row small{color:inherit}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] #purchase-form input[aria-invalid=true]{box-shadow:inset 0 0 0 1px var(--af-text)}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] :is(#quote,.receipt){background:none}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] :is(#quote,.receipt) .line b{font-family:var(--af-font-body)}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] :is(.ticket,.ticket.used,.ticket.expired){background:none}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] .ticket + .ticket{border-top:none}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] .face strong{font-family:var(--af-font-body)}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] .card-brand{font-family:var(--af-font-body)}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] .card-brand span{font-family:var(--af-font-body)}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] .wallet h2{font-family:var(--af-font-body)}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] .balance strong{color:inherit;font-family:var(--af-font-body)}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] .notice{background:none}
+html:where([data-saig-tone]):has(.saig-guide-switch)[data-saig-tone] .guide header strong{font-family:var(--af-font-body)}
+}
+}
