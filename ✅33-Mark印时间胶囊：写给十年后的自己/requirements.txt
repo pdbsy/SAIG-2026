@@ -1,0 +1,2 @@
+# CPython >= 3.11. Base application: standard library only.
+# Optional model runtimes are isolated. See README.md.

@@ -14,16 +14,11 @@
 <body class="home-page">
 <header class="top">
   <a class="brand" href="/" aria-label="十年之后首页"><span class="mark">十</span><span>十年之后<small>MARK印 · 时间胶囊</small></span></a>
-  <a class="archive-link" href="/archive">
+  <a class="archive-link" href="/retrieve">
     <svg width="23" height="23" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3 5Q12 4 23 5L23 21L3 21ZM3 6L13 14L23 6M3 21L10 12M16 12L23 21"/>
-    </svg>我的信件
+    </svg>取信官网
   </a>
-  <div class="session">
-    <label for="identity">演示身份</label>
-    <select id="identity"><option value="">未登录</option><option value="A">本人 A</option><option value="B">他人 B</option></select>
-    <span class="local-tag"><span></span> 本机演示</span>
-  </div>
   <saig-appearance data-saig-switch></saig-appearance>
 </header>
 <main>
@@ -57,25 +52,48 @@
   <div class="global-status" id="globalStatus" role="status" hidden></div>
   <section id="archive" aria-labelledby="title" hidden>
     <div class="archive-toolbar">
-      <h2 id="archiveCount">信件目录</h2>
+      <h2 id="archiveCount">封存记录</h2>
       <button id="reloadArchive" class="text-button">刷新列表</button>
     </div>
-    <p id="archiveStatus" role="status">正在核对身份…</p>
-    <button id="enterArchive" class="primary" hidden>以本人 A 进入</button>
+    <form class="work-filters" id="archiveFilters">
+      <label>短编号开头<input id="archiveNumber" type="search" maxlength="8" pattern="[a-fA-F0-9]{1,8}" placeholder="最多 8 位" autocomplete="off"></label>
+      <label>启封状态<select id="archiveState"><option value="all">全部</option><option value="sealed">密封中</option><option value="ready">已到期</option></select></label>
+      <button type="submit">查询</button><button type="reset">清空筛选</button>
+    </form>
+    <p id="archiveStatus" role="status"></p>
     <ol id="archiveList" aria-label="密封信件" reversed></ol>
-    <template id="archiveRow">
-      <li>
-        <div class="archive-number"><strong></strong><small></small></div>
-        <span class="archive-date"></span>
-        <div class="archive-actions">
-          <a class="archive-card" href="/">信封与小卡</a>
-          <a class="archive-read" href="/">取信 →</a>
-        </div>
-      </li>
-    </template>
+    <div class="work-filters" id="archivePages" hidden>
+      <button id="prevArchive">上一页</button><span id="archivePage"></span><button id="nextArchive">下一页</button>
+    </div>
     <div class="archive-end">
-      <p>后台只保存密文。请保留原浏览器数据，避免丢失解锁密钥。</p>
-      <a href="/">返回写信页 →</a>
+      <p id="oldCount"></p>
+      <a href="/retrieve">前往取信官网 →</a>
+    </div>
+  </section>
+  <section id="retrieve" aria-labelledby="title" hidden>
+    <form id="lookupForm" novalidate autocomplete="off">
+      <h2>用姓名和生日取信</h2>
+      <div class="key-fields">
+          <div><label for="findName">姓名</label>
+            <input id="findName" type="text" placeholder="也可用私密署名" maxlength="40" autocomplete="off" spellcheck="false" required>
+            <p class="field-error" id="findNameError" role="alert" hidden></p></div>
+          <div><label for="findBirth">生日</label>
+            <input id="findBirth" type="date" min="1900-01-01" autocomplete="off" required>
+            <p class="field-error" id="findBirthError" role="alert" hidden></p></div>
+        </div>
+      <p class="hint">请与封信时填写的一致。用了私密署名，就填写当时的署名。</p>
+      <button id="lookupBtn" class="primary">查找我的信 →</button>
+    </form>
+    <p id="lookupStatus" role="status" hidden></p>
+    <div class="tap-help">
+      <svg width="40" height="40" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" aria-hidden="true">
+        <path d="M4 12Q24 11 44 12V38H4ZM8 18H17M8 22H13M33 16Q40 25 33 34M28 19Q33 25 28 31M23 22Q25 25 23 28"/>
+      </svg>
+      <div><h2>用 NFC 小卡取信</h2><p class="hint">将小卡靠近支持 NFC 的手机，打开弹出的取信链接。</p></div>
+    </div>
+    <div id="matches" hidden>
+      <div class="archive-toolbar"><h2 id="matchCount" tabindex="-1"></h2><button id="clearLookup" class="text-button">清空查询</button></div>
+      <div id="matchList"></div>
     </div>
   </section>
   <div class="workspace" id="writeWorkspace">
@@ -153,6 +171,18 @@
         </div>
         <p id="imageStatus" class="image-status" role="status" hidden></p>
         <button class="text-button" id="previewBtn" aria-controls="previewPanel" hidden>查看信笺预览 ↓</button>
+        <fieldset class="key-setup">
+          <legend>留下取信凭证</legend>
+          <div class="key-fields">
+          <div><label for="sealName">姓名</label>
+            <input id="sealName" type="text" placeholder="也可用私密署名" maxlength="40" autocomplete="off" spellcheck="false" required>
+            <p class="field-error" id="sealNameError" role="alert" hidden></p></div>
+          <div><label for="sealBirth">生日</label>
+            <input id="sealBirth" type="date" min="1900-01-01" autocomplete="off" required>
+            <p class="field-error" id="sealBirthError" role="alert" hidden></p></div>
+        </div>
+          <p class="hint">十年后凭这两项或 NFC 小卡取信。同名同生日可查到相同信件，建议使用只有你知道的署名。请使用虚构资料试用。</p>
+        </fieldset>
         <div class="option-row review-actions">
           <button id="toSealBtn" class="primary">确认内容，封存这封信 →</button>
           <button id="reviseBtn" class="secondary">回到问答</button>
@@ -190,40 +220,48 @@
       </div>
       <div id="donePane" hidden>
         <h2>信已密封。</h2>
-        <div class="reunion"><span id="reunionDate"></span></div>
-        <p class="muted">已在本机加密保存。<a class="archive-inline" href="/archive">查看我的信件 →</a></p>
-        <div class="option-row done-actions"><button id="makeCardBtn" class="primary">生成 NFC 小卡</button><button id="newBtn" class="secondary">写另一封信</button></div>
+        <div class="reunion"><span id="reunionDate"></span><span id="sealTime"></span></div>
+        <p class="muted">十年后才能拆信。<a class="archive-inline" href="/retrieve">前往取信官网 →</a></p>
+        <div class="option-row done-actions"><button id="makeCardBtn" class="primary">生成 NFC 小卡</button><button id="remindBtn" class="secondary">保存启封日历</button><button id="newBtn" class="secondary">完成并清空</button></div>
         <div id="nfcCardPane" hidden>
           <canvas id="nfcCard" width="860" height="540" aria-label="NFC 时间胶囊小卡，含所选插画和日期"></canvas>
-          <p class="hint">卡面使用封信时选定的插画。模拟碰卡链接仅供本机读取。</p>
-          <label for="cardLink">NFC 模拟链接</label><div class="copy-row"><input readonly id="cardLink"><button id="copyBtn" class="secondary">复制</button></div>
-          <div class="option-row"><button id="downloadCardBtn" class="secondary">下载小卡图片</button><a id="readLink" class="primary" href="/">模拟碰卡读取 →</a></div>
+          <p class="hint">小卡链接可在到期后直接打开这封信，请妥善保管。卡面图片不含取信凭证。</p>
+          <label for="cardLink">NFC 取信链接</label><div class="copy-row"><input type="password" readonly autocomplete="off" id="cardLink"><button id="copyBtn" class="secondary">复制</button></div>
+          <div class="option-row"><button id="writeTagBtn" class="primary">写入空白 NFC 卡</button>
+            <button id="downloadTagBtn" class="secondary">导出 NDEF</button>
+          </div>
+          <p id="nfcStatus" role="status" class="hint"></p>
+          <div class="option-row"><button id="downloadCardBtn" class="secondary">下载小卡图片</button><a id="readLink" class="text-button" href="/">模拟碰卡 →</a></div>
         </div>
       </div>
       <p class="feedback" id="feedback" role="status" hidden></p>
-      <div class="storage"><span>当前身份已密封</span><strong id="count">0</strong><span>封</span></div>
+      <p id="kioskNotice" class="hint" hidden>两分钟无操作后自动清屏，请收好小卡。</p>
     </section>
     <aside class="paper-panel" id="previewPanel" aria-label="信笺预览">
-      <div class="paper-heading"><span>信笺预览</span><span class="private">仅本人可读</span><button class="text-button" id="returnBtn" hidden>返回核稿 ↑</button></div>
+      <div class="paper-heading"><span>信笺预览</span><span class="private">满十年启封</span><button class="text-button" id="returnBtn" hidden>返回核稿 ↑</button></div>
       <article class="paper">
         <div class="paper-top"><span>TIME CAPSULE</span><span>写给未来</span></div>
         <div class="art"><canvas id="previewArt" width="800" height="360" aria-label="原创本地示意插图"></canvas></div>
         <div class="paper-body"><p class="year" id="futureYear"></p><h2>亲爱的未来的我，</h2><p id="previewText" class="letter-text placeholder">你想在哪个时刻，与十年后的自己重逢？</p><div class="signature">今天的我 <span id="dateText"></span></div></div>
       </article>
-      <p class="paper-caption">确认后在本机加密保存，请保留当前浏览器数据。</p>
+      <p class="paper-caption">仅在确认后加密封存，十年后才能打开。</p>
     </aside>
   </div>
   <section class="reader panel" id="reader" hidden>
-    <div class="reader-header"><div class="eyebrow">NFC 模拟读取</div><h2 id="readerTitle" tabindex="-1">正在核对身份</h2><p id="readerMessage" role="status"></p></div>
-    <div id="unlockPane" hidden><div id="legacyUnlock" hidden><label for="unlockPass">旧版信件密封口令</label><input type="password" id="unlockPass" autocomplete="off" maxlength="128"></div><button id="unlockBtn" class="primary">打开信件 →</button><p class="feedback" id="readError" role="status" hidden></p></div>
+    <div class="reader-header"><div class="eyebrow" id="readSource">十年之约</div><h2 id="readerTitle" tabindex="-1">正在核对时间…</h2><p id="readerMessage" role="status"></p></div>
+    <div id="unlockPane" hidden>
+      <div id="legacyUnlock" hidden><label for="unlockPass">旧版信件密封口令</label><input type="password" id="unlockPass" autocomplete="off" maxlength="128"></div>
+      <button id="unlockBtn" class="primary">打开信件 →</button>
+    </div>
+    <p class="feedback" id="readError" role="status" hidden></p>
     <article class="read-paper paper" id="openedPaper" hidden>
       <div class="paper-top"><span>TIME CAPSULE</span><span>私密胶囊</span></div><div class="art"><canvas id="openedArt" width="800" height="360" aria-label="信件配图"></canvas></div>
       <div class="paper-body"><p class="year" id="readYear"></p><h2>亲爱的未来的我，</h2><p class="letter-text" id="readLetter"></p><div class="signature">当时的我 <span id="readDate"></span></div></div>
     </article>
     <details id="readOriginalsDetails" class="original-details" hidden><summary>查看当年的全部原始问答</summary><div id="readOriginals" class="originals" tabindex="0" role="region" aria-label="当年的全部原始问答"></div></details>
-    <div class="option-row"><button class="secondary" id="lockBtn" hidden>重新上锁</button><a class="text-button" href="/archive">我的信件</a><a class="text-button" href="/">返回写信页</a></div>
+    <div class="option-row"><button class="secondary" id="lockBtn" hidden>重新上锁</button><a class="text-button" href="/retrieve">重新取信</a><a class="text-button" href="/">返回写信页</a></div>
   </section>
 </main>
-<footer><span>SAIG #33 · Mark印时间胶囊</span><span>本地加密演示 · NFC 与身份模拟 · 无十年托管承诺</span></footer>
+<footer><span>SAIG #33 · Mark印时间胶囊</span><span>本机演示 · 后台计时 · 无十年托管</span></footer>
 </body>
 </html>

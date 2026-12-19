@@ -34,12 +34,12 @@ let localAudioContext = null;
 let voiceEpoch = 0;
 const DEVICE_MODE = "device-v2";
 const stages = ["startPane", "questionPane", "reviewPane", "sealPane", "donePane"];
-const capsuleId = /^\/c\/([0-9a-f]{32})$/.exec(location.pathname)?.[1];
+const oldId = /^\/c\/([0-9a-f]{32})$/.exec(location.pathname)?.[1]
+  || new URLSearchParams(location.search).get("sealed")?.match(/^[0-9a-f]{32}$/)?.[0];
 const archivePage = location.pathname === "/archive";
-let archiveEpoch = 0;
-const completedId = /^[0-9a-f]{32}$/.test(new URLSearchParams(location.search).get("sealed") || "") ? new URLSearchParams(location.search).get("sealed") : null;
-let identity = null;
-let count = 0;
+const retrievePage = location.pathname === "/retrieve" || !!oldId;
+let serverClock = 0;
+let kioskTimer, writingTag;
 let readEpoch = 0;
 let busy = false;
 let stage = 0;
@@ -54,11 +54,9 @@ let revealedTarget = null;
 let sealedId = null;
 let sealedDate = null;
 let sealedCover = null;
-let approvedEnvelope = null;
+let selectedLetter = null;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-const identityChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("saig33-identity") : null;
-
 async function api(path, data, signal) {
   const options = { cache: "no-store", credentials: "same-origin", signal };
   if (data !== undefined) Object.assign(options, {
@@ -89,126 +87,9 @@ function fieldMessage(id, message = "") {
     field.removeAttribute("aria-invalid");
   }
 }
-function updateIdentity(session) {
-  identity = session.identity;
-  count = session.count;
-  $("identity").value = identity || "";
-  $("count").textContent = count;
-}
-
-// The archive never requests a letter body or opens the browser key store.
-function clearArchive(message) {
-  archiveEpoch++;
-  $("archiveList").replaceChildren();
-  $("archiveCount").textContent = "信件目录";
-  $("archiveStatus").textContent = message;
-  $("archiveStatus").hidden = false;
-  $("enterArchive").hidden = true;
-}
-async function loadArchive(session = null) {
-  clearArchive("正在核对身份…");
-  const epoch = archiveEpoch;
-  feedback("", false, "globalStatus");
-  try {
-    const current = session || await api("/api/session");
-    if (epoch !== archiveEpoch) return;
-    updateIdentity(current);
-    if (!identity) {
-      $("archiveStatus").textContent = "请用密封时的演示身份查看信件。";
-      $("enterArchive").hidden = false;
-      return;
-    }
-    const result = await api("/api/capsules");
-    if (epoch !== archiveEpoch) return;
-    if (result.identity !== identity) throw new Error("身份已变化，请刷新列表。");
-    const letters = result.letters;
-    const formatter = new Intl.DateTimeFormat("zh-CN", {
-      year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23",
-    });
-    const rows = document.createDocumentFragment();
-    letters.forEach(({id, savedAt, deviceBound}, index) => {
-      const row = $("archiveRow").content.firstElementChild.cloneNode(true);
-      const name = "第 " + (letters.length - index) + " 封";
-      row.querySelector("strong").textContent = name;
-      row.querySelector("small").textContent = "No. " + id.slice(0,8).toUpperCase();
-      row.querySelector(".archive-date").textContent = savedAt == null ? "早期信件" : formatter.format(savedAt);
-      const card = row.querySelector(".archive-card");
-      if (deviceBound) {
-        card.href = "/?sealed=" + id;
-        card.setAttribute("aria-label", name + "的信封与小卡");
-      } else {
-        card.replaceWith("旧版口令");
-      }
-      const read = row.querySelector(".archive-read");
-      read.href = "/c/" + id;
-      read.setAttribute("aria-label", "取信，" + name);
-      rows.append(row);
-    });
-    $("archiveList").replaceChildren(rows);
-    $("archiveCount").textContent = "已密封 " + letters.length + " 封";
-    $("archiveStatus").hidden = letters.length > 0;
-    $("archiveStatus").textContent = letters.length ? "" : "还没有信件。确认密封后，信就会出现在这里。";
-  } catch (error) {
-    if (epoch !== archiveEpoch) return;
-    clearArchive(error.status === 401 ? "身份已过期，请刷新列表并重新选择。" : "列表加载失败，请刷新重试。");
-  }
-}
-async function chooseIdentity(value, clear = true) {
-  if (busy) return false;
-  busy = true;
-  $("identity").disabled = true;
-  if (archivePage) clearArchive("正在切换身份…");
-  try {
-    const session = await api("/api/session", { identity: value });
-    const changed = identity !== session.identity;
-    updateIdentity(session);
-    if (archivePage) await loadArchive(session);
-    else if (changed && clear && !capsuleId) {
-      clearDraft();
-      showStage(0);
-      if (completedId && location.search) await restoreSealed(completedId);
-      else feedback("已切换身份，上一身份的未保存草稿已清除。", true, "globalStatus");
-    }
-    if (capsuleId) await checkReader();
-    if (changed) identityChannel?.postMessage("changed");
-    return true;
-  } catch (error) {
-    $("identity").value = identity || "";
-    if (archivePage) clearArchive("未能切换身份，请刷新列表。");
-    feedback(error.message, false, "globalStatus");
-    return false;
-  } finally {
-    busy = false;
-    $("identity").disabled = false;
-  }
-}
-async function syncIdentity() {
-  if (busy) return;
-  if (archivePage) return loadArchive();
-  try {
-    const session = await api("/api/session");
-    const changed = identity !== session.identity;
-    updateIdentity(session);
-    if (!changed) return;
-    if (capsuleId) await checkReader();
-    else {
-      clearDraft();
-      showStage(0);
-      feedback("身份已变化，未保存草稿已清除。", true, "globalStatus");
-    }
-  } catch (error) {
-    if (capsuleId) {
-      ++readEpoch;
-      clearReader();
-      $("readerTitle").textContent = "暂时无法核对身份";
-    }
-    feedback(error.message, false, "globalStatus");
-  }
-}
-
 function setBusy(value) {
   busy = value;
-  $("identity").disabled = value;
+
   $("editBtn").disabled = value;
   $("retrySealBtn").disabled = value;
   $("unlockBtn").disabled = value;
@@ -230,24 +111,27 @@ function showStage(next) {
     if (index === step) node.setAttribute("aria-current", "step");
     else node.removeAttribute("aria-current");
   });
-  document.body.classList.toggle("home-page", next === 0 && !capsuleId);
-  document.body.classList.toggle("question-page", next === 1 && !capsuleId);
-  document.body.classList.toggle("review-page", next === 2 && !capsuleId);
-  document.body.classList.toggle("seal-page", next >= 3 && !capsuleId);
+  document.body.classList.toggle("home-page", next === 0);
+  document.body.classList.toggle("question-page", next === 1);
+  document.body.classList.toggle("review-page", next === 2);
+  document.body.classList.toggle("seal-page", next >= 3);
   $("sealVisual").hidden = next < 3;
-  if (!capsuleId) {
-    $("title").textContent = next === 0 ? "写给十年后的自己。" : next === 1
-      ? (inputMode === "write" ? "慢慢想，慢慢写。" : "慢慢想，慢慢说。") : "给未来的一封信。";
-    const interviewHint = preparingLocalImage
-      ? "本机配图模型正在准备，现可使用两张预设插画。"
-      : localImageAvailable
-      ? "问答过半时，这台 Mac 会根据你的回答自动配图。"
-      : imageAvailable ? "问答过半后，Qwen 云端会自动根据已答文字配图。请只填写非敏感内容。"
-      : "每个问题都可以跳过，保留你真正想表达的话。";
-    $("subtitle").textContent = next === 0 ? "用三分钟，留下今天。" : next === 1 ? interviewHint : next === 2 ? "核对原话、信稿与配图，再决定是否密封。" : "把今天的自己，留给未来。";
-  }
+  $("kioskNotice").hidden = next === 0 || next === 3;
+  $("kioskNotice").textContent = next === 4
+    ? "两分钟无操作后自动清屏，请收好小卡。"
+    : "公共设备上，五分钟无操作将清空未封存的草稿。";
+  resetKioskTimer();
+  $("title").textContent = next === 0 ? "写给十年后的自己。" : next === 1
+    ? (inputMode === "write" ? "慢慢想，慢慢写。" : "慢慢想，慢慢说。") : "给未来的一封信。";
+  const interviewHint = preparingLocalImage
+    ? "本机配图模型正在准备，现可使用两张预设插画。"
+    : localImageAvailable
+    ? "问答过半时，这台 Mac 会根据你的回答自动配图。"
+    : imageAvailable ? "问答过半后可确认使用 Qwen 云端配图。只允许使用虚构、非敏感文字。"
+    : "每个问题都可以跳过，保留你真正想表达的话。";
+  $("subtitle").textContent = next === 0 ? "用三分钟，留下今天。" : next === 1 ? interviewHint : next === 2 ? "核对原话、信稿与配图，再决定是否密封。" : "把今天的自己，留给未来。";
   feedback();
-  if (changed && next !== 1 && !capsuleId) {
+  if (changed && next !== 1) {
     $("title").focus({preventScroll: true});
     window.scrollTo(0, 0);
   }
@@ -321,6 +205,11 @@ function clearDraft() {
   $("sealArt").getContext("2d").clearRect(0, 0, 360, 162);
   $("nfcCard").getContext("2d").clearRect(0, 0, 860, 540);
   $("cardLink").value = "";
+  $("cardLink").type = "password";
+  $("kioskNotice").hidden = true;
+  writingTag?.abort();
+  clearTimeout(kioskTimer);
+  clearCredentials("seal");
   $("readLink").href = "/";
   setArt("bike", false);
   updateTimer();
@@ -329,10 +218,10 @@ function clearDraft() {
 }
 async function start(mode) {
   if (busy || !questions.length) return;
-  if (mode === "write" && !identity && !(await chooseIdentity("A", false))) return;
+
   clearDraft();
   if (location.search) history.replaceState(null, "", location.pathname);
-  document.body.classList.remove("restore-prompt");
+
   $("timerBox").hidden = false;
   feedback("", false, "globalStatus");
   inputMode = mode;
@@ -348,9 +237,7 @@ async function start(mode) {
   started = Date.now();
   showQuestion(0);
   updateTimer();
-  // Start the first audio clip in the original click event. Login may finish
-  // while the question is playing, so autoplay does not depend on fetch.
-  if (mode === "voice" && !identity) await chooseIdentity("A", false);
+
 }
 function showQuestion(index) {
   if (voiceSession?.pending && index !== questionIndex) {
@@ -411,6 +298,7 @@ function renderConversation(index) {
   }
 }
 function answerChanged() {
+  resetKioskTimer();
   fieldMessage("answer");
   answers[questionIndex] = $("answer").value;
   // A correction to an answer that inspired the picture invalidates that picture.
@@ -568,6 +456,7 @@ function startMidpointImage(completed) {
   const text = compose(snapshot);
   if (!text) return;
   autoImageTried = true;
+  if (!localImageAvailable && !window.confirm("是否将已答文字交给 Qwen 生成配图？仅限虚构、非敏感文字，可能计费。取消可继续写信。")) return;
   requestContentImage(text, snapshot, true);
 }
 async function requestContentImage(text, snapshot, automatic) {
@@ -985,8 +874,9 @@ function letterChanged() {
 }
 function toSeal() {
   if (busy) return;
-  if (!identity) return feedback("请选择本人演示身份后再密封。");
+
   if (!$("letter").value.trim()) return fieldMessage("letter", "信文不能为空，请留下一句想说的话。");
+  if (!credentials("seal")) return;
   cancelImageRequest();
   pending = null;
   showStage(3);
@@ -1048,21 +938,59 @@ async function storedArtwork({art, image}) {
   if (storedImage.width !== 800 || storedImage.height !== 360) throw new Error("配图尺寸有误");
   return storedImage;
 }
+function credentials(prefix) {
+  const name = $(prefix + "Name").value.normalize("NFKC").trim().replace(/\s+/gu, " ");
+  const birth = $(prefix + "Birth").value;
+  if (!name || name.length > 40 || !/[\p{L}\p{N}]/u.test(name)) {
+    fieldMessage(prefix + "Name", "请输入姓名或私密署名。");
+    return null;
+  }
+  if (!birth || !$(prefix + "Birth").validity.valid) {
+    fieldMessage(prefix + "Birth", "请选择有效生日，不能晚于今天。");
+    return null;
+  }
+  return JSON.stringify([name, birth]);
+}
+function clearCredentials(prefix) {
+  for (const suffix of ["Name","Birth"]) {
+    $(prefix + suffix).value = "";
+    fieldMessage(prefix + suffix);
+  }
+}
+// The same credentials work across browsers. The lookup tag cannot decrypt a letter.
+// Each NFC URL carries only one letter's key, in the fragment, never in a request URL.
+async function makeRoot(input) {
+  if (!crypto.subtle) throw new Error("请使用 HTTPS 或本机网页进行加密。");
+  const material = await crypto.subtle.importKey("raw", encoder.encode(input), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({
+    name:"PBKDF2", salt:encoder.encode("saig33/roadside/v3"), iterations:600000, hash:"SHA-256"
+  }, material, {name:"HMAC",hash:"SHA-256",length:256}, false, ["sign"]);
+}
+async function tag(root, purpose) {
+  return new Uint8Array(await crypto.subtle.sign("HMAC", root, encoder.encode(purpose)));
+}
+async function cardProof(secret) {
+  return b64(new Uint8Array(await crypto.subtle.digest("SHA-256", secret)));
+}
+function letterKey(secret) {
+  return crypto.subtle.importKey("raw", secret, "AES-GCM", false, ["encrypt","decrypt"]);
+}
+function letterParams(id,iv) {
+  return {name:"AES-GCM",iv,additionalData:encoder.encode("saig33/v3/" + id)};
+}
 async function envelopeFor() {
   const id = hex(randomBytes(16));
-  const salt = randomBytes(16);
   const iv = randomBytes(12);
-  const owner = identity;
-  sealedDate = new Date();
-  const value = { letter: $("letter").value.trim(), transcript: transcript(), art, created: sealedDate.toISOString() };
+  const root = await makeRoot(credentials("seal"));
+  const secret = await tag(root, "letter/" + id);
+  const value = {letter:$("letter").value.trim(), transcript:transcript(), art};
   if (art === "qwen" && generatedImage) value.image = {dataUrl: generatedImage.dataUrl, model: generatedImage.model};
   const cover = await storedArtwork(value);
-  if (!crypto.subtle) throw new Error("浏览器需要安全上下文才能密封信件。");
-  const key = await crypto.subtle.generateKey({name: "AES-GCM", length: 256}, false, ["encrypt", "decrypt"]);
-  const ciphertext = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad(id, owner, DEVICE_MODE) }, key, encoder.encode(JSON.stringify(value)));
-  await deviceKey(id, owner, key);
-  const envelope = { id, owner, confirmed: true, keyMode: DEVICE_MODE, salt: b64(salt), iv: b64(iv), ciphertext: b64(new Uint8Array(ciphertext)) };
-  return { envelope, cover };
+  const ciphertext = await crypto.subtle.encrypt(letterParams(id,iv), await letterKey(secret),
+    encoder.encode(JSON.stringify(value)));
+  const envelope = {id, confirmed:true, lookup:b64(await tag(root,"lookup")), proof:await cardProof(secret),
+                    iv:b64(iv), ciphertext:b64(new Uint8Array(ciphertext))};
+  return {envelope, cover, secret};
 }
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function animateEnvelope(epoch) {
@@ -1089,7 +1017,7 @@ async function animateEnvelope(epoch) {
 }
 async function seal() {
   if (busy || stage !== 3) return;
-  if (!identity) return feedback("请选择本人身份后再密封。");
+
   if (!$("letter").value.trim()) return feedback("信文不能为空。");
   setBusy(true);
   feedback();
@@ -1103,10 +1031,11 @@ async function seal() {
       pending = prepared;
     }
     const result = await api("/api/capsules", pending.envelope);
+    syncClock(result.now);
     await animation;
     if (epoch !== draftEpoch) return;
     finished = Date.now();
-    setSealedDetails(result.id, sealedDate, pending.cover);
+    setSealedDetails(result, pending);
     $("envelopeScene").classList.add("stamping");
     $("sealCount").textContent = "十";
     $("envelopeCountdown").hidden = false;
@@ -1116,8 +1045,7 @@ async function seal() {
     $("envelopeScene").classList.add("sealed");
     $("sealPaperText").textContent = "";
     $("sealArt").getContext("2d").clearRect(0, 0, 360, 162);
-    $("count").textContent = result.count;
-    identityChannel?.postMessage("sealed");
+    clearCredentials("seal");
     answers = questions.map(() => "");
     $("answer").value = "";
     $("letter").value = "";
@@ -1125,10 +1053,9 @@ async function seal() {
     $("conversation").replaceChildren();
     pending = null;
     showStage(4);
-    history.replaceState(null, "", "/?sealed=" + sealedId);
     resetIllustration();
     setArt("bike", false);
-    $("previewText").textContent = "信件已密封。碰卡后由本人在本机开启。";
+    $("previewText").textContent = "信件已密封，十年后凭小卡或姓名和生日取信。";
     updateTimer();
   } catch (error) {
     await animation;
@@ -1137,67 +1064,88 @@ async function seal() {
     $("sealStatus").textContent = error.message + " 请重试同一次密封。";
     $("sealRetry").hidden = false;
     $("editBtn").hidden = !!pending;
+    $("kioskNotice").hidden = false;
+    resetKioskTimer();
   } finally {
     setBusy(false);
   }
 }
 
-function setSealedDetails(id, created, cover) {
-  sealedId = id;
-  sealedDate = created;
-  sealedCover = cover;
-  revealedTarget = new Date(created);
-  revealedTarget.setFullYear(revealedTarget.getFullYear() + 10);
-  $("reunionDate").textContent = "致 " + revealedTarget.toLocaleDateString("zh-CN");
-  $("cardLink").value = new URL("/c/" + id, location.origin).href;
-  $("readLink").href = "/c/" + id;
-  updateCountdown();
-}
-
-async function restoreSealed(id) {
-  const epoch = draftEpoch;
-  const owner = identity;
-  try {
-    if (!owner) throw new Error();
-    const encrypted = await api("/api/capsules/" + id);
-    if (encrypted.keyMode !== DEVICE_MODE) throw new Error();
-    const key = await deviceKey(id, owner);
-    if (!key) throw new Error();
-    const plaintext = await crypto.subtle.decrypt({name:"AES-GCM", iv:bytes(encrypted.iv), additionalData:aad(id, owner, DEVICE_MODE)}, key, bytes(encrypted.ciphertext));
-    const content = JSON.parse(decoder.decode(plaintext));
-    const created = new Date(content.created);
-    const cover = await storedArtwork(content);
-    if (Number.isNaN(created.getTime()) || epoch !== draftEpoch || identity !== owner || stage !== 0) return;
-    document.body.classList.remove("restore-prompt");
-    feedback("", false, "globalStatus");
-    setSealedDetails(id, created, cover);
-    $("envelopeScene").className = "envelope-scene sealed restored";
-    $("envelopeCountdown").hidden = false;
-    $("timerBox").hidden = true;
-    showStage(4);
-  } catch {
-    if (epoch === draftEpoch && stage === 0) {
-      document.body.classList.add("restore-prompt");
-      feedback("请在页面上方选择密封时的身份，并使用原浏览器恢复小卡。", false, "globalStatus");
-    }
-  }
-}
-
-function updateCountdown() {
-  if (!revealedTarget) return;
-  const seconds = Math.max(0, Math.floor((revealedTarget.getTime() - Date.now()) / 1000));
+function syncClock(now) { serverClock = now - performance.now(); }
+function serverTime() { return serverClock + performance.now(); }
+const timeFormat = new Intl.DateTimeFormat("zh-CN", {
+  timeZone:"Asia/Shanghai", year:"numeric", month:"2-digit", day:"2-digit",
+  hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23",
+});
+function stamp(ms) { return timeFormat.format(ms); }
+function countdown(opensAt) {
+  const seconds = Math.max(0, Math.ceil((opensAt - serverTime()) / 1000));
   const hours = Math.floor(seconds / 3600).toLocaleString("zh-CN");
   const minutes = String(Math.floor(seconds / 60) % 60).padStart(2, "0");
-  const remainingSeconds = String(seconds % 60).padStart(2, "0");
-  $("futureCountdown").textContent = hours + " 小时 · " + minutes + " 分 · " + remainingSeconds + " 秒";
+  return hours + " 小时 · " + minutes + " 分 · " + String(seconds % 60).padStart(2, "0") + " 秒";
+}
+function setSealedDetails(result, prepared) {
+  sealedId = result.id;
+  sealedDate = new Date(result.savedAt);
+  revealedTarget = new Date(result.opensAt);
+  sealedCover = prepared.cover;
+  $("reunionDate").textContent = "启封　" + stamp(result.opensAt);
+  $("sealTime").textContent = "封存　" + stamp(result.savedAt) + "（北京时间）";
+  const token = b64(prepared.secret).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
+  const url = (result.publicOrigin || location.origin) + "/retrieve#" + result.id + "." + token;
+  $("cardLink").value = url;
+  $("readLink").href = url;
+  const connected = !!result.publicOrigin;
+  $("writeTagBtn").disabled = !connected || !("NDEFReader" in window);
+  $("nfcStatus").textContent = !connected ? "本机演示链接仅供本机碰卡测试。实体卡需先配置可访问的 HTTPS 取信站点。"
+    : !("NDEFReader" in window) ? "浏览器不支持直接写卡，可导出 NDEF 交给写卡器。"
+    : "请准备一张空白 NFC 卡。";
+  updateCountdown();
+}
+function updateCountdown() {
+  if (revealedTarget) $("futureCountdown").textContent = countdown(revealedTarget);
+  for (const node of document.querySelectorAll("[data-opens]")) {
+    const opens = Number(node.dataset.opens);
+    node.textContent = opens > serverTime() ? countdown(opens) : "时间已到，请重新核对";
+  }
 }
 setInterval(updateCountdown, 1000);
-
+async function writeTag() {
+  if (writingTag || !sealedId || $("writeTagBtn").disabled) return;
+  const controller = writingTag = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  $("writeTagBtn").disabled = true;
+  $("nfcStatus").textContent = "请将空白 NFC 卡贴近设备…";
+  try {
+    await new NDEFReader().write({records:[{recordType:"url", data:$("cardLink").value}]},
+      {overwrite:false, signal:controller.signal});
+    $("nfcStatus").textContent = "已写入 NFC，请收好你的卡。";
+  } catch {
+    $("nfcStatus").textContent = "写卡未完成。请检查授权、卡片容量及空白状态后重试。";
+  } finally {
+    clearTimeout(timeout);
+    writingTag = null;
+    $("writeTagBtn").disabled = false;
+  }
+}
+function downloadTag() {
+  if (!sealedId || stage !== 4) return;
+  // One NDEF well-known URI record, URL prefix code 0 (unabbreviated).
+  const url = encoder.encode($("cardLink").value);
+  const size = url.length + 1;
+  const header = size < 256 ? [0xd1,1,size] : [0xc1,1,0,0,size >> 8,size & 255];
+  const blob = new Blob([new Uint8Array([...header,0x55,0]), url],{type:"application/octet-stream"});
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "NFC-" + sealedId.slice(0,8) + ".ndef";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),1000);
+}
 function makeNfcCard() {
   if (!sealedId || !revealedTarget || !sealedDate || !sealedCover || stage !== 4) return;
   const canvas = $("nfcCard");
   const ctx = canvas.getContext("2d");
-  const date = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(v => String(v).padStart(2, "0")).join(".");
+  const date = d => stamp(d).slice(0,10).replaceAll("/",".");
   ctx.save();
   ctx.drawImage(sealedCover, 0, 0, 860, 387);
   ctx.fillStyle = "#1e4037";
@@ -1240,7 +1188,8 @@ function downloadNfcCard() {
 }
 
 function clearReader() {
-  approvedEnvelope = null;
+  selectedLetter = null;
+  $("readerMessage").replaceChildren();
   $("openedPaper").hidden = true;
   $("readLetter").textContent = "";
   $("readOriginals").replaceChildren();
@@ -1255,73 +1204,223 @@ function clearReader() {
   $("lockBtn").hidden = true;
   feedback("", false, "readError");
 }
-async function checkReader() {
+function resetKioskTimer() {
+  clearTimeout(kioskTimer);
+  if (stage === 4 || (retrievePage && (!$("matches").hidden || !$("reader").hidden || $("findName").value || $("findBirth").value))) {
+    kioskTimer = setTimeout(() => location.replace(retrievePage ? "/retrieve" : "/"),120000);
+  } else if (stage === 1 || stage === 2 || (stage === 3 && !$("sealRetry").hidden)) {
+    kioskTimer = setTimeout(() => location.replace("/"),300000);
+  }
+}
+function node(type, text, className = "") {
+  const el = document.createElement(type);
+  el.textContent = text;
+  el.className = className;
+  return el;
+}
+let archiveRequest=0, archiveIndex=1;
+async function loadArchive(page=1) {
+  const ticket=++archiveRequest;
+  $("archivePages").hidden=true;
+  $("reloadArchive").disabled = true;
+  $("archiveStatus").textContent = "正在加载…";
+  $("archiveList").replaceChildren();
+  $("oldCount").textContent = "";
+  $("archiveCount").textContent = "封存记录";
+  try {
+    const params=new URLSearchParams({page,state:$("archiveState").value});
+    const number=$("archiveNumber").value.trim();
+    if(number)params.set("number",number);
+    const data = await api("/api/archive?"+params);
+    if(ticket!==archiveRequest)return;
+    if(data.hosted){
+      document.querySelectorAll('a[href="/retrieve"]').forEach(a=>a.remove());
+      document.querySelector('.brand').href='/archive';
+    }
+    archiveIndex=data.page;
+    $("archivePages").hidden=data.pages<=1;
+    $("prevArchive").disabled=data.page<=1;
+    $("nextArchive").disabled=data.page>=data.pages;
+    $("archivePage").textContent=data.page+" / "+data.pages;
+    $("archiveList").start=data.matches-(data.page-1)*25;
+    $("archiveCount").textContent = "封存记录 · " + (data.total + data.legacy) + " 封";
+    $("archiveStatus").textContent = "定时信件 " + data.total + " 封，已到期 " + data.readyCount + " 封。匹配 " + data.matches + " 封。";
+    $("oldCount").textContent = "另有旧版存档 " + data.legacy + " 封。未记录封存时间的旧信保持锁定。";
+    for (const row of data.letters) {
+      const line = node("li","");
+      const label = node("div","","archive-number");
+      label.append(node("strong",row.ready ? "已到期" : "密封中"),node("small","No. " + row.number));
+      const dates = node("div","","archive-date");
+      dates.append(node("span","封存　" + stamp(row.savedAt)), node("span","启封　" + stamp(row.opensAt)));
+      line.append(label,dates);
+      $("archiveList").append(line);
+    }
+  } catch (err) {
+    if(ticket===archiveRequest)$("archiveStatus").textContent=err.status===400?err.message:"后台暂时不可用，请刷新重试。";
+  } finally { if(ticket===archiveRequest)$("reloadArchive").disabled=false; }
+}
+
+function resetLookup() {
+  ++readEpoch;
+  clearReader();
+  clearCredentials("find");
+  $("lookupBtn").disabled = false;
+  $("matches").hidden = true;
+  $("matchList").replaceChildren();
+  $("lookupStatus").hidden = true;
+  $("lookupForm").hidden = false;
+  $("reader").hidden = true;
+  $("retrieve").hidden = false;
+  resetKioskTimer();
+}
+async function lookupLetters(event) {
+  event.preventDefault();
+  const input = credentials("find");
+  if (!input || $("lookupBtn").disabled) return;
+  const epoch = ++readEpoch;
+  $("lookupBtn").disabled = true;
+  $("lookupStatus").hidden = false;
+  $("lookupStatus").textContent = "正在查询…";
+  try {
+    const root = await makeRoot(input);
+    const result = await api("/api/capsules/lookup",{lookup:b64(await tag(root,"lookup"))});
+    if (epoch !== readEpoch) return;
+    syncClock(result.now);
+    clearCredentials("find");
+    if (!result.letters.length) {
+      $("lookupStatus").textContent = "未找到匹配的信件，请核对姓名和生日。";
+      return;
+    }
+    $("lookupForm").hidden = true;
+    $("lookupStatus").hidden = true;
+    $("matches").hidden = false;
+    $("matchCount").textContent = "查到 " + result.letters.length + " 封信";
+    for (const row of result.letters) {
+      const entry = node("article","","match-row");
+      const status = node("strong",row.ready ? "已到启封时间" : "未到启封时间");
+      const check = node("button",row.ready ? "前往取信 →" : "查看倒计时 →","secondary");
+      const label = node("div","","receipt");
+      label.append(status,node("span","封存　" + stamp(row.savedAt)),node("span","启封　" + stamp(row.opensAt)));
+      entry.append(label,check);
+      check.onclick = async () => {
+        check.disabled = true;
+        try {
+          const secret = await tag(root,"letter/" + row.id);
+          if (epoch === readEpoch) await checkReader(row.id,secret,"姓名和生日");
+        } finally { check.disabled = false; }
+      };
+      $("matchList").append(entry);
+    }
+    $("matchCount").focus();
+    resetKioskTimer();
+  } catch (error) {
+    if (epoch === readEpoch) $("lookupStatus").textContent = error.status ? error.message : "查询失败，请检查网络后重试。";
+  } finally {
+    if (epoch === readEpoch) $("lookupBtn").disabled = false;
+  }
+}
+async function checkReader(id, secret, source) {
   const epoch = ++readEpoch;
   clearReader();
-  $("readerTitle").textContent = "正在核对身份…";
-  $("readerMessage").textContent = "链接只用于定位胶囊。";
+  $("matchList").replaceChildren();
+  $("matches").hidden = true;
+  $("reader").hidden = false;
+  $("retrieve").hidden = true;
+  $("readSource").textContent = source;
+  $("readerTitle").textContent = "正在核对时间…";
+  $("readerTitle").focus();
+  resetKioskTimer();
   try {
-    const encrypted = await api("/api/capsules/" + capsuleId);
+    const auth = secret ? {id, proof:await cardProof(secret)} : {id,legacy:true};
+    const result = await api("/api/capsules/status",auth);
     if (epoch !== readEpoch) return;
-    approvedEnvelope = encrypted;
-    $("readerTitle").textContent = "本人身份已核对";
-    const isDevice = encrypted.keyMode === DEVICE_MODE;
-    $("legacyUnlock").hidden = isDevice;
-    $("readerMessage").textContent = isDevice ? "用原密封设备的本机密钥打开这封信。" : "这是旧版信件，请输入当时的密封口令。";
+    syncClock(result.now);
+    if (result.opensAt == null) {
+      $("readerTitle").textContent = "旧信仍在密封中";
+      $("readerMessage").textContent = "缺少可信的封存时间，无法核对十年期限。";
+      return;
+    }
+    $("readerMessage").append(node("span","封存　" + stamp(result.savedAt)),node("span","启封　" + stamp(result.opensAt)));
+    if (!result.ready) {
+      $("readerTitle").textContent = "还没到拆信的时候。";
+      const timer = node("strong",countdown(result.opensAt),"read-clock");
+      timer.setAttribute("aria-live","off");
+      timer.dataset.opens = result.opensAt;
+      const refresh = node("button","重新核对时间","secondary");
+      refresh.onclick = () => checkReader(id,secret,source);
+      $("readerMessage").append(timer,refresh);
+      return;
+    }
+    selectedLetter = {auth,secret};
+    $("readerTitle").textContent = "十年之约，今天可以拆信了。";
     $("unlockPane").hidden = false;
   } catch (error) {
     if (epoch !== readEpoch) return;
-    $("readerTitle").textContent = error.status === 401 ? "请先核对本人身份" : error.status === 403 ? "访问已拒绝" : "无法读取胶囊";
-    $("readerMessage").textContent = error.message + "。页面不会显示信文和配图。";
+    $("readerTitle").textContent = "无法核对这封信";
+    $("readerMessage").textContent = error.status ? error.message : "请检查网络，重新碰卡或查询。";
   }
 }
 async function unlock() {
-  if (busy || !approvedEnvelope) return;
-  const passphrase = $("unlockPass").value;
-  const isDevice = approvedEnvelope.keyMode === DEVICE_MODE;
-  if (!isDevice && passphrase.length < 8) return feedback("请输入旧版密封口令。", false, "readError");
-  setBusy(true);
+  if (busy || !selectedLetter) return;
+  const {auth,secret} = selectedLetter;
   const epoch = readEpoch;
-  const encrypted = approvedEnvelope;
-  const owner = identity;
+  setBusy(true);
   try {
-    const current = await api("/api/session");
-    if (owner !== current.identity) {
-      updateIdentity(current);
-      await checkReader();
-      return;
-    }
-    const key = isDevice ? await deviceKey(capsuleId, owner) : await derive(passphrase, bytes(encrypted.salt));
-    if (!key) throw new Error("当前浏览器没有此信件的本机密钥。");
-    const plaintext = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(encrypted.iv), additionalData: aad(capsuleId, owner, encrypted.keyMode) }, key, bytes(encrypted.ciphertext));
-    const content = JSON.parse(decoder.decode(plaintext));
+    const sealed = await api("/api/capsules/open",auth);
     if (epoch !== readEpoch) return;
-    if (typeof content.letter !== "string") throw new Error("数据格式有误");
+    let key, params;
+    if (secret) {
+      key = await letterKey(secret);
+      params = letterParams(auth.id,bytes(sealed.iv));
+    } else {
+      if (!sealed.deviceBound && $("unlockPass").value.length < 8) {
+        $("legacyUnlock").hidden = false;
+        $("unlockPass").focus();
+        return feedback("请输入旧版密封口令。",false,"readError");
+      }
+      key = sealed.deviceBound ? await deviceKey(auth.id,sealed.owner) : await derive($("unlockPass").value,bytes(sealed.salt));
+      params = {name:"AES-GCM", iv:bytes(sealed.iv), additionalData:aad(auth.id,sealed.owner,sealed.deviceBound ? DEVICE_MODE : "")};
+    }
+    const plaintext = await crypto.subtle.decrypt(params,key,bytes(sealed.ciphertext));
+    const content = JSON.parse(decoder.decode(plaintext));
+    if (epoch !== readEpoch || typeof content.letter !== "string") throw new Error();
     const storedImage = await storedArtwork(content);
     if (epoch !== readEpoch) return;
-    const created = new Date(content.created);
-    if (Number.isNaN(created.getTime())) throw new Error("数据格式有误");
     $("readLetter").textContent = content.letter;
     if (Array.isArray(content.transcript) &&
-        content.transcript.every((entry) => entry && typeof entry.question === "string" && typeof entry.answer === "string")) {
-      renderTranscript($("readOriginals"), content.transcript);
+        content.transcript.every(entry => entry && typeof entry.question === "string" && typeof entry.answer === "string")) {
+      renderTranscript($("readOriginals"),content.transcript);
       $("readOriginalsDetails").hidden = false;
     }
-    $("readYear").textContent = "致 " + (created.getFullYear() + 10) + " 年";
-    $("readDate").textContent = created.toLocaleDateString("zh-CN");
-    paintImage($("openedArt"), storedImage);
+    $("readYear").textContent = "致 " + stamp(sealed.opensAt).slice(0,4) + " 年";
+    $("readDate").textContent = stamp(sealed.savedAt);
+    paintImage($("openedArt"),storedImage);
     $("unlockPass").value = "";
     $("unlockPane").hidden = true;
     $("openedPaper").hidden = false;
     $("lockBtn").hidden = false;
+    feedback("",false,"readError");
     $("readerTitle").textContent = "你好，未来的自己。";
-    $("readerMessage").textContent = "信件已在此设备上解锁。";
     $("readerTitle").focus();
-  } catch {
-    if (epoch === readEpoch) feedback(isDevice ? "无法在此浏览器打开。请使用密封时的同一浏览器和地址。" : "无法解锁。请检查旧版口令后重试。", false, "readError");
-  } finally {
-    setBusy(false);
+    selectedLetter = null;
+    resetKioskTimer();
+  } catch (error) {
+    if (epoch === readEpoch) feedback(error.status ? error.message : "无法解锁，请核对凭证。旧信需要原浏览器或原口令。",false,"readError");
+  } finally { setBusy(false); }
+}
+async function openStation() {
+  const fragment = location.hash.slice(1);
+  if (location.hash || oldId) history.replaceState(null,"","/retrieve");
+  if (oldId) return checkReader(oldId,null,"旧版小卡");
+  if (fragment) {
+    const match = /^([a-f0-9]{32})\.([a-zA-Z0-9_-]{43})$/.exec(fragment);
+    if (match) {
+      const secret = bytes(match[2].replaceAll("-","+").replaceAll("_","/") + "=");
+      return checkReader(match[1],secret,"NFC 小卡");
+    }
+    feedback("小卡链接不完整，可改用姓名和生日查询。",false,"globalStatus");
   }
+  resetLookup();
 }
 
 function drawArt(canvas, theme) {
@@ -1363,9 +1462,40 @@ function drawArt(canvas, theme) {
   ctx.restore();
 }
 
-$("identity").addEventListener("change", (event) => chooseIdentity(event.target.value || null));
-$("enterArchive").onclick = () => chooseIdentity("A");
-$("reloadArchive").onclick = () => syncIdentity();
+$("archiveFilters").onsubmit=event=>{event.preventDefault();loadArchive()};
+$("archiveFilters").onreset=()=>queueMicrotask(()=>loadArchive());
+$("prevArchive").onclick=()=>loadArchive(archiveIndex-1);
+$("nextArchive").onclick=()=>loadArchive(archiveIndex+1);
+$("reloadArchive").onclick=()=>loadArchive(archiveIndex);
+$("remindBtn").onclick=()=>{
+  if(stage!==4||!revealedTarget||!sealedDate)return;
+  const utc=d=>d.toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,"Z");
+  // A calendar may sync to other devices. Never include a lookup tag, name or card URL.
+  const rows=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//SAIG//Reunion//ZH","BEGIN:VEVENT",
+    "UID:"+crypto.randomUUID()+"@reunion.invalid","DTSTAMP:"+utc(new Date()),
+    "DTSTART:"+utc(revealedTarget),"DURATION:PT15M","SUMMARY:十年之约 · 取信",
+    "BEGIN:VALARM","TRIGGER:PT0S","ACTION:DISPLAY","DESCRIPTION:启封时间到了",
+    "END:VALARM","END:VEVENT","END:VCALENDAR",""];
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([rows.join("\r\n")],{type:"text/calendar;charset=utf-8"}));
+  link.download="十年之约.ics";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+};
+$("lookupForm").onsubmit = lookupLetters;
+$("clearLookup").onclick = () => { resetLookup(); $("findName").focus(); };
+$("writeTagBtn").onclick = writeTag;
+$("downloadTagBtn").onclick = downloadTag;
+const today = new Date();
+const localDate = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0,10);
+for (const prefix of ["seal","find"]) {
+  $(prefix + "Birth").max = localDate;
+  for (const suffix of ["Name","Birth"]) {
+    const id = prefix + suffix;
+    $(id).oninput = () => fieldMessage(id);
+  }
+}
+for (const type of ["pointerdown","keydown","input","scroll"]) window.addEventListener(type, resetKioskTimer, {passive:true});
 $("startBtn").onclick = () => start("write");
 $("speakBtn").onclick = () => start("voice");
 $("sampleBtn").onclick = loadSample;
@@ -1415,14 +1545,16 @@ $("makeCardBtn").onclick = makeNfcCard;
 $("downloadCardBtn").onclick = downloadNfcCard;
 $("copyBtn").onclick = async () => {
   try { await navigator.clipboard.writeText($("cardLink").value); feedback("链接已复制。", true); }
-  catch { $("cardLink").select(); feedback("请手动复制已选中的链接。", true); }
+  catch {
+    $("cardLink").type = "text";
+    $("cardLink").select();
+    $("cardLink").onblur = () => { $("cardLink").type = "password"; };
+    feedback("请手动复制已选中的链接，离开输入框后会重新隐藏。", true);
+  }
 };
 $("unlockBtn").onclick = unlock;
 $("unlockPass").addEventListener("keydown", (event) => { if (event.key === "Enter") unlock(); });
-$("lockBtn").onclick = async () => {
-  await checkReader();
-  $("readerTitle").focus();
-};
+$("lockBtn").onclick = () => { resetLookup(); $("findName").focus(); };
 for (const button of document.querySelectorAll("[data-art]")) {
   button.onclick = () => {
     if (button.dataset.art === "qwen" && !generatedImage) generateContentImage();
@@ -1434,6 +1566,11 @@ for(const button of document.querySelectorAll("[data-abandon]")) button.onclick 
 };
 async function loadLetterConfig() {
   const config = await api("/api/letter-config");
+  if(config.hosted){
+    document.querySelector('.key-setup .hint').textContent='请用虚构署名和生日。取信时须登录同一个受邀账号，并使用这两项或小卡。';
+    document.querySelector('#donePane .muted').firstChild.textContent='十年后用同一受邀账号取信。';
+    $('speakBtn').hidden=true;
+  }
   baseQuestions = config.questions;
   followUps = config.followUps || [];
   questions = [...baseQuestions];
@@ -1451,7 +1588,7 @@ async function loadLetterConfig() {
   refreshPreview();
   for (const button of [$("startBtn"), $("speakBtn")]) {
     button.disabled = false;
-    if (capsuleId || !button.getAnimations) continue;
+    if (!button.getAnimations) continue;
     // Rehearse each gesture once without delaying clicks or the first voice prompt.
     button.classList.add("preview-motion");
     const motions = button.getAnimations({subtree:true});
@@ -1462,46 +1599,29 @@ async function loadLetterConfig() {
 for(const canvas of document.querySelectorAll("[data-illustration]")) drawArt(canvas, canvas.dataset.illustration);
 setDates();
 refreshPreview();
-if (archivePage) {
-  document.body.classList.replace("home-page","archive-page");
+if (archivePage || retrievePage) {
+  document.body.classList.replace("home-page",archivePage ? "archive-page" : "read-page");
   $("writeWorkspace").hidden = true;
-  $("archive").hidden = false;
   $("timerBox").hidden = true;
-  $("title").textContent = "我的信件";
-  $("subtitle").textContent = "信件后台仅显示当前身份密封的信。";
-  document.title = "我的信件 · 十年之后";
-} else if (capsuleId) {
-  document.body.classList.remove("home-page");
-  document.body.classList.add("read-page");
-  $("writeWorkspace").hidden = true;
-  $("reader").hidden = false;
-  $("timerBox").hidden = true;
-  $("title").textContent = "一封来自过去的信。";
-  $("subtitle").textContent = "模拟碰卡后，核对本人身份及本机密钥。";
-}
-identityChannel?.addEventListener("message", syncIdentity);
-window.addEventListener("focus", syncIdentity);
-window.addEventListener("pagehide", () => {
-  if (archivePage) return clearArchive("");
-  ++readEpoch;
-  clearReader();
-  clearDraft();
-});
-window.addEventListener("pageshow", (event) => { if (event.persisted) location.reload(); });
-(async () => {
-  try {
-    if (archivePage) return await loadArchive();
-    updateIdentity(await api("/api/session"));
-    if (capsuleId) await checkReader();
-    else {
-      await loadLetterConfig();
-      if (completedId) await restoreSealed(completedId);
-    }
-  } catch (error) {
-    feedback("无法连接本机服务。请确认 server.py 正在运行。", false, "globalStatus");
+  $("title").textContent = archivePage ? "信件后台" : "十年之后 · 取信";
+  $("subtitle").textContent = archivePage ? "仅显示存档状态与时间戳，无法提前拆信。" : "封存满十年才能拆信，以后台记录的北京时间为准。";
+  document.title = archivePage ? "信件后台 · 十年之后" : "取信官网 · 十年之后";
+  if (archivePage) {
+    $("archive").hidden = false;
+    loadArchive();
+  } else {
+    openStation();
+    window.addEventListener("hashchange", () => { if (location.hash) openStation(); });
   }
-})();
-
+} else {
+  loadLetterConfig().catch(() => feedback("无法连接本机服务，请检查网页服务。",false,"globalStatus"));
+}
+window.addEventListener("pagehide", () => {
+  ++readEpoch;
+  if (retrievePage) resetLookup();
+  else if (!archivePage) clearDraft();
+});
+window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 // The SVG is both the finished, still illustration and the path followed by the nib.
 function animateLetterSketch() {
   const canvas = $("inkDust");
@@ -1657,4 +1777,4 @@ function animateLetterSketch() {
   document.addEventListener("visibilitychange",sync);
   motion.addEventListener("change",sync);
 }
-if (!capsuleId && !archivePage) animateLetterSketch();
+if (!retrievePage && !archivePage) animateLetterSketch();
