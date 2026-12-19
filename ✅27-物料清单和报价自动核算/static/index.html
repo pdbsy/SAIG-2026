@@ -32,7 +32,7 @@
     <div class="entryTitle">
       <div><span class="sourceTag" id="origin">虚构样例</span>
       <h1>核对报价单和价格表</h1>
-      <p>直接核算虚构样例，或选择自己的 XLSX、CSV、TSV 文件。每份最多 2 MB。</p></div>
+      <p>选择虚构样例或自己的 XLSX、CSV、TSV 文件，核算前由模型核对表头。每份最多 2 MB。</p></div>
       <input type="file" accept=".json" hidden id="archive">
       <button class="plain" data-act="archive">打开报价档案</button>
       <button class="plain" id="back" data-act="back" hidden>返回当前报价</button>
@@ -54,9 +54,8 @@
     </div>
     <section class="panel recognition" id="recognition" hidden>
       <div class="readerLine">
-        <div><h2>识别表头与字段</h2><p>核对表头行后，仅将所选列名交给本机模型。</p></div>
-        <div class="readerActions"><button class="solid" id="recognize"><span data-icon="spark"></span>本地 AI 识别</button>
-        <button id="manualMap" class="text">手动匹配</button></div>
+        <div><h2>识别表头与字段</h2><p>开始核算时先用模型核对预置表头；本机 Qwen 优先，比赛 API 仅接收通用列名，可能计费。自备资料先识别并核对列映射，金额留在浏览器。</p></div>
+        <div class="readerActions"><button class="solid" id="recognize"><span data-icon="spark"></span>AI 识别表头</button></div>
       </div>
       <details id="headerPicker"><summary>选择工作表和表头行</summary><div id="headerChoices"></div></details>
       <p id="moreSamples">下载样例

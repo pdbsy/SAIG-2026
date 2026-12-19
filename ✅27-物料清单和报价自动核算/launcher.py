@@ -51,7 +51,7 @@ def check():
             raise SetupError(f"字体 {name} 无效，请重新解压。")
     import local_model
     print("本机 Qwen 7B 文件已检测到，推理需另行验证。" if local_model.available()
-          else "可选本机模型未就绪，仍可使用表格导入、手工映射与报价核算。")
+          else "本机模型未就绪。通用表头识别和讲解需要服务端 API 授权。")
 
 
 
@@ -77,7 +77,6 @@ def run():
         raise SetupError("端口应在 0 到 65535 之间。")
     os.chdir(ROOT)
     os.environ.pop("SAIG_TENANT", None)
-    os.environ.pop("SAIG_API_KEY", None)
     check()
     if args.check:
         import hashlib
@@ -85,11 +84,11 @@ def run():
         if weights.is_file():
             with weights.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c":
-                    raise SetupError("本机权重与说明中的版本不符，请核对来源或移出可选模型目录。")
+                    raise SetupError("本机权重与说明中的版本不符，请核对来源或移出模型目录。")
     import server
     pages = [("物料清单和报价自动核算", None)]
     server.GENERATED = True
-    print("无需云端授权。")
+    print("使用本机模型或比赛 API。仅主动识别、讲解时推理。")
     if args.check:
         print("环境检查通过，未启动服务或调用模型。")
         return

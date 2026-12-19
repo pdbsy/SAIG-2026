@@ -5,8 +5,7 @@ let sheet, tab = 'rows', result, dirty = false, timer;
 let rowFilter = 'all';
 const hosted=document.documentElement.hasAttribute('data-hosted');
 if(hosted) {
-  $('#recognize').hidden=true;
-  $('.readerLine p').textContent='托管模式仅在浏览器手动匹配，表头和数据不上传。';
+  $('.readerLine p').textContent='托管环境只识别服务器内置虚构样例，自备资料请在本机打开本题。';
 }
 const dialog = $('dialog'), modal = $('#modal');
 const icons = {
@@ -164,7 +163,7 @@ function render() {
   const {issues, points, prices, lines, gross, tax, net, matched, words} = result;
   const alerts=reviewRows(issues);
   $('#project').textContent = sheet.project;
-  $('#ref').textContent = active.archive ? '本机档案 · 请核原始凭证' : active.custom ? '按导入材料核算' : 'QT-2026-027';
+  $('#ref').textContent = active.archive ? '本机档案 · 请核原始凭证' : active.modelProof ? active.modelProof.model+' · 表头已核对' : '按导入材料核算';
   $('[data-act="drill"]').hidden=active.custom;
   $('[data-act="reset"]').lastChild.textContent=active.custom?'重置报价':'重置样例';
   $('#mode').textContent = dirty ? '本地编辑' : active.custom ? '本机文件' : '虚构样例';
@@ -233,7 +232,7 @@ function render() {
     <div><h2>${bad ? '发现 ' + issues.length + ' 处错漏' : empty ? '请新增点位' : limited ? '已核算，待核对' : '核对通过'}</h2>
     <p>${bad ? '含税合计较基准' + (gross === result.target ? '无差额' : (gross > result.target ? '多 ' : '少 ') + yen(gross > result.target ? gross-result.target : result.target-gross)) : empty ? '需要点位清单作为比对依据' : limited ? '' : '当前报价与基准一致'}${limited ? (bad ? '。' : '')+limited : ''}</p></div></div>
     <div class="checks">${checks.map(([name,ok])=>`<span class="${ok ? '' : 'bad'}">${icon(ok?'ok':'warn')}${name}</span>`).join('')}</div>
-    <div class="checkActions"><button class="localAdvice" data-act="assist" ${hosted?"hidden":""}>${icon('spark')}本地 AI 建议</button>
+    <div class="checkActions"><button class="localAdvice" data-act="assist" ${hosted?"hidden":""}>${icon('spark')}AI 建议</button>
     <button class="wide${ready?'':' solid'}" data-act="review">${bad ? '复核问题' : '查看复核明细'}${icon('go')}</button></div>`;
 }
 function notify(text) {
@@ -506,24 +505,24 @@ function printSheet() {
 window.addEventListener('beforeprint',printSheet);
 async function guide() {
   show('核算规则与示例讲解', `<h3>从点位核对到整单金额</h3>
-    <p>选择 XLSX、CSV 或 TSV 后，检查表头行，${hosted?"点击「手动匹配」。":"点击「本地 AI 识别」。"}核对字段和税点，点击「应用并预览」后开始核算。无模型时可手动匹配。原单空白单价按编号或名称查价，已填单价保留供比对。没有独立点位表时，无法判断原单是否漏报。在报价清单逐行填写，或通过复核补齐漏项。修改基准不会自动覆盖报价。</p>
+    <p>选择 XLSX、CSV 或 TSV 后，检查表头行，点击「AI 识别表头」。核对字段和税点，点击「应用并预览」后开始核算。原单空白单价按编号或名称查价，已填单价保留供比对。没有独立点位表时，无法判断原单是否漏报。在报价清单逐行填写，或通过复核补齐漏项。修改基准不会自动覆盖报价。</p>
     <p>面积按宽 × 高 × 数量 ÷ 1,000,000 计算，单位为平方米。按件物料只乘数量。未税单价乘计价量后每行四舍五入到分，汇总后乘税点，税额四舍五入到分。</p>
     <p>税点为虚构示例。手填金额均可留空。大写按本页格式核对，允许“人民币”前缀、圆或元、正或整及空格。</p>
     <h3>固定虚构案例</h3><p>入口立牌每套 150 元，点位要求 3 套，报价只填 2 套。演示税点为 6%。</p>
     <div class="hint">示例答案 · 少报 1 套，未税少 150 元，含税少 159 元。</div>
-    <p id="localInfo">正在检查本机模型…</p><button data-act="explain" disabled>用本地模型讲解示例</button><p id="answer" aria-live="polite"></p>`);
+    <p id="localInfo">正在检查模型…</p><button data-act="explain" disabled>用模型讲解示例</button><p id="answer" aria-live="polite"></p>`);
   const info = $('#localInfo'), button = $('[data-act="explain"]');
   if (hosted) {
     button.hidden=true;
-    info.textContent='托管模式请使用手动匹配，所有核算在浏览器完成。';
+    info.textContent='托管环境已停用模型接口，请在本机启动本题。';
     return;
   }
   try {
     const data = await (await fetch('/api/status')).json();
-    button.disabled = !data.local;
+    button.disabled = !data.local && !data.cloud;
     info.textContent = data.local ? '已检测到 ' + data.model + '。点击后在本机推理，只讲解上方虚构案例。'
-      : '未找到本机模型或推理程序。可继续使用核算与复核功能。';
-  } catch { info.textContent = '暂时无法检测本机模型。'; }
+      : data.cloud ? '点击后通过比赛 API 讲解上方虚构案例，可能消耗额度。' : '请配置本机模型或服务端 API 授权后重试。';
+  } catch { info.textContent = '暂时无法检测模型。'; }
 }
 
 // 仅传固定类别代码，不传项目、编号、金额、数量、原单文本或其他输入。
@@ -536,8 +535,8 @@ function assist() {
   const kinds = [...new Set(result.issues.map(i=>i.title))];
   const topic = kinds.length ? kinds.map(k=>adviceCodes[k]).join(',') : sheet.points.length ? limits()?'partial':'clean' : 'empty';
   const status = kinds.length ? kinds.join(' · ') : sheet.points.length ? limits()||'报价与基准一致' : '点位清单为空';
-  show('本地 AI 复核建议', `<div class="hint"><b>网页核算</b><br>${esc(status)}</div>
-    <div class="advice"><strong id="modelName">${icon('spark')}本机推理</strong>
+  show('AI 复核建议', `<div class="hint"><b>网页核算</b><br>${esc(status)}</div>
+    <div class="advice"><strong id="modelName">${icon('spark')}模型建议</strong>
     <p id="answer" aria-live="polite"></p></div>
     <p class="privacy">仅根据核对状态和错漏类型生成建议。报价明细留在浏览器，AI 不会改动清单或计算结果。</p>
     <div class="bottom"><button data-act="assist" disabled>重新生成</button>
@@ -546,22 +545,22 @@ function assist() {
 }
 async function explain(button, topic='sample') {
   const answer = $('#answer'), name = $('#modelName');
-  answer.textContent = '本地模型正在生成建议，首次加载可能需要几秒钟…';
+  answer.textContent = '模型正在生成建议，首次加载可能需要几秒钟…';
   answer.setAttribute('aria-busy','true');
   button.disabled = true;
   try {
     const response = await fetch('/api/explain',{method:'POST',headers:{'X-SAIG-Topics':topic}});
     const data = await response.json();
-    if (!response.ok || data.source !== 'local' || !data.message) {
-      answer.textContent = (data.error || '未取得本地建议。') + ' 核算与复核仍可使用。';
+    if (!response.ok || !['local','cloud'].includes(data.source) || !data.message) {
+      answer.textContent = (data.error || '未取得模型建议。') + ' 核算与复核仍可使用。';
       return;
     }
     if (name) name.append(' · ' + data.model);
-    answer.textContent = (name ? '' : '本地 AI 讲解 · ' + data.model + '\n') + data.message;
+    answer.textContent = (name ? '' : (data.source==='local'?'本地':'云端') + ' AI 讲解 · ' + data.model + '\n') + data.message;
   } catch { answer.textContent = '本机服务暂时不可用。核算与复核仍可使用。'; }
   finally { button.disabled = false; answer.removeAttribute('aria-busy'); }
 }
-let pending, active, sourceVersion=0;
+let pending, active, sourceVersion=0, verifyPreset, starting=false;
 const quoteFile=$('#quoteFile'), priceFile=$('#priceFile');
 function viewInputs(open) {
   $('#intake').hidden=!open;
@@ -621,7 +620,7 @@ async function readInputs(name='报价单') {
   function update(next,tabName='报价单'){
     if(version!==sourceVersion)return;
     pending=next;
-    $('[data-act="start"]').disabled=!next;
+    $('[data-act="start"]').disabled=!next||starting;
     $('#sourceNote').classList.remove('bad');
     if(next)return preview(tabName);
     for(const id of ['sourceTabs','sourceTable','sourceMeta']) $('#'+id).replaceChildren();
@@ -635,7 +634,8 @@ async function readInputs(name='报价单') {
       readSource(p,'/source/prices.xlsx','价格表')
     ]);
     if(version!==sourceVersion)return;
-    Recognition.setup(quote,price,custom,update);
+    verifyPreset=Recognition.setup(quote,price,custom,update);
+    if(hosted && custom) $('#recognize').hidden=true;
     if(custom)update(null);
     else update({...Intake.combine(quote,price),custom},name);
   } catch(error) {
@@ -677,6 +677,28 @@ function reload(broken, force=false, source=active) {
   render();
   window.scrollTo(0,0);
 }
+async function startCalculation(){
+  const candidate=pending, version=sourceVersion, button=$('[data-act="start"]');
+  if(!candidate || starting)return;
+  if(candidate.modelProof){reload(false,false,candidate);return;}
+  if(candidate.custom || !verifyPreset)return;
+  starting=true;
+  button.disabled=true;
+  try{
+    const proof=await verifyPreset();
+    if(sourceVersion!==version || pending!==candidate)return;
+    candidate.modelProof=proof;
+    reload(false,false,candidate);
+  }catch(error){
+    if(sourceVersion===version){
+      $('#sourceNote').classList.add('bad');
+      $('#sourceNote').textContent=error.message+' 请重新开始模型核对。';
+    }
+  }finally{
+    starting=false;
+    button.disabled=!pending;
+  }
+}
 document.addEventListener('click', e => {
   const target = e.target.closest('[data-act]');
   if (!target) return;
@@ -686,7 +708,7 @@ document.addEventListener('click', e => {
     case 'redo': travel(redoStack,undoStack); break;
     case 'save': saveProject(); break;
     case 'archive': $('#archive').click(); break;
-    case 'start': if(pending)reload(false,false,pending); break;
+    case 'start': startCalculation(); break;
     case 'sources': viewInputs(true); break;
     case 'back': viewInputs(false); break;
     case 'preview': if(pending){preview(key);$('#sourceTabs [aria-pressed=true]').focus({preventScroll:true});} break;

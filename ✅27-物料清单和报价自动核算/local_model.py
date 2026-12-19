@@ -1,9 +1,12 @@
-"""本机 Qwen 推理。表头识别与预设复核讲解分开校验。"""
+"""本机 Qwen 优先。比赛 API 仅允许通用列名及预设类别。表头识别与预设复核讲解分开校验。"""
 import json
 import os
 from pathlib import Path
 import re
 import subprocess
+import http.client
+
+from demo_tables import POINT_HEADERS, PRICE_HEADERS
 from threading import Lock
 
 
@@ -56,21 +59,71 @@ def instructions(value):
         text for key, text in STEPS.items() if key in codes)
 
 
-def explain(topic):
+API_MODEL = "qwen3.8-flash"
+PUBLIC_LABELS = frozenset((*POINT_HEADERS, *PRICE_HEADERS, "报价单价（元）", "布置要求", "制作说明",
+    "安装区域", "品名", "订购数量", "成品尺寸(cm)", "本次单价", "小计", "计量单位", "商品名称",
+    "结算单价", "类别", "备注", "点位", "数量", "单价", "规格", "成品尺寸（cm）", "件数", "货号",
+    "不含税单价", "未税单价", "总价", "展品名", "每件售价", "税率", "税点", "序号", "物料编码"))
+
+
+class PrivateHeader(ValueError):
+    """Nonstandard labels may contain customer data and require local inference."""
+
+
+def api_key():
+    return os.getenv("SAIG27_API_KEY", "").strip() or os.getenv("SAIG_API_KEY", "").strip()
+
+
+def status():
+    local = available()
+    cloud = not local and bool(api_key())
+    return {"local": local, "cloud": cloud, "model": MODEL if local else API_MODEL if cloud else None}
+
+
+def ask_api(system, user, *, structured=False):
+    key = api_key()
+    if not key:
+        raise ValueError("缺少比赛服务授权")
+    payload = {"model": API_MODEL, "temperature": 0, "max_tokens": 1500 if structured else 512,
+               "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    if structured:
+        payload["response_format"] = {"type": "json_object"}
+    connection = http.client.HTTPSConnection("llm.markyin.com", timeout=45)
+    try:
+        connection.request("POST", "/v1/chat/completions", json.dumps(payload).encode(),
+                           {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+        response = connection.getresponse()
+        if response.status != 200:
+            raise ValueError
+        result = json.loads(response.read(65537).decode("utf-8"))["choices"][0]["message"]["content"]
+        if not isinstance(result, str) or not result.strip():
+            raise ValueError
+        return result.strip()
+    except (KeyError, IndexError, TypeError, RecursionError, http.client.HTTPException) as exc:
+        raise ValueError("模型响应无效") from exc
+    finally:
+        connection.close()
+
+
+def explain(topic, *, cloud=False):
     directions = instructions(topic)
-    prompt = (
-        "<|im_start|>system\n你是活动物料报价复核员。用简体中文给出一段可以照做的复核建议，"
+    system = (
+        "你是活动物料报价复核员。用简体中文给出一段可以照做的复核建议，"
         "遵循用户指定的顺序和数据来源，解释原因。点位清单管物料、规格和数量，价格表管单价和税点。"
         "不要补充未提及的问题，不要代算、编造数字或声称已修改。每项用一句简短中文说明，不要标题或 Markdown。"
-        "<|im_end|>\n<|im_start|>user\n" + directions + "<|im_end|>\n<|im_start|>assistant\n"
     )
-    completed = subprocess.run(
-        [str(ENGINE.resolve()), "--offline", "--model", str(WEIGHTS.resolve()),
-         "--no-warmup", "--no-conversation", "--no-display-prompt", "--color", "off",
-         "--ctx-size", "1536", "--predict", "512", "--temp", "0", "--prompt", prompt],
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        env={"PATH": os.defpath}, timeout=45, check=True)
-    answer = completed.stdout.decode("utf-8").strip().removesuffix("[end of text]").strip()
+    if cloud:
+        answer = ask_api(system, directions)
+    else:
+        prompt = ("<|im_start|>system\n" + system + "<|im_end|>\n<|im_start|>user\n"
+                  + directions + "<|im_end|>\n<|im_start|>assistant\n")
+        completed = subprocess.run(
+            [str(ENGINE.resolve()), "--offline", "--model", str(WEIGHTS.resolve()),
+             "--no-warmup", "--no-conversation", "--no-display-prompt", "--color", "off",
+             "--ctx-size", "1536", "--predict", "512", "--temp", "0", "--prompt", prompt],
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            env={"PATH": os.defpath}, timeout=45, check=True)
+        answer = completed.stdout.decode("utf-8").strip().removesuffix("[end of text]").strip()
     # 只归一化行首的列表序号，正文中的数字仍会被拒绝。
     answer = re.sub(r"(?m)^[ \t]*(?:[1-9]|1[01])[.、)][ \t]+", "• ", answer)
     if (not 8 <= len(answer) <= 420 or not re.search(r"[一-龥]", answer)
@@ -125,7 +178,7 @@ def validate_mapping(data, mapping):
     return mapping
 
 
-def recognize(data):
+def recognize(data, *, cloud=False):
     """让模型按输入顺序逐列分类，语法限制返回的行数、列数与词表。"""
     validate_headers(data)
     system = (
@@ -163,14 +216,19 @@ def recognize(data):
                      alternatives(roles)+columns+' ws "}"')
     grammar = ('root ::= "{" ws ' + ' ws "," ws '.join(parts) + ' ws "}"\nfield ::= ' +
                alternatives((*FIELDS, 'other')) + '\nws ::= [ \\t\\n]*\n')
-    completed = subprocess.run(
-        [str(ENGINE.resolve()), '--offline', '--model', str(WEIGHTS.resolve()),
-         '--no-warmup', '--no-conversation', '--no-display-prompt', '--color', 'off',
-         '--ctx-size', '6144', '--predict', '1050', '--temp', '0', '--grammar', grammar,
-         '--file', '/dev/stdin'],
-        input=prompt.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        env={'PATH': os.defpath}, timeout=75, check=True)
-    answer=completed.stdout.decode().strip().removesuffix('[end of text]').strip()
+    if cloud:
+        if any(label not in PUBLIC_LABELS for cols in labels.values() for label in cols.values()):
+            raise PrivateHeader
+        answer = ask_api(system, json.dumps(labels, ensure_ascii=False), structured=True)
+    else:
+        completed = subprocess.run(
+            [str(ENGINE.resolve()), '--offline', '--model', str(WEIGHTS.resolve()),
+             '--no-warmup', '--no-conversation', '--no-display-prompt', '--color', 'off',
+             '--ctx-size', '6144', '--predict', '1050', '--temp', '0', '--grammar', grammar,
+             '--file', '/dev/stdin'],
+            input=prompt.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            env={'PATH': os.defpath}, timeout=75, check=True)
+        answer=completed.stdout.decode().strip().removesuffix('[end of text]').strip()
     raw=json.loads(answer)
     if not isinstance(raw, dict) or raw.keys()!=data.keys():
         raise ValueError

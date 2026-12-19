@@ -49,7 +49,7 @@ class Handler(BaseHTTPRequestHandler):
         if not self.local():
             return self.reply(403, {})
         if self.path == "/api/status":
-            return self.reply(200, {"cloud": False, "local": local_model.available(), "model": local_model.MODEL})
+            return self.reply(200, local_model.status())
         if self.path in SOURCES:
             return self.reply(200, demo_tables.workbook(SOURCES[self.path]),
                               "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
@@ -73,20 +73,31 @@ class Handler(BaseHTTPRequestHandler):
             local_model.validate_headers(data)
         except (ValueError, RecursionError):
             return self.reply(400, {"error": "表头候选过多或无效，请先指定工作表和表头行。"})
-        if not local_model.available():
-            return self.reply(503, {"error": "本机模型未就绪，可先手动匹配。"})
+        if HOSTED:
+            def columns(headers):
+                return {chr(66+i): label for i,label in enumerate(headers)}
+            fixed = {"Q1":columns((*demo_tables.POINT_HEADERS,"报价单价（元）")),
+                     "Q2":columns((*demo_tables.POINT_HEADERS,"布置要求")),
+                     "P1":columns(demo_tables.PRICE_HEADERS)}
+            if data != fixed:
+                return self.reply(403, {"error":"托管版只识别服务器内置虚构样例。"})
+        state = local_model.status()
+        if not state["model"]:
+            return self.reply(503, {"error": "模型未就绪，请配置本机 Qwen 或服务端 API 授权后重试。"})
         if not local_model.BUSY.acquire(blocking=False):
-            return self.reply(429, {"error": "本机模型正在工作，请稍后重试。"})
+            return self.reply(429, {"error": "模型正在工作，请稍后重试。"})
         try:
-            mapping = local_model.recognize(data)
-        except (OSError, ValueError, subprocess.SubprocessError):
-            return self.reply(502, {"error": "本地模型未给出有效列对应关系，请调整表头或手动匹配。"})
+            mapping = local_model.recognize(data) if state["local"] else local_model.recognize(data, cloud=True)
+        except local_model.PrivateHeader:
+            return self.reply(422, {"error": "含非通用列名，未发送到云端。请核对表头行，或配置本机 Qwen 后重试。"})
+        except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
+            return self.reply(502, {"error": "模型未给出有效列对应关系，请核对表头或服务端授权后重试。"})
         finally:
             local_model.BUSY.release()
-        self.reply(200, {"source": "local", "model": local_model.MODEL, "mapping": mapping})
+        self.reply(200, {"source": "local" if state["local"] else "cloud", "model": state["model"], "mapping": mapping})
 
     def do_POST(self):
-        if HOSTED:
+        if HOSTED and self.path != "/api/recognize":
             return self.reply(405, {})
         if not self.local() or self.headers.get("Origin") != "http://" + self.headers["Host"]:
             return self.reply(403, {})
@@ -102,17 +113,18 @@ class Handler(BaseHTTPRequestHandler):
             local_model.instructions(topic)
         except ValueError:
             return self.reply(400, {"error": "复核类别无效。"})
-        if not local_model.available():
-            return self.reply(503, {"error": "未找到本机推理程序或匹配的模型文件。请按运行说明配置。"})
+        state = local_model.status()
+        if not state["model"]:
+            return self.reply(503, {"error": "模型未就绪，请配置本机 Qwen 或服务端 API 授权后重试。"})
         if not local_model.BUSY.acquire(blocking=False):
-            return self.reply(429, {"error": "本地模型正在处理另一条讲解，请稍后重试。"})
+            return self.reply(429, {"error": "模型正在处理另一条讲解，请稍后重试。"})
         try:
-            message = local_model.explain(topic)
+            message = local_model.explain(topic) if state["local"] else local_model.explain(topic, cloud=True)
         except (OSError, ValueError, subprocess.SubprocessError):
-            return self.reply(502, {"error": "本地模型未能生成有效建议，请重试。"})
+            return self.reply(502, {"error": "模型未能生成有效建议，请重试。"})
         finally:
             local_model.BUSY.release()
-        self.reply(200, {"source": "local", "model": local_model.MODEL, "message": message})
+        self.reply(200, {"source": "local" if state["local"] else "cloud", "model": state["model"], "message": message})
 
 
 if __name__ == "__main__":

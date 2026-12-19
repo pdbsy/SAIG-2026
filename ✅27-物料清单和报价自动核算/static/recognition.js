@@ -41,7 +41,7 @@ const Recognition = (() => {
     for(const [id,s] of Object.entries(books)){
       if(!s.head)continue;
       const entries=Object.entries(s.rows.get(s.head));
-      check(entries.length<=32 && entries.every(([k])=>k.length<=2),s.name+' 的表头超过 32 列或列号过大。可手动匹配。');
+      check(entries.length<=32 && entries.every(([k])=>k.length<=2),s.name+' 的表头超过 32 列或列号过大。请调整表头后重试。');
       result[id]=Object.fromEntries(entries.map(([k,v])=>[k,v.replace(/[<>\x00-\x1f]/g,' ').slice(0,48)]));
     }
     return result;
@@ -253,8 +253,11 @@ const Recognition = (() => {
     const box=el('mapping'),status=el('modelStatus'),button=el('recognize');
     const choose=el('headerChoices');
     el('recognition').hidden=false;
+    button.hidden=!custom;
+    el('headerPicker').hidden=!custom;
     el('moreSamples').hidden=custom;
     el('headerPicker').open=custom;
+    if(!custom)for(const table of Object.values(books))table.head=8;
     choose.innerHTML=Object.entries(books).map(([id,s])=>{
       const title=(id[0]==='Q'?'报价单':'价格表')+' · '+s.name;
       const opts=s.headers.map(([n,r])=>[n,'第 '+n+' 行 · '+Object.keys(r).length+' 列　'+Object.values(r)[0].slice(0,48)]);
@@ -284,7 +287,7 @@ const Recognition = (() => {
       return Object.entries(books).filter(([id,s])=>id[0]===(role==='prices'?'P':'Q')&&s.head)
         .map(([id,s])=>[id,s.name+' · 第 '+s.head+' 行']);
     }
-    function showMap(seed){
+    function showMap(seed,proof){
       const map={};
       for(const role of Object.keys(roles)){
         const initial=role==='points'?null:{table:candidates(role)[0][0]};
@@ -328,7 +331,7 @@ const Recognition = (() => {
             const values={};
             for(const k of [...Object.keys(d),'scale','defaultUnit'])values[k]=box.querySelector('[name="'+k+'"]').value.trim();
             const output=extract(books,resultMap,values);
-            update(output);
+            update({...output,modelProof:proof});
             notice.textContent='已读取 '+output.state.rows.length+' 行报价、'+output.state.prices.length+' 项价格。请在下方核对预览后开始核算。';
             notice.className='';
             el('sourceTable').closest('article').scrollIntoView({block:'center'});
@@ -358,33 +361,58 @@ const Recognition = (() => {
         }
       };
     }
-    async function start(ai){
+    async function recognizeHeaders(){
+      check(candidates('quote').length && candidates('prices').length,'报价单和价格表各需保留至少一张工作表。');
+      const response=await fetch('/api/recognize',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(headerData(books))});
+      const data=await response.json();
+      check(response.ok && ['local','cloud'].includes(data.source) && data.model && data.mapping,
+        data.error||'模型未返回有效结果。');
+      return data;
+    }
+    async function verifyPreset(){
+      const token=generation;
+      status.textContent='模型正在核对预置报价表、点位清单和价格表的列名…';
+      try {
+        const data=await recognizeHeaders();
+        check(token===generation,'原件已变化，请重新开始。');
+        const expected={
+          quote:{name:'报价单', fields:{id:'B',place:'C',sku:'D',name:'E',width:'F',height:'G',qty:'H',unit:'I',price:'J'}},
+          points:{name:'点位清单', fields:{id:'B',place:'C',sku:'D',name:'E',width:'F',height:'G',qty:'H',unit:'I'}},
+          prices:{name:'价格表', fields:{sku:'B',name:'C',unit:'D',price:'E'}}
+        };
+        for(const [role,target] of Object.entries(expected)){
+          const item=data.mapping[role];
+          check(item && books[item.table]?.name===target.name && books[item.table].head===8 &&
+            Object.entries(target.fields).every(([field,col])=>item[field]===col),
+            target.name+' 的模型字段与预置原件未核对一致，请重新识别。');
+        }
+        const proof={model:data.model,source:data.source};
+        status.textContent=proof.model+(proof.source==='local'?' · 本机':' · API')+' 已核对三张预置表的列对应关系。';
+        return proof;
+      } catch(error) {
+        if(token===generation)status.textContent=error.message+' 本次核算尚未生成。';
+        throw error;
+      }
+    }
+    async function start(){
       clear();
       const token=generation;
       try{
-        check(candidates('quote').length && candidates('prices').length,'报价单和价格表各需保留至少一张工作表。');
-        if(!ai){
-          status.textContent='手动匹配 · 请选择各字段对应的原始列。';
-          showMap(null);
-          return;
-        }
         button.disabled=true;
-        status.textContent='本机模型正在识别工作表和列名，请稍候…';
-        const response=await fetch('/api/recognize',{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify(headerData(books))});
-        const data=await response.json();
+        status.textContent='模型正在识别工作表和列名，请稍候…';
+        const data=await recognizeHeaders();
         if(token!==generation)return;
-        check(response.ok && data.source==='local' && data.mapping,data.error||'本机模型未返回有效结果。');
-        showMap(data.mapping);
-        status.textContent=data.model+' 已在本机完成识别，请核对各列，按需修改后再应用。';
+        showMap(data.mapping,{model:data.model,source:data.source});
+        status.textContent=data.model+(data.source==='local'?' · 本机':' · API')+' 已完成识别，请核对各列，按需修改后再应用。';
       }catch(error){
-        if(token===generation)status.textContent=error.constructor===Error?error.message:'本机识别服务不可用，可手动匹配。';
+        if(token===generation)status.textContent=error.constructor===Error?error.message:'本机识别服务不可用，请调整表头后重试。';
       }finally{
         if(token===generation)button.disabled=false;
       }
     }
-    button.onclick=()=>start(true);
-    el('manualMap').onclick=()=>start(false);
+    button.onclick=start;
+    return verifyPreset;
   }
   return {setup,reset,units};
 })();
