@@ -121,7 +121,7 @@ function samplePage(samples) {
   const docs = samples.filter(s => s.preview === '/examples/' + s.id);
   const previews = docs.length ? el('section', 'previews',
     el('h3', '', '查看已生成的报告'),
-    el('small', '', config.model + ' · 虚构样例，打开不消耗额度'),
+    el('small', '', '虚构样例 · 本地生成，不消耗模型额度'),
     el('div', '', ...docs.map(s => {
       const link = el('a', '', s.name, icon('arrow'));
       link.href = s.preview;
@@ -168,7 +168,7 @@ function replayInterview() {
     dialog.scrollTop=0;
     next.focus({preventScroll:true});
   };
-  modal('展会押金为什么迟迟没退？',el('p','help','虚构企业 · '+config.model+' 实测回放 · 无需调用云端'),body);
+  modal('展会押金为什么迟迟没退？',el('p','help','虚构企业 · '+config.model+' 实测问答 · 方案为本地改编'),body);
   go(0);
 }
 // The live interview has no questionnaire or answer choices. Each prompt is returned by the gateway.
@@ -310,7 +310,7 @@ function progressCard() {
     memo.append(el('h3','','访谈提纲'),
       el('p','',el('b','','还原现场'),'从一笔具体业务里找到最早出错的环节。'),
       el('p','',el('b','','核对判断'),'对照一笔正常业务，确认原因和可改动的范围。'),
-      el('p','',el('b','','比较三个方案'),'围绕同一个问题，分别列出交付物、工期、实施费和验收办法。'));
+      el('p','',el('b','','比较三个方案'),'对同一个问题，比较降本、提效和组织优化三种做法。'));
   }
   side.append(memo);
   return side;
@@ -346,11 +346,21 @@ function connectionHelp() {
   const port=location.port && location.port!=='8731' ? ' --port '+location.port : '';
   return el('section','connection-help',el('div','',check,status),
     el('details','',el('summary','','如何恢复本机服务？'),
-      el('p','','保持此页打开。在比赛工作区根目录启动云端访谈服务，再点「检查连接」。'),
-      el('code','','python3 -B 演示中心/hub.py --cloud 31'+port)));
+      el('p','','保持此页打开。在解压目录重新启动并输入授权，再点「检查连接」。'),
+      el('code','','python3 -B launcher.py --no-browser'+port)));
 }
 function renderLive() {
   stage='live';
+  if(config.archive){
+    const intro=el('section','card live-card opening',el('h2','','选一家虚构企业，核对十项回答'),
+      el('p','help','本次试用采用本地规则，不调用云端。修改回答后生成三项方案，可单独试算开发费。'),
+      button('case-link',savedReports,icon('page'),'我的报告',icon('right')));
+    if(config.replay)intro.append(button('case-link',replayInterview,icon('clock'),'回放展会退押金案例 · 5 问',icon('right')));
+    main.replaceChildren(intro,el('section','examples',sampleList(config.samples)));
+    $('#examples').disabled=$('#reset').disabled=false;
+    window.scrollTo(0,0);
+    return;
+  }
   const response=live.responses.at(-1);
   const first=!response;
   const done=live.review;
@@ -388,7 +398,7 @@ function renderLive() {
         el('b','','仍需核实'),el('p','',response.gap||'未确认的资料和权限将作为待核实条件。')));
       const review=el('details','history',el('summary','','回看访谈 · '+live.turns.length+' 轮'),transcript());
       card.append(review,el('p','help',report?.adaptive?'返回报告不消耗额度。修改回答后需要重新生成。':
-        '确认后将本次问答交给云端，生成三个独立 Agent 方案。模型单价缺失或过期时，会另请 Qwen 联网查价并核对官网，查价不含访谈内容。生成和检索可能消耗额度。'));
+        '确认后将问答交给云端，分别生成降本、提效、组织优化三个独立方案。模型单价缺失或过期时，会另请 Qwen 联网查价并核对官网，查价不含访谈内容。生成和检索可能消耗额度。'));
       const resume=live.turns.length<10 && response.question ? button('quiet',()=>{
         live.review=false;
         live.warning='';
@@ -540,7 +550,7 @@ function review() {
       icon('architecture')),
     el('div','review-body',el('section','',groupTitle('业务现场',7),rows(questions.slice(0,7))),
       el('section','',groupTitle('决策偏好',3),rows(questions.slice(7)),
-        el('div','modes',el('h3','','想试试动态追问？'),el('p','','仅将首段业务描述填入开场，其他样例选择不会带入。'),
+        config.archive?null:el('div','modes',el('h3','','想试试动态追问？'),el('p','','仅将首段业务描述填入开场，其他样例选择不会带入。'),
           button('link',()=>home(answers.business),'用此事例开场',icon('next'))))),
     el('p','error'),el('div','bottom',button('quiet',()=>home(),icon('back'),'返回'),button('primary',()=>requestReport(),icon('spark'),'生成本地报告')));
   main.append(panel);
@@ -633,10 +643,13 @@ function subsection(n, title, subtitle) {
   return el('div', 'subhead', el('h3','',el('span', 'number', num(n)),title),
     subtitle ? el('small', '', subtitle) : null);
 }
+function direction(a) {
+  return a.direction ? el('span','direction',a.direction) : null;
+}
 function comparison(r) {
   const matrix = el('div', 'matrix', ...r.agents.map((a,i) =>
     el('div', 'score-row',
-      el('div', 'score-name', el('b', '', a.name),
+      el('div', 'score-name', el('b', '', direction(a),a.name),
         el('span', '', el('strong','', a.total), ' / 20'), el('small','',a.phase)),
       el('div','score-grid', ...a.scores.map((s,j) =>
         el('div', 'score-cell', el('div','', r.dimensions[j],
@@ -644,7 +657,7 @@ function comparison(r) {
   const roadmap = el('div', 'road', ...r.roadmap.map((s,i) =>
     el('div', '', el('span', 'node', num(i+1)), el('b','',s.label),
       el('small','',s.owner), el('p','',s.action))));
-  return el('section', 'compare-section', subsection(2, '三个方案，如何选一个', r.adaptive?'模型初评 · 待复核':'本地规则评分'),
+  return el('section', 'compare-section', subsection(2, '三个方案，如何选一个', r.replay?'回放示例 · 本地改编':r.adaptive?'模型初评 · 待复核':'本地规则评分'),
     el('p', 'rubric', r.scoring), matrix, el('h3','road-title','单项试跑计划'),roadmap,
     el('p','hold',r.hold));
 }
@@ -666,22 +679,91 @@ function pricingEvidence(pricing) {
         el('div','price-links',...refs.map(reference))))));
 }
 
+function estimatePanel(r) {
+  if(!r.agents.every(a=>a.personDays)) return null;
+  const field = (value,placeholder) => Object.assign(el('input'),{
+    type:'text',inputMode:'decimal',value,placeholder,maxLength:12,autocomplete:'off'
+  });
+  const rate=field('500','填写单价'), budget=field(r.cap??'','待确认');
+  const results=el('div','estimate-results');
+  results.setAttribute('role','status');
+  const csv=button('secondary',()=>{},'导出试算 CSV');
+  function cents(input) {
+    const value=input.value.trim();
+    return /^\d{1,9}(?:\.\d{1,2})?$/.test(value) ? Math.round(Number(value)*100) : NaN;
+  }
+  function recalculate(){
+    const price=cents(rate), limit=budget.value.trim()?cents(budget):null;
+    results.replaceChildren();
+    csv.disabled=true;
+    if(!(price>0)||Number.isNaN(limit)){
+      results.textContent='请填写正数单价，预算可填零或留空。金额最多九位整数、两位小数。';
+      return;
+    }
+    const yuan=n=>(n/100).toFixed(2);
+    const rows=[['方案','试算单价（元/人日）','人日下限','人日上限','开发费下限（元）','开发费上限（元）','预算（元）','判断']];
+    for(const a of r.agents){
+      const [min,max]=a.personDays, lo=min*price, hi=max*price;
+      const verdict=limit===null?'预算待确认':lo>limit?'至少超出 ¥'+yuan(lo-limit):
+        hi>limit?'可能超出 ¥'+yuan(hi-limit):'预算内 · 至少剩余 ¥'+yuan(limit-hi);
+      results.append(el('div','work-line',el('span','',a.name+' · '+min+'–'+max+' 人日'),
+        el('b','',el('span','','¥'+yuan(lo)+'–'+yuan(hi)),el('span','',verdict))));
+      rows.push([a.name,yuan(price),min,max,yuan(lo),yuan(hi),limit===null?'待确认':yuan(limit),verdict]);
+    }
+    csv.disabled=false;
+    csv.onclick=()=>exportRows('三项开发费试算',rows);
+  }
+  rate.oninput=budget.oninput=recalculate;
+  recalculate();
+  return el('section','estimate-tool',
+    el('p','help','保留各方案原有范围和人日。默认单价仅为示例，不含维护与模型费。试算单独导出，原报告不变。'),
+    el('div','work-filters',el('label','','单价（元/人日）',rate),el('label','','单项预算（元）',budget),csv),results);
+}
+
+async function savedReports(){
+  try {
+    const {items}=await api('saved');
+    const list=el('div','');
+    if(!items.length)list.append(el('p','help','还没有保存报告。生成后可选择存入本人档案。'));
+    for(const item of items){
+      const link=Object.assign(el('a','link',item.company+' · '+item.date),{
+        href:'/api/saved/'+item.id,download:'诊断报告.html'});
+      const remove=button('quiet',async()=>{
+        if(!confirm('从本人档案中删除这份报告？'))return;
+        try {await api('remove',{id:item.id}); dialog.close(); await savedReports();}
+        catch(err){remove.textContent=errorText(err);}
+      },'删除');
+      list.append(el('div','work-line',link,remove));
+    }
+    modal('我的报告 · 点击下载',list);
+  }catch(err){message(errorText(err));}
+}
+
 function showReport() {
   const r = report;
-  const source = r.source === 'cloud' ? '云端 AI 生成 · ' + r.model : '本地模拟 · 规则计算';
+  const source = r.replay ? 'Qwen 访谈回放 · 方案为本地改编' : r.source === 'cloud' ? '云端 AI 生成 · ' + r.model : '本地模拟 · 规则计算';
   const printButton = button('secondary', () => window.print(), icon('print'), '打印 / 存 PDF');
   const save = button('primary', () => download(save), icon('download'), '下载报告', el('small', '', 'HTML'));
   const evidence = pricingEvidence(r.pricing);
+  const tool=estimatePanel(r);
+  const compareCost=tool?button('secondary',()=>modal('开发费试算',tool),'预算试算'):null;
+  const archive=button('secondary',async()=>{
+    if(!confirm('将这份虚构诊断报告保存到当前账号？报告含企业画像和费用估算。'))return;
+    archive.disabled=true;
+    try{await api('saved',{report:r});archive.textContent='已存入本人档案';}
+    catch(err){message(errorText(err));archive.disabled=false;}
+  },'存入本人档案');
   const plans = r.agents.map((a, i) => {
     const article = el('article', 'plan',
-      el('div', 'plan-head', el('span', 'number', num(i+1)), el('h3','', a.name), el('span', 'phase', a.phase)),
+      el('div', 'plan-head', el('span', 'number', num(i+1)), el('h3','',direction(a),a.name), el('span', 'phase', a.phase)),
       el('p', 'reason', a.reason),
       a.output ? el('p','handoff',el('b','',a.output), '交给'+a.owner+'复核') : null,
       el('div','before-flow',el('strong','','原流程推定'),el('span','',a.before.join('  →  '))),
       el('ol', 'flow', ...a.workflow.map((step, j) =>
         el('li', '', el('strong', '', ['人工准备','助手处理','人工复核'][j]), step))),
       facts([{label:'启动条件',value:a.condition},{label:'异常接管',value:a.fallback},
-        {label:'权限边界',value:a.guardrail},{label:'验收方式',value:a.acceptance},
+        {label:'权限边界',value:a.guardrail},...(a.metric?[{label:'对照指标',value:a.metric}]:[]),
+        {label:'验收方式',value:a.acceptance},
         {label:'开发安排',value:a.duration + ' · ' + a.basis}]),
       a.costs?.length ? el('div','costs',
         el('div','cost-total',el('strong','','一次性开发费'),el('b','',a.price)),
@@ -702,7 +784,8 @@ function showReport() {
   };
   const table = el('div', 'portfolio', el('div', 'columns table-head', ...['Agent 方案', '建议', '预计工期', '一次性开发费'].map(s => el('span','',s))),
     ...r.agents.map((a, i) => button('columns', () => jump(plans[i]),
-      el('div','offer',el('strong', '', el('b','',num(i+1)), a.name, icon('right')),a.output ? el('small','',a.output+' · '+a.owner+'复核') : null),
+      el('div','offer',el('strong', '', el('b','',num(i+1)),direction(a),a.name, icon('right')),
+        a.metric ? el('small','indicator','对照指标 · '+a.metric) : el('small','',a.output)),
       el('span', 'when', a.phase), el('span', 'duration', a.duration), el('strong', 'price', a.price),
       evidence ? el('span','recurring',el('span','','维护参考上限　'+a.maintenance),
         el('span','','模型费示例　'+a.modelCost)) : null)));
@@ -710,13 +793,13 @@ function showReport() {
   const overview=el('section','overview',subsection(1,'现状与单项建议',r.adaptive?'基于本次访谈 · 推断待核实':'访谈自述 · 分段表示选项档位或资料种类数'),
     r.signals?.length ? signalsView(r) : null,el('p','reason',r.summary),
     el('div','priority',el('strong','','优先建议'),r.priority),
-    el('div','estimate',el('h3','','三个独立 Agent 方案'),el('small','','任选其一，点击查看实施明细')),
+    el('div','estimate',el('h3','','同一问题，三个方向'),el('small','','任选其一，点击查看实施明细')),
     table,el('p','budget',r.budgetNote+(evidence?' 维护按质保期满后首年预留，模型费以每月 1,000 次调用为例。':'')),
     evidence,
     el('div','inputs',el('section','',el('h3','','企业画像'),facts(r.profile)),
       el('section','',el('h3','','决策偏好'),facts(r.preferences))),
     el('div','boundaries',el('h3','','验收与估算说明'),el('ul','notes',...r.notes.map(n=>el('li','',n)))));
-  const implementation=el('section','implementation',subsection(3,'三个方案分别怎么做','每个方案都可单独试用。原流程待核实，金额和对外动作由人决定'),...plans);
+  const implementation=el('section','implementation',subsection(3,'三个方案分别怎么做','每项均可单独试用。分工调整须经批准，金额和对外动作由人决定'),...plans);
   const nav=el('nav','report-nav', ...[overview,compare,implementation].map((node,i)=>
     button('',()=>jump(node),['企业画像','方案评分','实施流程'][i])));
   nav.setAttribute('aria-label','报告目录');
@@ -725,7 +808,7 @@ function showReport() {
     el('div','intro',el('div','',el('div','eyebrow',icon('page'),source),
       el('h2','',(r.topic || '企业 AI 转型')+' · 诊断报告'),el('p','',r.company)),icon('architecture')),
     nav,el('div','paper',overview,compare,implementation));
-  main.append(el('div','tools',button('quiet',()=>r.adaptive?renderLive():goto('review'),icon('back'),r.adaptive?'回看访谈':'修改样例'),printButton,save),documentView);
+  main.append(el('div','tools',button('quiet',()=>r.adaptive?renderLive():goto('review'),icon('back'),r.adaptive?'回看访谈':'修改样例'),compareCost,config.archive?archive:null,printButton,save),documentView);
 }
 function trackReportSection() {
   if (stage!=='report') return;
@@ -831,3 +914,17 @@ async function init() {
   }
 }
 init();
+
+function exportRows(title, rows) {
+  const cell = value => {
+    const text = String(value ?? '');
+    return '"' + (/^\s*[=+\-@＝＋－＠]/u.test(text) ? "'" : '') + text.replaceAll('"','""') + '"';
+  };
+  const content = rows.map(row => row.map(cell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\ufeff',content],{type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = title + '.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),30000);
+}

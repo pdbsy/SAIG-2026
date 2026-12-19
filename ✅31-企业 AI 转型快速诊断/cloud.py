@@ -24,7 +24,7 @@ agents 必须恰好三项，严格对应给定的三个方案，次序不变，�
 结合企业画像与决策偏好写。严格限定输入来源，流程和验收只用访谈中确认的资料，举例也一样。不要添加照片、录音或扫描件。只有明确选择纸张时才可以让人整理纸质记录。若选项含“或”，用泛称，不假定所有资料都有。资料不足时把所需记录写成待补条件。新设计的字段标明建议新增，缺记录由人先登记。
 不改变实施边界或重述预算。仅标“小样”的方案按单步原型介绍，不接生产系统。
 直接写给负责人看。现状首句只写已知业务与瓶颈，其余推断必须用“若”或“可能”，不可把口头经验解读为已发生差错。说明为什么只选其一。若断点未核实或没有资料，先指出缺的证据，不能擅自断定原因。不要许诺更快、更准或省时。
-每项严格遵守 purpose 和 role 的分工，第二步为助手执行，第一步是人提供输入，末步由人复核。汇总、去重、计价交给确定性规则，AI 只做整理和异常解释。三个方案都是同一环节的独立替代方案，三选一，禁止串联。首项回应验收重点，另两项理由写清何种不同断点适合改选，使用“若…可选…”句式。不得暗示备选问题已发生，不得要求先完成其他方案。不得只换名称重复同一工作。流程包括具体字段、可检查的产物、明确的复核人。小样仅中间一步由助手处理。
+每项严格遵守 purpose 和 role 的分工，第二步为助手执行，第一步是人提供输入，末步由人复核。汇总、去重、计价交给确定性规则，AI 只做整理和异常解释。三个方案都是同一环节的独立替代方案，三选一，禁止串联。都针对同一个断点，分别从降本、提效、组织分工三方面入手。严格按各自 direction、metric 区分行动与验收。组织分工只提议交接和复核责任，不自动分派或改权。首项回应验收重点，另两项理由写清何种代价更重要时适合改选，使用“若…可选…”句式。不得暗示备选问题已发生，不得要求先完成其他方案。不得只换名称重复同一工作。流程包括具体字段、可检查的产物、明确的复核人。小样仅中间一步由助手处理。
 验收用两种具体输入及各自预期行为，不要用“正例”“反例”当标签。必须写清正常样例可通过、缺项或冲突时应追问、标记或停下，不得仅写“算错为反例”。答复类必须有依据，资料冲突时不擅自给出答案。报表类须先定义汇总口径，防止状态重叠时重复计数；对账类逐笔定位差异，不重复生成汇总表。
 所有数字由服务端另行展示。输出不要出现阿拉伯数字、金额、工期、收益预测、网址或联系方式。不得代替人作出对外承诺、付款、定价、退款或其他高风险决定。不用“保证”“承诺”“自动报价”等词，直接写由谁复核。"""
 
@@ -40,13 +40,14 @@ def ready():
 
 def request_body(report):
     facts=dict((v["label"],v["value"]) for v in report["profile"]+report["preferences"])
-    scope = [dict(name=t["name"],phase=t["phase"],guardrail=t["guardrail"],purpose=t["issue"],
+    scope = [dict(name=t["name"],phase=t["phase"],guardrail=t["guardrail"],purpose=t["direction"]+" · "+t["issue"],
+                  direction=t["direction"],metric=t["metric"],
                   role=t["role"],output=t["output"],owner=t["owner"],condition=t["condition"])
              for t in report["agents"]]
     for item in scope:
         if item["name"] == "售后分诊助手":
-            item["role"] = ("助手只按故障类型归类并列缺项，不得填写紧急程度、定级或派单。"
-                            "第二步只写类型和缺项，第三步明确写值班人员判断紧急程度。")
+            item["role"] = ("助手只按故障类型归类并列出交接缺口，不得填写紧急程度、定级或派单。"
+                            "第二步只写类型和交接缺口，第三步明确写值班人员判断紧急程度。")
     payload = {"model":MODEL, "stream":False,"max_tokens":MAX_TOKENS,"temperature":0.25,
                "messages":[{"role":"system","content":SYSTEM},
                    {"role":"user","content":json.dumps({"访谈":facts,"实施范围":report["priority"],"验收重点":report["notes"][:2],"三个方案":scope}, ensure_ascii=False)}]}
@@ -131,7 +132,7 @@ SOURCE_TERMS = (
 def check_sources(report, summary, details):
     supplied = " ".join(field["value"] for field in report["profile"])
     proposed = " ".join([summary] + [text for advice in details
-        for text in (advice["reason"], *advice["workflow"], advice["acceptance"])])
+        for text in (advice["reason"], *advice["workflow"], advice["acceptance"],advice.get("metric",""),advice.get("output",""))])
     if any(term.search(proposed) and not term.search(supplied) for term in SOURCE_TERMS):
         raise CloudError("建议引用了访谈未确认的资料类型，未采用。请核对资料后重试。")
     for task,advice in zip(report["agents"], details, strict=True):

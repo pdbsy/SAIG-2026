@@ -621,21 +621,25 @@ dialog .conversation {margin-top:12px}
 
 /* SAIG GRAPHITE */
 @media screen {
-  /* The system preference resolves to the same palette as manual light mode. */
+  /* Manual light and system light use the same set of opaque surface colors. */
   html[data-saig-tone="light"] {
-    --af-canvas:#b1b1b1;
-    --af-surface:#c4c4c4;
-    --af-surface-subtle:#b7b7b7;
-    --af-surface-hover:#acacac;
-    --af-selected:#a6a6a6;
-    --af-border:#929292;
-    --af-border-control:#555;
-    --af-text:#212121;
-    --af-text-secondary:#393939;
-    --af-on-primary:#dedede;
+    --af-canvas:#dfe8f4;
+    --af-surface:#f5f8fe;
+    --af-surface-subtle:#e3edfb;
+    --af-surface-hover:#dbe7fc;
+    --af-selected:#d3e2ff;
+    --af-border:#b6c8df;
+    --af-border-control:#697f9f;
+    --af-text:#14284b;
+    --af-text-secondary:#435b79;
+    --af-primary:#344fd1;
+    --af-primary-hover:#263eaf;
+    --af-on-primary:#fff;
+    --af-selected-text:#193996;
+    --progress:#006e76;
+    --progress-bg:#d3f1f1;
   }
-  html[data-saig-tone="light"] .mast {background:var(--af-surface-subtle)}
-  html[data-saig-tone="light"] .textarea {--sheet:#bdbdbd}
+  html[data-saig-tone="light"] .textarea {--sheet:#eaf2fc}
   html[data-saig-tone] {
     --ink:var(--af-text,light-dark(#242424,#ededed));
     --muted:var(--af-text-secondary,light-dark(#656565,#bebebe));
@@ -822,6 +826,13 @@ dialog .conversation {margin-top:12px}
   html[data-saig-tone] .table-head,html[data-saig-tone] .table-head:hover {padding-block:10px;font-size:14px;background:var(--pale);color:var(--muted)}
   html[data-saig-tone] .columns :is(.icon,.when,.duration) {color:var(--muted)}
   html[data-saig-tone] .columns>:nth-child(n+3),html[data-saig-tone] .cost-row>*:nth-child(n+2) {text-align:right;justify-content:end;font-variant-numeric:tabular-nums}
+  html[data-saig-tone] .direction {
+    display:inline-block;vertical-align:middle;white-space:nowrap;margin:0 7px 2px 0;
+    padding:1px 7px;font-size:14px;line-height:21px;font-weight:650;
+    border-radius:5px;background:var(--mark);color:var(--af-selected-text,var(--ink));
+  }
+  html[data-saig-tone] .offer strong {align-items:baseline;flex-wrap:wrap;row-gap:5px}
+  html[data-saig-tone] .offer strong .direction {flex-shrink:0;margin-right:0}
   html[data-saig-tone] .price {white-space:nowrap}
   html[data-saig-tone] .columns .recurring {display:flex;flex-wrap:wrap;gap:4px 24px;grid-column:1/-1;font-size:14px;color:var(--muted)}
   html[data-saig-tone] .price-evidence {margin-bottom:30px}
@@ -865,6 +876,28 @@ dialog .conversation {margin-top:12px}
   html[data-saig-tone] .option:has(:checked) {border-image:none}
   html[data-saig-tone] :is(.live-head,.columns,.score-row,.plan,.row,.intro) {border-image:var(--af-rule) 0 0 100% / 0 0 4 / 0 0 1 stretch}
   html[data-saig-tone] :is(.cost-row,.bottom) {border-image:var(--af-rule) 100% 0 0 / 4 0 0 / 1 0 0 stretch}
+
+  /* Keep the navigation and theme control legible on a navy background. */
+  html[data-saig-tone="light"] .mast {--ink:#f0f6ff;--muted:#b2c7e2;--line:#405a82;background:#142e53;color:var(--ink)}
+  html[data-saig-tone="light"] .logo {color:#7796ff;--af-border:#58e0ea;--af-border-control:#c2d6ff}
+  html[data-saig-tone="light"] .utility #examples {color:#84edf3}
+  html[data-saig-tone="light"] .utility saig-appearance {
+    --af-surface:#203e68;--af-surface-subtle:#304f7c;--af-text:#e7f3ff;
+    --af-primary:#89e7f0;--af-on-primary:#102f54;
+  }
+
+  /* Indigo identifies actions, teal identifies progress and review status. */
+  html[data-saig-tone="light"] :is(.advisor,.sample .mini,.case-link,.link,.source-link,.paper .price,.cost-total b) {color:var(--af-primary-hover)}
+  html[data-saig-tone="light"] .advisor .avatar {color:var(--solid)}
+  html[data-saig-tone="light"] .memo.outline p::before,
+  html[data-saig-tone="light"] :is(.advisor .qnum,.live-count,.digits b,.memo h3 svg,.privacy .icon,.finding b) {color:var(--progress)}
+  html[data-saig-tone="light"] :is(.ticks .filled,.signal .signal-bars .on) {background:var(--progress)}
+  html[data-saig-tone="light"] :is(.suggestion,.point,.option:has(:checked)) {color:var(--af-selected-text)}
+  html[data-saig-tone="light"] .option:has(:checked) {border-color:var(--solid)}
+  html[data-saig-tone="light"] .report-nav button[aria-current] {color:var(--solid)}
+  html[data-saig-tone="light"] :is(.phase,.hold) {background:var(--progress-bg);color:var(--progress);border-color:var(--progress)}
+  html[data-saig-tone="light"] :is(.error,.warning:not(:empty)) {background:#fce9eb;color:#922a41;border-color:#b63052}
+  html[data-saig-tone="light"] .live-input[aria-invalid=true] {border-color:#b63052}
   @media (max-width:1180px) {
     html[data-saig-tone] .live-shell {grid-template-columns:minmax(0,1fr) 300px;gap:16px}
     html[data-saig-tone] .interview-info {padding:20px 12px}
@@ -1009,4 +1042,28 @@ dialog .conversation {margin-top:12px}
   .price-links a {margin-right:1em;color:inherit;text-decoration:underline}
   .price-links svg {display:none}
   .cost-total {display:flex;justify-content:space-between;margin-top:4pt}
+}
+
+@media screen {
+  .work-filters { display:flex; flex-wrap:wrap; align-items:end; gap:10px; margin:14px 0; color:var(--af-text); font:16px/24px var(--af-font-body) }
+  .work-filters label { display:grid; gap:4px; flex:1 1 130px; min-width:0 }
+  .work-filters :is(input,select,button) { min-width:0; width:100%; max-width:100%; min-height:44px; padding:6px 9px; background:var(--af-surface); color:var(--af-text); border:1px solid var(--af-border-control); border-radius:var(--af-radius-control); font:inherit; box-sizing:border-box }
+  .work-filters button { width:auto; cursor:pointer }
+  .work-filters button:hover { background:var(--af-surface-hover) }
+  .work-filters :focus-visible { outline:2px solid var(--af-text); outline-offset:3px }
+  .work-line { display:flex; flex-wrap:wrap; gap:4px 14px; justify-content:space-between; padding:10px 0; background:var(--af-rule) left bottom/100% 2px no-repeat; color:var(--af-text); font:16px/24px var(--af-font-body); overflow-wrap:anywhere }
+  .work-line b { margin-left:auto; text-align:right; font-variant-numeric:tabular-nums }
+}
+@media print { .work-filters { display:none!important } }
+@media screen {
+  .estimate-tool {margin:16px 0;padding:12px 0;background:var(--af-rule) left top/100% 2px no-repeat}
+  .estimate-results b {display:flex;flex-wrap:wrap;justify-content:end;gap:4px 12px}
+  .estimate-results b span {white-space:nowrap}
+  .estimate-tool .help {margin:8px 0;color:var(--af-text-secondary)}
+}
+@media print {.estimate-tool {display:none!important}}
+@media screen {
+  .tools:has(button:nth-child(4)) {display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .tools:has(button:nth-child(4)) button {width:auto;flex:1 1 auto;white-space:normal}
+  #dialog .work-line a {overflow-wrap:anywhere;min-width:0}
 }

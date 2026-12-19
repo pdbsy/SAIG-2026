@@ -1,5 +1,5 @@
 """Choose three standalone agents for one issue. The company keeps its existing process."""
-from agents import CATALOG
+from agents import CATALOG, COST, SPEED, ORG, unconfirmed
 from interview import MODEL, SAMPLES, TOPICS, describe, validate
 from decision import CAP, HIGH_RATE, LOW_RATE, PILOT_NOTE, assess, attach_pricing, baseline, enrich, evidence
 
@@ -11,7 +11,7 @@ BEFORE = {
     "inquiry":["收到咨询","人工核对依据","客服答复"],
     "report":["汇集业务记录","人工核对","负责人签认"],
 }
-SCOPE = {"light":"只用旧单做旁路验证","team":"只在一个团队试跑","cross":"只改交接双方的一张确认单"}
+SCOPE = {"light":"只用旧单做旁路验证","team":"只在一个团队试跑","cross":"只在交接双方之间试用"}
 CONTROL = {"review":"只给建议，由经办人手动操作。","confirm":"草稿经人工批准后才能使用。",
            "auto":"只允许可撤回的内部标记，须记录日志并测试撤销。"}
 VERIFY = {
@@ -23,11 +23,19 @@ VERIFY = {
 }
 
 
-def select(a):
-    choices=CATALOG[a["pain"]]
-    def priority(i):
-        return (a["cause"]==f'{a["pain"]}_{i}', evidence(a,choices[i])[0], -choices[i].days)
-    return sorted(range(3),key=priority,reverse=True)
+def select(a, incident):
+    if a["goal"]=="handoff":
+        return ORG, "你最担心例外无人接手"
+    if a["impact"]=="loss":
+        return COST, "已发生赔付、退款或丢单"
+    if a["impact"]=="delay":
+        return SPEED, "客户已经催办或交付延误"
+    if a["goal"]=="effort":
+        return SPEED, "你最不希望经办人从头再做"
+    if a["cause"]=="unknown":
+        return COST, "先确认重复操作中哪些可以避免"
+    return incident.default, {COST:"先核查可避免的返工", SPEED:"先查明时间花在哪一步",
+                              ORG:"先核实交接中谁有权作决定"}[incident.default]
 
 
 def plan(raw):
@@ -37,25 +45,34 @@ def plan(raw):
     company=next((s["name"]+" · 虚构样例" for s in SAMPLES if s["answers"]==a),"本次受访企业")
     topic=a["pain"]
     unknown=a["cause"]=="unknown"
+    incident=unconfirmed(TOPICS[topic]) if unknown else CATALOG[topic][int(a["cause"].split("_")[-1])]
+    preferred,reason=select(a,incident)
     agents=[]
-    for position,i in enumerate(select(a)):
-        spec=CATALOG[topic][i]
+    choices=incident.options()
+    for position,direction in enumerate(sorted(choices,key=lambda key:key!=preferred)):
+        spec=choices[direction]
         costs,limited,_=baseline(a,spec.days)
-        match=a["cause"]==f"{topic}_{i}"
-        available=evidence(a,spec)[0]>=3
-        condition=f"请{spec.owner}"+("核实" if available else "先补齐并签认")+spec.source+"。"
+        available=evidence(a,incident)[0]>=3
+        materials=incident.source+("及现有岗位分工" if direction==ORG else "")
+        condition=f"请{spec.owner}"+("核实" if available else "先补齐并签认")+materials+"。"
         control="仅在脱敏样本上演示，不接入生产系统。" if limited else CONTROL[a["risk"]]
         action=f"{spec.owner}复核{spec.output}"
-        if topic=="service" and i==0:
+        if direction==ORG:
+            control=("只用旧单模拟分工。" if limited or a["change"]=="light" else "由负责人批准试行分工。")+"不自动指派或改权。"
+        if spec.name=="售后分诊":
             action="值班人员复核分类，判断紧急程度并决定分派"
-        why=f"针对“{spec.issue}”，" if match else f"若实际问题是“{spec.issue}”，可单独选用此方案，"
-        agent=dict(name=spec.name+"助手",owner=spec.owner,output=spec.output,issue=spec.issue,
-                   reason=why+f"由{spec.owner}核对{spec.output}。",
-                   workflow=[("准备" if available else "先补齐并核准")+spec.source,spec.job,action],
+        why={
+            COST:f"检查{spec.output}能否在返工或损耗发生前指出问题。必要的人工复核单独计，不算浪费。",
+            SPEED:f"用{spec.output}替代手工查找和整理。计时要包含{spec.owner}检查、补正的时间。",
+            ORG:f"用{spec.output}明确发起、接手和裁定岗位。对照旧单确认是否仍有事情无人处理。",
+        }[direction]
+        agent=dict(name=spec.name+"助手",owner=spec.owner,output=spec.output,issue=incident.issue,
+                   direction=direction,metric=spec.metric,reason=why,
+                   workflow=[("准备" if available else "先补齐并核准")+materials,spec.job,action],
                    role=spec.job,acceptance=spec.test,guardrail=control+"金额与对外承诺须人工确认。",
                    before=BEFORE[topic],fallback=spec.exception,condition=condition,
                    phase=(("先核实" if unknown else "首选") if position==0 else "独立备选")+(" · 小样" if limited else ""),
-                   **costs,**assess(a,spec,costs,match))
+                   **costs,**assess(a,spec,costs,incident,direction==preferred))
         agents.append(agent)
     first=agents[0]
     sample=first["scope"]=="sample"
@@ -72,7 +89,7 @@ def plan(raw):
     if a["volume"]=="few" and a["impact"] in ("near","unknown"):
         preparation.append("单次事件先人工复核，暂缓采购")
     scope="仅试单步原型，不接生产系统" if sample else SCOPE[a["change"]]
-    priority=("待核实候选" if unknown else "建议先试")+f"「{first['name']}」，{scope}。"
+    priority=reason+"。"+("待核实候选" if unknown else "建议先试")+f"「{preferred} · {first['name']}」，{scope}。"
     if preparation:
         priority+="。".join(preparation)+"。"
     budget=f"只选一个方案，费用不相加。「{first['name']}」开发费 {first['price']}。"

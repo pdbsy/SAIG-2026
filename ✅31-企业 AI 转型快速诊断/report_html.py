@@ -176,12 +176,19 @@ def _fields(items):
     )
 
 
+def _title(agent):
+    title=escape(agent["name"])
+    return f'{escape(agent["direction"])} · {title}' if agent.get("direction") else title
+
+
 def _estimate(index, agent):
     detail = ""
-    if "output" in agent:
+    if agent.get("metric"):
+        detail = f'<small class="deliverable">对照指标　{escape(agent["metric"])}</small>'
+    elif "output" in agent:
         detail = f'<small class="deliverable">{escape(agent["output"])} · {escape(agent["owner"])}复核</small>'
     return f"""<tr>
-<th scope="row"><span class="number">{index:02d}</span>{escape(agent["name"])}{detail}</th>
+<th scope="row"><span class="number">{index:02d}</span>{_title(agent)}{detail}</th>
 <td>{escape(agent["phase"])}</td><td>{escape(agent["duration"])}</td>
 <td>{escape(agent["price"])}</td>
 </tr>"""
@@ -200,7 +207,7 @@ def _plan(index, agent):
     steps = "".join(f"<li>{escape(step)}</li>" for step in agent["workflow"])
     return f"""<article>
 <div class="agent-title">
-<h3><span class="number">{index:02d}</span>{escape(agent["name"])}</h3>
+<h3><span class="number">{index:02d}</span>{_title(agent)}</h3>
 <p>{escape(agent["duration"])} · {escape(agent["price"])}</p>
 </div>
 <p class="reason">{escape(agent["reason"])}</p>
@@ -232,11 +239,14 @@ def _comparison(report):
         cells="".join(f'<div class="metric"><b class="p{int(m["point"])}">{escape(label)}　{int(m["point"])}</b>'
                       f'{escape(m["why"])}</div>'
                       for label,m in zip(report["dimensions"],agent["scores"],strict=True))
-        scores.append(f'<div class="score"><strong>{escape(agent["name"])}'
-                      f'<span>{int(agent["total"])} / 20</span></strong><div class="score-grid">{cells}</div></div>')
+        measure = f'<p class="caption">交付{escape(agent["output"])} · {escape(agent["owner"])}复核</p>' if agent.get("output") else ""
+        scores.append(f'<div class="score"><strong>{_title(agent)}'
+                      f'<span>{int(agent["total"])} / 20</span></strong>{measure}<div class="score-grid">{cells}</div></div>')
     road="".join(f'<div><b>{i:02d}　{escape(s["label"])}</b><span>{escape(s["owner"])}</span>'
                  f'{escape(s["action"])}</div>' for i,s in enumerate(report["roadmap"],1))
     origin="评分为模型初评，报价按本地规则估算。" if report.get("adaptive") else "评分与报价来自本地规则。"
+    if report.get("replay"):
+        origin="访谈来自实测回放，方案和评分为本地示例。"
     return f"""<section>
 <header><b>棱镜　/　02 选择依据</b><span>{escape(report["company"])}</span></header>
 <h2 class="plan-title">三个方案，如何选一个</h2>
@@ -272,7 +282,7 @@ def _pricing(report):
                      f'<span>{escape(c["days"])} 人日</span><span>{escape(c["price"])}</span></div>'
                      for c in agent["costs"])
         estimates.append(f"""<div class="offer">
-<b>{escape(agent["name"])}</b>
+<b>{_title(agent)}</b>
 <p>{escape(agent["basis"])}</p>
 {rows}
 <div class="charge sum"><strong>一次性开发费</strong><strong>{escape(agent["price"])}</strong></div>
@@ -300,6 +310,8 @@ def render_report(report: dict) -> str:
         if report["source"] == "cloud"
         else "本地模拟 · 未调用云端模型"
     )
+    if report.get("replay"):
+        source="Qwen 访谈实测回放 · 方案为本地改编"
     topic = escape(report.get("topic",""))
     if topic:
         company += " · " + topic

@@ -173,44 +173,44 @@ ol li:nth-child(2) {background:#e6f7f4;color:#0a5e58;border-color:#60b9ac}
 <body>
 <main>
 <section>
-<header><b>棱镜　/　01 决策摘要</b><span>云端 AI 生成 · qwen4-max</span></header>
+<header><b>棱镜　/　01 决策摘要</b><span>本地模拟 · 未调用云端模型</span></header>
 <h1>企业 AI 转型快速诊断</h1>
 <p class="company">麦穗原料商行 · 虚构样例 · 接单与发货</p>
-<p class="priority"><b>优先方向</b>建议先试「改单核录助手」，仅试单步原型，不接生产系统。</p>
-<p>初步推断，具体岗位、材料和异常情况待核实。给餐饮门店供烘焙原料，客户改量或改交期后旧单仍在流转，出现重新拣货与反复确认。若原单与变更记录未对齐，可能漏看变更；断点指向改单，故只选改单核录脱敏小样，助手只提示，另两项待核实。</p>
+<p class="priority"><b>优先方向</b>先核查可避免的返工。建议先试「降本 · 旧单备货预警助手」，只用旧单做旁路验证。</p>
+<p>本次只看接单与发货。我们给餐饮门店供烘焙原料,客户临时改量,仓库还按旧单备货,只好重新拣货。企业自述的后果为“内部返工或反复确认”，近 30 天同类问题为“2–5 次”。受访者指出的断点是“客户改了数量或交期，旧单还在流转”。</p>
 <h2>三个独立 Agent 方案 · 任选其一</h2>
 <table aria-label="各智能体试点周期及费用">
 <thead><tr><th scope="col">智能体</th><th scope="col">建议</th>
 <th scope="col">预计周期</th><th scope="col">一次性开发费</th></tr></thead>
 <tbody><tr>
-<th scope="row"><span class="number">01</span>改单核录助手<small class="deliverable">改单差异清单 · 跟单员复核</small></th>
-<td>首选 · 小样</td><td>5–7 个工作日</td>
-<td>¥1,000–4,900</td>
+<th scope="row"><span class="number">01</span>降本 · 旧单备货预警助手<small class="deliverable">对照指标　因旧单重拣的件数与返工工时</small></th>
+<td>首选</td><td>5–7 个工作日</td>
+<td>¥1,000–5,600</td>
 </tr><tr>
-<th scope="row"><span class="number">02</span>重复订单识别助手<small class="deliverable">疑似重复单对照表 · 接单员复核</small></th>
-<td>独立备选 · 小样</td><td>5–7 个工作日</td>
-<td>¥1,000–4,900</td>
+<th scope="row"><span class="number">02</span>提效 · 改单底稿生成助手<small class="deliverable">对照指标　客户改量到备货单拟好的耗时</small></th>
+<td>独立备选</td><td>5–7 个工作日</td>
+<td>¥1,000–6,300</td>
 </tr><tr>
-<th scope="row"><span class="number">03</span>发货前核对助手<small class="deliverable">发货前异常单 · 仓库主管复核</small></th>
-<td>独立备选 · 小样</td><td>5–7 个工作日</td>
-<td>¥1,000–4,900</td>
+<th scope="row"><span class="number">03</span>组织优化 · 改单交接核查助手<small class="deliverable">对照指标　改量后缺仓库回执的单数</small></th>
+<td>独立备选</td><td>5–7 个工作日</td>
+<td>¥1,000–5,600</td>
 </tr></tbody>
 </table>
-<p class="budget">三项独立估价，费用不相加。首选开发费上限 ¥4,900，在首期预算 ¥10,000 以内。标注小样的方案沿用原访谈的单步验证范围。</p>
+<p class="budget">只选一个方案，费用不相加。「旧单备货预警助手」开发费 ¥1,000–5,600。低于或等于预算上限 ¥10,000。</p>
 <h2>企业画像与实施偏好</h2>
 <div class="signals"><div class="signal"><strong>近 30 天复发</strong><div class="track" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i></div>2–5 次</div><div class="signal"><strong>证据来源</strong><div class="track" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div>可复核 2 类</div><div class="signal"><strong>试点协作</strong><div class="track" aria-hidden="true"><i class="on"></i><i></i><i></i></div>没人换流程，拿旧单私下试</div><div class="signal"><strong>执行权限</strong><div class="track" aria-hidden="true"><i class="on"></i><i></i><i></i></div>只能提示，经办人自己改</div></div>
 <dl class="inputs"><div><dt>业务现场</dt><dd>我们给餐饮门店供烘焙原料,客户临时改量,仓库还按旧单备货,只好重新拣货。</dd></div><div><dt>只改一处</dt><dd>接单与发货</dd></div><div><dt>具体断点</dt><dd>客户改了数量或交期，旧单还在流转</dd></div><div><dt>实际后果</dt><dd>内部返工或反复确认</dd></div><div><dt>复发次数</dt><dd>2–5 次</dd></div><div><dt>复盘证据</dt><dd>原始聊天或邮件、表格台账</dd></div><div><dt>验收底线</dt><dd>出过事的样本，助手仍没发现</dd></div><div><dt>革新力度</dt><dd>没人换流程，拿旧单私下试</dd></div><div><dt>授权边界</dt><dd>只能提示，经办人自己改</dd></div><div><dt>单项预算</dt><dd>1 万元以内</dd></div></dl>
-<h2>实施提醒</h2><ul><li>经办人混入已知异常和正常样本。重现了问题却没有提示，就停止试用。</li><li>只保留样本验证权限，操作由人完成。</li><li>各方案都可单独试用，先查资料来源和授权。原始记录与其他环节保持不变。</li><li>只比较一次性开发费。维护和模型用量另列，订阅、硬件、生产系统对接及等待授权另计。</li></ul>
+<h2>实施提醒</h2><ul><li>经办人混入已知异常和正常样本。重现了问题却没有提示，就停止试用。</li><li>只给建议，由经办人手动操作。</li><li>各方案都可单独试用，先查资料来源和授权。原始记录与其他环节保持不变。</li><li>只比较一次性开发费。维护和模型用量另列，订阅、硬件、生产系统对接及等待授权另计。</li></ul>
 <footer>周期和开发费按项目设定计算，模型用量为演示假设。实际报价需核实数据质量、系统接口和交付范围。本报告不承诺收益。</footer>
 </section>
 <section>
 <header><b>棱镜　/　02 选择依据</b><span>麦穗原料商行 · 虚构样例</span></header>
 <h2 class="plan-title">三个方案，如何选一个</h2>
-<p class="caption">四项各 1–5 分，等权合计。先看是否命中这次问题，再看证据和试点条件。总分不代表收益。</p>
-<div class="score"><strong>改单核录助手<span>14 / 20</span></strong><div class="score-grid"><div class="metric"><b class="p4">业务价值　4</b>命中断点，内部返工或反复确认</div><div class="metric"><b class="p4">AI 适配度　4</b>提取、分类与比对</div><div class="metric"><b class="p4">数据可用性　4</b>可查沟通记录、台账</div><div class="metric"><b class="p2">实施可行性　2</b>仅验证单步原型</div></div></div><div class="score"><strong>重复订单识别助手<span>11 / 20</span></strong><div class="score-grid"><div class="metric"><b class="p2">业务价值　2</b>仅在此类问题存在时选用</div><div class="metric"><b class="p3">AI 适配度　3</b>规则核对，AI 整理</div><div class="metric"><b class="p4">数据可用性　4</b>可查台账、沟通记录</div><div class="metric"><b class="p2">实施可行性　2</b>仅验证单步原型</div></div></div><div class="score"><strong>发货前核对助手<span>11 / 20</span></strong><div class="score-grid"><div class="metric"><b class="p2">业务价值　2</b>仅在此类问题存在时选用</div><div class="metric"><b class="p3">AI 适配度　3</b>规则核对，AI 整理</div><div class="metric"><b class="p4">数据可用性　4</b>可查台账、沟通记录</div><div class="metric"><b class="p2">实施可行性　2</b>仅验证单步原型</div></div></div>
+<p class="caption">四项各 1–5 分，等权合计。首选按实际后果和验收底线决定。总分不代表收益。</p>
+<div class="score"><strong>降本 · 旧单备货预警助手<span>17 / 20</span></strong><p class="caption">交付旧单重拣风险清单 · 跟单员复核</p><div class="score-grid"><div class="metric"><b class="p4">业务价值　4</b>优先核查因旧单重拣的件数与返工工时</div><div class="metric"><b class="p4">AI 适配度　4</b>提取、分类与比对</div><div class="metric"><b class="p4">数据可用性　4</b>可查沟通记录、台账</div><div class="metric"><b class="p5">实施可行性　5</b>保持原流程</div></div></div><div class="score"><strong>提效 · 改单底稿生成助手<span>17 / 20</span></strong><p class="caption">交付待确认的新版备货单 · 仓库经办人复核</p><div class="score-grid"><div class="metric"><b class="p3">业务价值　3</b>需核实客户改量到备货单拟好的耗时</div><div class="metric"><b class="p5">AI 适配度　5</b>检索、拟稿与追问</div><div class="metric"><b class="p4">数据可用性　4</b>可查沟通记录、台账</div><div class="metric"><b class="p5">实施可行性　5</b>保持原流程</div></div></div><div class="score"><strong>组织优化 · 改单交接核查助手<span>15 / 20</span></strong><p class="caption">交付改单签收与升级单 · 仓库主管复核</p><div class="score-grid"><div class="metric"><b class="p3">业务价值　3</b>需核实改量后缺仓库回执的单数</div><div class="metric"><b class="p3">AI 适配度　3</b>规则核对，AI 整理</div><div class="metric"><b class="p4">数据可用性　4</b>可查沟通记录、台账</div><div class="metric"><b class="p5">实施可行性　5</b>保持原流程</div></div></div>
 <h2>单项试跑计划</h2>
 <div class="road"><div><b>01　核实</b><span>跟单员</span>请跟单员核实原单与历次变更记录。</div><div><b>02　回放</b><span>经办人与复核人</span>经办人混入已知异常和正常样本。重现了问题却没有提示，就停止试用。</div><div><b>03　去留</b><span>企业主</span>用未参与调试的记录复验。触碰验收底线或越权就停用，保留原流程。</div></div>
-<p class="caption">只选一项试跑。若复盘证据指向另一种原因，可直接换选对应方案，无需先实施其他方案。</p>
+<p class="caption">只选一项试跑。用同一批正常件和异常件对照原流程，记录所选指标。分工变化先用旧单模拟，再由负责人决定。</p>
 <footer>评分与报价来自本地规则。样本质量、接口授权和责任分工需在启动前复核。维护和模型费用见后文。</footer>
 </section>
 <section>
@@ -219,69 +219,69 @@ ol li:nth-child(2) {background:#e6f7f4;color:#0a5e58;border-color:#60b9ac}
 <p class="caption">每个方案单独交付。原流程待核实，试点由人准备，助手处理，最终由人确认。</p>
 <article>
 <div class="agent-title">
-<h3><span class="number">01</span>改单核录助手</h3>
-<p>5–7 个工作日 · ¥1,000–4,900</p>
+<h3><span class="number">01</span>降本 · 旧单备货预警助手</h3>
+<p>5–7 个工作日 · ¥1,000–5,600</p>
 </div>
-<p class="reason">跟单员反复确认改量改交期，小样先验证已知异常能否被标出。</p>
-<p class="before">原流程推定　接收订单 → 人工整理变更 → 核对交付单</p><ol aria-label="试点流程"><li>跟单员脱敏交原单台账与原始沟通记录，缺记录先登记</li><li>助手按订单号匹配，列差异清单含新旧数量交期</li><li>跟单员逐条复核差异清单，改单与对外答复均由其确认</li></ol>
+<p class="reason">检查旧单重拣风险清单能否在返工或损耗发生前指出问题。必要的人工复核单独计，不算浪费。</p>
+<p class="before">原流程推定　接收订单 → 人工整理变更 → 核对交付单</p><ol aria-label="试点流程"><li>准备原单与历次变更记录</li><li>按单号核对末次确认数量，标出旧单可能多拣的品项</li><li>跟单员复核旧单重拣风险清单</li></ol>
 <dl>
-<div><dt>异常接管</dt><dd>单号或修改顺序不明时冻结草稿，由跟单员查原件。</dd></div><div><dt>风险控制</dt><dd>仅在脱敏样本上演示，不接入生产系统。金额与对外承诺须人工确认。</dd></div>
-<div><dt>验收方法</dt><dd>未改样本应原样通过；已知改量样本未标出即停试，缺交期则追问。</dd></div>
-<div><dt>估算依据</dt><dd>1 人负责 5–7 天。无需第二人。共 5–7 人日，每人每天 ¥200–700。</dd></div>
-</dl><p class="condition">交付改单差异清单 · 跟单员复核。请跟单员核实原单与历次变更记录。</p>
+<div><dt>异常接管</dt><dd>改量顺序不明时先核实原话，不改库存。</dd></div><div><dt>风险控制</dt><dd>只给建议，由经办人手动操作。金额与对外承诺须人工确认。</dd></div>
+<div><dt>验收方法</dt><dd>未改量单不误拦，减量应列出新旧量，冲突时停止推断。</dd></div>
+<div><dt>估算依据</dt><dd>1 人负责 5–7 天。第 2 人按需并行最多 1 天（规则1天）。共 5–8 人日，每人每天 ¥200–700。</dd></div>
+</dl><p class="condition">交付旧单重拣风险清单 · 跟单员复核。请跟单员核实原单与历次变更记录。</p>
 </article><article>
 <div class="agent-title">
-<h3><span class="number">02</span>重复订单识别助手</h3>
-<p>5–7 个工作日 · ¥1,000–4,900</p>
+<h3><span class="number">02</span>提效 · 改单底稿生成助手</h3>
+<p>5–7 个工作日 · ¥1,000–6,300</p>
 </div>
-<p class="reason">若断点其实是同一需求被拆成两单，可选查重小样，由接单员核对。</p>
-<p class="before">原流程推定　接收订单 → 人工整理变更 → 核对交付单</p><ol aria-label="试点流程"><li>接单员脱敏交同期接单台账与沟通记录，缺项先登记</li><li>助手按单号品项比对，列疑似重复单对照表与依据</li><li>接单员逐对复核依据，自行决定合并或保留并答复客户</li></ol>
+<p class="reason">用待确认的新版备货单替代手工查找和整理。计时要包含仓库经办人检查、补正的时间。</p>
+<p class="before">原流程推定　接收订单 → 人工整理变更 → 核对交付单</p><ol aria-label="试点流程"><li>准备原单与历次变更记录</li><li>合并同单的多轮修改，提取最终数量和交付时间</li><li>仓库经办人复核待确认的新版备货单</li></ol>
 <dl>
-<div><dt>异常接管</dt><dd>疑似重复只标记，接单员核对是否确属追加。</dd></div><div><dt>风险控制</dt><dd>仅在脱敏样本上演示，不接入生产系统。金额与对外承诺须人工确认。</dd></div>
-<div><dt>验收方法</dt><dd>同单号同品项两条须标疑似；品项不同应放过，缺单号则标记待补。</dd></div>
-<div><dt>估算依据</dt><dd>1 人负责 5–7 天。无需第二人。共 5–7 人日，每人每天 ¥200–700。</dd></div>
-</dl><p class="condition">交付疑似重复单对照表 · 接单员复核。请接单员核实同一期间的接单记录。</p>
+<div><dt>异常接管</dt><dd>单位混用时交跟单员核实。</dd></div><div><dt>风险控制</dt><dd>只给建议，由经办人手动操作。金额与对外承诺须人工确认。</dd></div>
+<div><dt>验收方法</dt><dd>连续两次改量应保留最终确认值，未确认的值必须留空。</dd></div>
+<div><dt>估算依据</dt><dd>1 人负责 5–7 天。第 2 人按需并行最多 2 天（规则2天）。共 5–9 人日，每人每天 ¥200–700。</dd></div>
+</dl><p class="condition">交付待确认的新版备货单 · 仓库经办人复核。请仓库经办人核实原单与历次变更记录。</p>
 </article><article>
 <div class="agent-title">
-<h3><span class="number">03</span>发货前核对助手</h3>
-<p>5–7 个工作日 · ¥1,000–4,900</p>
+<h3><span class="number">03</span>组织优化 · 改单交接核查助手</h3>
+<p>5–7 个工作日 · ¥1,000–5,600</p>
 </div>
-<p class="reason">若断点是备货与客户最后确认不符，可选发货前核对，由仓库主管复核。</p>
-<p class="before">原流程推定　接收订单 → 人工整理变更 → 核对交付单</p><ol aria-label="试点流程"><li>仓库主管脱敏交备货明细与客户确认记录，缺项先登记</li><li>助手比对品项单位交付日，列发货前异常单未匹配行</li><li>仓库主管复核未匹配行，自行调整备货并回复接单员</li></ol>
+<p class="reason">用改单签收与升级单明确发起、接手和裁定岗位。对照旧单确认是否仍有事情无人处理。</p>
+<p class="before">原流程推定　接收订单 → 人工整理变更 → 核对交付单</p><ol aria-label="试点流程"><li>准备原单与历次变更记录及现有岗位分工</li><li>拟定分工，跟单员确认变更，仓库回执旧单停用情况</li><li>仓库主管复核改单签收与升级单</li></ol>
 <dl>
-<div><dt>异常接管</dt><dd>遇到单位换算或缺少确认时交仓库主管处理。</dd></div><div><dt>风险控制</dt><dd>仅在脱敏样本上演示，不接入生产系统。金额与对外承诺须人工确认。</dd></div>
-<div><dt>验收方法</dt><dd>单位不符行须标未匹配；全符行应通过，确认记录缺失则停下待补。</dd></div>
-<div><dt>估算依据</dt><dd>1 人负责 5–7 天。无需第二人。共 5–7 人日，每人每天 ¥200–700。</dd></div>
-</dl><p class="condition">交付发货前异常单 · 仓库主管复核。请仓库主管核实客户确认记录与备货明细。</p>
+<div><dt>异常接管</dt><dd>仓库未签收或已出库时由仓库主管裁定，保留原流程。</dd></div><div><dt>风险控制</dt><dd>只用旧单模拟分工。不自动指派或改权。金额与对外承诺须人工确认。</dd></div>
+<div><dt>验收方法</dt><dd>正常件应列出接手岗位和确认动作。模拟仓库未签收或已出库，须标明待裁定，不能自行指派。</dd></div>
+<div><dt>估算依据</dt><dd>1 人负责 5–7 天。第 2 人按需并行最多 1 天（规则1天）。共 5–8 人日，每人每天 ¥200–700。</dd></div>
+</dl><p class="condition">交付改单签收与升级单 · 仓库主管复核。请仓库主管核实原单与历次变更记录及现有岗位分工。</p>
 </article>
-<footer>云端 AI 生成 · qwen4-max　·　开发费、维护费和模型费分开估算。请由业务负责人复核方案和验收条件。</footer>
+<footer>本地模拟 · 未调用云端模型　·　开发费、维护费和模型费分开估算。请由业务负责人复核方案和验收条件。</footer>
 </section>
 <section>
 <header><b>棱镜　/　04 费用依据</b><span>麦穗原料商行 · 虚构样例</span></header>
 <h2 class="plan-title">单项实施明细</h2>
 <p>三选一。每项开发周期为 5–7 个工作日，维护按质保期满后首年预留，模型按每月 1,000 次调用举例。</p>
 <div class="compare"><div class="offer">
-<b>改单核录助手</b>
-<p>1 人负责 5–7 天。无需第二人。共 5–7 人日，每人每天 ¥200–700。</p>
-<div class="charge"><span>样本整理</span><span>1 人日</span><span>¥200–700</span></div><div class="charge"><span>流程与样表</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>测试交付</span><span>2–3 人日</span><span>¥400–2,100</span></div>
-<div class="charge sum"><strong>一次性开发费</strong><strong>¥1,000–4,900</strong></div>
-<div class="charge"><strong>维护上限</strong><strong>≤ ¥313.60 / 年</strong></div>
+<b>降本 · 旧单备货预警助手</b>
+<p>1 人负责 5–7 天。第 2 人按需并行最多 1 天（规则1天）。共 5–8 人日，每人每天 ¥200–700。</p>
+<div class="charge"><span>样本整理</span><span>1 人日</span><span>¥200–700</span></div><div class="charge"><span>流程与样表</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>测试交付</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>并行协作</span><span>0–1 人日</span><span>¥0–700</span></div>
+<div class="charge sum"><strong>一次性开发费</strong><strong>¥1,000–5,600</strong></div>
+<div class="charge"><strong>维护上限</strong><strong>≤ ¥358.40 / 年</strong></div>
 <div class="charge"><strong>模型示例</strong><strong>¥35.00 / 月</strong></div>
 <p>每次假设输入 2,000、输出 500 Token。</p></div><div class="offer">
-<b>重复订单识别助手</b>
-<p>1 人负责 5–7 天。无需第二人。共 5–7 人日，每人每天 ¥200–700。</p>
-<div class="charge"><span>样本整理</span><span>1 人日</span><span>¥200–700</span></div><div class="charge"><span>流程与样表</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>测试交付</span><span>2–3 人日</span><span>¥400–2,100</span></div>
-<div class="charge sum"><strong>一次性开发费</strong><strong>¥1,000–4,900</strong></div>
-<div class="charge"><strong>维护上限</strong><strong>≤ ¥313.60 / 年</strong></div>
-<div class="charge"><strong>模型示例</strong><strong>¥19.00 / 月</strong></div>
-<p>每次假设输入 1,000、输出 300 Token。</p></div><div class="offer">
-<b>发货前核对助手</b>
-<p>1 人负责 5–7 天。无需第二人。共 5–7 人日，每人每天 ¥200–700。</p>
-<div class="charge"><span>样本整理</span><span>1 人日</span><span>¥200–700</span></div><div class="charge"><span>流程与样表</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>测试交付</span><span>2–3 人日</span><span>¥400–2,100</span></div>
-<div class="charge sum"><strong>一次性开发费</strong><strong>¥1,000–4,900</strong></div>
-<div class="charge"><strong>维护上限</strong><strong>≤ ¥313.60 / 年</strong></div>
+<b>提效 · 改单底稿生成助手</b>
+<p>1 人负责 5–7 天。第 2 人按需并行最多 2 天（规则2天）。共 5–9 人日，每人每天 ¥200–700。</p>
+<div class="charge"><span>样本整理</span><span>1 人日</span><span>¥200–700</span></div><div class="charge"><span>流程与样表</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>测试交付</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>并行协作</span><span>0–2 人日</span><span>¥0–1,400</span></div>
+<div class="charge sum"><strong>一次性开发费</strong><strong>¥1,000–6,300</strong></div>
+<div class="charge"><strong>维护上限</strong><strong>≤ ¥403.20 / 年</strong></div>
 <div class="charge"><strong>模型示例</strong><strong>¥70.00 / 月</strong></div>
-<p>每次假设输入 4,000、输出 1,000 Token。</p></div></div>
+<p>每次假设输入 4,000、输出 1,000 Token。</p></div><div class="offer">
+<b>组织优化 · 改单交接核查助手</b>
+<p>1 人负责 5–7 天。第 2 人按需并行最多 1 天（规则1天）。共 5–8 人日，每人每天 ¥200–700。</p>
+<div class="charge"><span>样本整理</span><span>1 人日</span><span>¥200–700</span></div><div class="charge"><span>流程与样表</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>测试交付</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>并行协作</span><span>0–1 人日</span><span>¥0–700</span></div>
+<div class="charge sum"><strong>一次性开发费</strong><strong>¥1,000–5,600</strong></div>
+<div class="charge"><strong>维护上限</strong><strong>≤ ¥358.40 / 年</strong></div>
+<div class="charge"><strong>模型示例</strong><strong>¥35.00 / 月</strong></div>
+<p>每次假设输入 2,000、输出 500 Token。</p></div></div>
 <h2>报价依据与来源</h2>
 <div class="evidence"><h3>开发费 · 一次性</h3><p>项目设定为 1–2 人、5–7 个工作日，每人每天 ¥200–700。按实际参与人日计费，单项边界 ¥1,000–9,800。工资参照为 2025 年城镇私营单位信息传输、软件和信息技术服务业年均 ¥128,166，÷ 12 ÷ 21.75 ≈ ¥491/天，仅供对照。</p><a href="https://www.stats.gov.cn/sj/zxfb/202605/t20260515_1963707.html" target="_blank" rel="noopener noreferrer">国家统计局 · 2025 年工资表 5 ↗</a>　<a href="https://app.www.gov.cn/govdata/gov/202501/02/523227/article.html" target="_blank" rel="noopener noreferrer">人社部 · 计薪天数 ↗</a></div>
 <div class="evidence"><h3>维护费 · 按年</h3><p>参照湖南省政府投资项目预算指南，假设采用一级维护，每季度巡检、处理故障。质保期满后首年按开发费上限 × 8% × 0.8 预留。质保、最低服务费及新增功能另议。</p><a href="https://czt.hunan.gov.cn/xxgk/zcfg/zcwj/202404/33289657/files/2cf2f790dc97450b8fb256e785e0412f.pdf" target="_blank" rel="noopener noreferrer">湖南省财政厅 · 运维表 9、10 ↗</a></div>

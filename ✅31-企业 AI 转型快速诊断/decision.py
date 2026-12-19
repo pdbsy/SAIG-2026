@@ -51,7 +51,7 @@ def price_line(parts, scale):
         basis += "无需第二人。"
     basis += f"共 5–{7+support} 人日，每人每天 ¥{LOW_RATE}–{HIGH_RATE}。"
     return dict(duration="5–7 个工作日",price=f"¥{5*LOW_RATE:,}–{maximum:,}",
-                basis=basis,costs=costs,maximum=maximum,
+                basis=basis,costs=costs,maximum=maximum,personDays=[5,7+support],
                 maintenance=f"≤ ¥{maximum*MAINTENANCE_RATE:,.2f} / 年",
                 tokens=list(USAGE[base]))
 
@@ -131,26 +131,28 @@ def signals(a):
             field("risk","执行权限",["review","confirm","auto"])]
 
 
-def evidence(a, spec):
-    hits = [key for key in spec.needs.split() if key in a["data"]]
+def evidence(a, incident):
+    hits = [key for key in incident.needs.split() if key in a["data"]]
     if not hits:
         return (2,"先整理口述或纸质记录") if "paper" in a["data"] else (1,"需补可复核的样本")
-    if spec.name in ("带教案例检索","售前答复起草","答复口径复核","作业口径校对") and "docs" not in hits:
+    if a["pain"] in ("knowledge","inquiry") and "docs" not in hits:
         return 2, "需确认现行依据"
-    if spec.name=="跨表对账" and len(hits)<2:
+    if a["cause"]=="report_1" and len(hits)<2:
         return 2, "需核实第二份明细"
     names={"docs":"文档","erp":"订单或库存","crm":"工单","chat":"沟通记录","sheet":"台账"}
     return (4 if len(hits)>1 else 3),"可查"+"、".join(names[k] for k in hits)
 
 
-def assess(a, spec, costs, match):
-    if match:
+def assess(a, spec, costs, incident, preferred):
+    if a["cause"]=="unknown":
+        value,why=3,"断点尚待回查"
+    elif preferred:
         value={"few":3,"regular":4,"many":5,"mass":5,"unknown":3}[a["volume"]]
         value=max(value,{"delay":4,"loss":5}.get(a["impact"],0))
-        why="命中断点，"+LABELS["impact"][a["impact"]]
+        why="优先核查"+spec.metric
     else:
-        value,why=(3,"断点尚待回查") if a["cause"]=="unknown" else (2,"仅在此类问题存在时选用")
-    data,proof=evidence(a,spec)
+        value,why=3,"需核实"+spec.metric
+    data,proof=evidence(a,incident)
     ease={"light":5,"team":4,"cross":3}[a["change"]]-(a["risk"]=="auto")
     effort={"light":"保持原流程","team":"团队确认分工","cross":"确认双方交接"}[a["change"]]
     if a["risk"]=="auto":
@@ -167,8 +169,8 @@ def assess(a, spec, costs, match):
 def enrich(report,a):
     first=report["agents"][0]
     report.update(cap=CAP[a["budget"]],signals=signals(a),dimensions=["业务价值","AI 适配度","数据可用性","实施可行性"],
-        scoring="四项各 1–5 分，等权合计。先看是否命中这次问题，再看证据和试点条件。总分不代表收益。",
-        hold="只选一项试跑。若复盘证据指向另一种原因，可直接换选对应方案，无需先实施其他方案。",
+        scoring="四项各 1–5 分，等权合计。首选按实际后果和验收底线决定。总分不代表收益。",
+        hold="只选一项试跑。用同一批正常件和异常件对照原流程，记录所选指标。分工变化先用旧单模拟，再由负责人决定。",
         roadmap=[
             dict(label="核实",owner=first["owner"],action=first["condition"]),
             dict(label="回放",owner="经办人与复核人",action=report["notes"][0]),

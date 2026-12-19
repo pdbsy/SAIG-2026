@@ -21,13 +21,13 @@ ASSETS={"/":("index.html","text/html"),"/static/index.html":("index.html","text/
         "/static/app.js":("app.js","text/javascript")}
 MAX_BODY=48*1024
 EXAMPLES = {
-    "/examples/"+sample["id"]: STATIC.parent/"样例报告"/f"{i:02d}-{sample['name']}.html"
+    "/examples/"+sample["id"]: STATIC.parent/"examples"/f"{i:02d}.html"
     for i,sample in enumerate(SAMPLES,1)
 }
 
 
-REPLAY=STATIC.parent/"展会搭建访谈.json"
-EXAMPLES["/examples/exhibition"]=STATIC.parent/"样例报告"/"07-展会搭建.html"
+REPLAY=STATIC.parent/"examples"/"exhibition.json"
+EXAMPLES["/examples/exhibition"]=STATIC.parent/"examples"/"07.html"
 
 
 def encode(obj):
@@ -76,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
             for item in SAMPLES:
                 url="/examples/"+item["id"]
                 samples.append({**item,"preview":url} if EXAMPLES[url].is_file() else item)
-            config=dict(questions=QUESTIONS,samples=samples,model=MODEL,cloudAvailable=cloud.ready())
+            config=dict(archive=hasattr(self.server,"store"),questions=QUESTIONS,samples=samples,model=MODEL,cloudAvailable=cloud.ready())
             if REPLAY.is_file() and EXAMPLES["/examples/exhibition"].is_file():
                 recording=json.loads(REPLAY.read_text(encoding="utf-8"))
                 config["replay"]={k:recording[k] for k in ("dialogue","responses")}
@@ -113,7 +113,7 @@ class Handler(BaseHTTPRequestHandler):
                 data=body["report"]
                 digest=sha256(encode(data)).digest()
                 with self.server.lock:
-                    valid=digest in self.server.signatures
+                    valid=(getattr(self,"actor",None),digest) in self.server.signatures
                 if not valid:
                     return self.error(409,"报告内容已变化或服务已重启，请重新生成。")
                 return self.send(render_report(data).encode(),"text/html",attachment=True)
@@ -140,7 +140,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self.error(400,str(exc))
             raw=encode(report)
             with self.server.lock:
-                self.server.signatures.append(sha256(raw).digest())
+                self.server.signatures.append((getattr(self,"actor",None),sha256(raw).digest()))
             return self.send(raw)
         except cloud.CloudError as exc:
             self.error(502,str(exc))
