@@ -268,6 +268,13 @@ function showVoice() {
   numberControls();
   $('voice-button').setAttribute('aria-pressed', String(listening));
   $('voice-stop').hidden = !listening;
+  if(state?.hosted){
+    $('voice-button').removeAttribute('aria-pressed');
+    $('voice-button').classList.add('text-command');
+    $('voice-label').textContent='输入文字指令';
+    $('voice-sub').textContent='试用环境未装语音模型，可用键盘或点按下方按钮';
+    return;
+  }
   const label = listening ? voicePhase : '开始语音操作';
   if ($('voice-label').textContent !== label) $('voice-label').textContent = label;
   const hint = buttons.length === 2 ? '“' + phrase + '” 或 “下岗结算”' : '“' + phrase + '”';
@@ -311,6 +318,7 @@ function renderHistory() {
 
 function render(resetForm = false) {
   const e = state.employee;
+  if(state.hosted)document.querySelector('.employee-link').hidden=true;
   if (state.report_status && stopDeadline) endQuestion();
   if (state.report_status) stopError = '';
   renderStop();
@@ -775,6 +783,11 @@ function stopVoice(report = true) {
   if (state) showVoice();
 }
 $('voice-button').onclick = () => {
+  if(state?.hosted){
+    $('more').open=$('commands').open=true;
+    $('voice-text').focus();
+    return;
+  }
   if (capture.active) return stopVoice();
   if (pending) return;
   silence();

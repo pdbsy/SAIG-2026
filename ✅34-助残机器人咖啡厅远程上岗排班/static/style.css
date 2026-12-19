@@ -571,3 +571,28 @@ html:has(.employee-page){scroll-padding-top:6.5rem}
     html[data-saig-tone].large .admin .record-top { display:flex; align-items:stretch }
   }
 }
+
+@media screen {
+  .work-filters { display:flex; flex-wrap:wrap; align-items:end; gap:10px; margin:14px 0; color:var(--af-text); font:16px/24px var(--af-font-body) }
+  .work-filters label { display:grid; gap:4px; flex:1 1 130px; min-width:0 }
+  .work-filters :is(input,select,button) { min-width:0; width:100%; max-width:100%; min-height:44px; padding:6px 9px; background:var(--af-surface); color:var(--af-text); border:1px solid var(--af-border-control); border-radius:var(--af-radius-control); font:inherit; box-sizing:border-box }
+  .work-filters button { width:auto; cursor:pointer }
+  .work-filters button:hover { background:var(--af-surface-hover) }
+  .work-filters :focus-visible { outline:2px solid var(--af-text); outline-offset:3px }
+  .work-line { display:flex; flex-wrap:wrap; gap:4px 14px; justify-content:space-between; padding:10px 0; background:var(--af-rule) left bottom/100% 2px no-repeat; color:var(--af-text); font:16px/24px var(--af-font-body); overflow-wrap:anywhere }
+  .work-line b { margin-left:auto; text-align:right; font-variant-numeric:tabular-nums }
+}
+@media print { .work-filters { display:none!important } }
+@media screen {
+  #change-panel {margin:10px 0 16px;max-width:100%;min-width:0}
+  #change-panel summary {cursor:pointer;line-height:44px;font-size:1.1em}
+  #change-panel [role=status],#filtered-count {color:var(--af-text-secondary);overflow-wrap:anywhere}
+  #change-panel label {flex-basis:220px;grid-template-columns:minmax(0,1fr)}
+  .large .work-filters {font-size:1em;line-height:1.5}
+}
+@media print {#change-panel {display:none}}
+
+@media screen {
+  #voice-button.text-command :is(.mic-circle,.sound-bar) {display:none}
+  #voice-button.text-command .voice-copy {grid-column:1/-1}
+}

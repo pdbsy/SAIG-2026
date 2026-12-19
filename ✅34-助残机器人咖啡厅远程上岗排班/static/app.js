@@ -24,6 +24,7 @@ function renderStops() {
   const next=reports.find(report=>!report.acknowledged);
   const dialog=$('stop-dialog');
   $('stop-banner').hidden=!reports.length;
+  $('reset').hidden=!!state.hosted;
   $('reset').disabled=!!reports.length;
   $('release-stop').disabled=!!next;
   if (reports.length) {
@@ -94,19 +95,73 @@ function renderSync() {
   $('sync-skipped').hidden=!r.generated || r.pending.length>0 || !skipped.length;
   line('sync-skipped',$('sync-skipped').hidden ? '' : '未排上　'+names(skipped)+'。请核对完整班次或同一时段的其他安排。');
 }
+let optionsVersion=0;
+function filterSlots(week){
+  const needle=$('staff-search').value.trim().toLowerCase();
+  const kind=$('slot-kind').value;
+  const visible=week.filter(s=>{
+    if(needle&&(!s.employee||!personName(s.employee).toLowerCase().includes(needle)))return false;
+    return kind==='all'||(kind==='missing'&&!s.employee)||(kind==='manual'&&s.manual)||
+      (kind==='training'&&s.employee&&!person(s.employee).trained_at);
+  });
+  $('filtered-count').textContent='当前显示 '+visible.length+' 班';
+  $('export-week').disabled=!visible.length;
+  $('export-week').onclick=()=>exportRows('排班表-'+visible[0].start.slice(0,10),
+    [['开始（北京时间）','结束（北京时间）','员工','培训状态','说明'],...visible.map(s=>[s.start,s.end,
+      s.employee?personName(s.employee):'缺岗',s.employee?(person(s.employee).trained_at?'已培训':'待培训'):'未安排',
+      s.manual?'手动调班':s.reason])]);
+  const select=$('change-slot'),old=select.value;
+  select.replaceChildren(new Option('选择班次',''),...visible.map(s=>new Option(range(s)+' · '+
+    (s.employee?personName(s.employee):'缺岗'),s.id)));
+  if(visible.some(s=>s.id===old))select.value=old;
+  loadCandidates();
+  return visible;
+}
+async function loadCandidates(){
+  const id=$('change-slot').value, version=++optionsVersion;
+  const target=$('replacement'),status=$('candidate-status'), save=$('assign-slot');
+  target.replaceChildren(new Option('请选择',''));
+  target.disabled=save.disabled=true;
+  status.textContent='';
+  if(!id||!$('change-panel').open)return;
+  try{
+    const data=await api('/api/replacements',{shift_id:id});
+    if(version!==optionsVersion)return;
+    const before=data.before;
+    if(!data.candidates.length){status.textContent='暂无合适的接班人，请核对培训和可工作时段。';return;}
+    for(const eid of data.candidates)target.add(new Option(personName(eid),eid));
+    target.disabled=false;
+    target.onchange=()=>{save.disabled=!target.value;};
+    status.textContent='原安排　'+(before?personName(before):'缺岗')+' · 可选 '+data.candidates.length+' 人';
+    save.onclick=async()=>{
+      save.disabled=true;
+      const ok=await action('reassign',{shift_id:id,before,employee:target.value});
+      if(ok){$('change-slot').value='';loadCandidates();status.textContent='调班已保存。';}
+      else if(version===optionsVersion){await loadCandidates();status.textContent=$('feedback').textContent;}
+    };
+  } catch(err){if(version===optionsVersion)status.textContent=err.message;}
+}
+$('change-panel').ontoggle=loadCandidates;
+$('change-slot').onchange=loadCandidates;
+$('slot-kind').onchange=$('staff-search').oninput=()=>{if(state)renderSchedule()};
 function renderSchedule() {
   const r=state.roster;
   const start=r && (showingNext ? r.monday : r.current);
   const end=r && (showingNext ? r.sunday : new Date(Date.parse(r.monday)-86400000).toISOString().slice(0,10));
-  const items=r ? state.shifts.filter(s=>s.start.slice(0,10)>=start && s.start.slice(0,10)<=end) : state.shifts;
+  const weekItems=r ? state.shifts.filter(s=>s.start.slice(0,10)>=start && s.start.slice(0,10)<=end) : state.shifts;
   $('current-schedule').setAttribute('aria-pressed',String(!showingNext));
   $('next-schedule').setAttribute('aria-pressed',String(showingNext));
   $('schedule-title').textContent=showingNext ? (r?.generated && r.pending.length ? '下周班表 · 有更新待同步' : '下周班表') : '本周班表';
   $('schedule-period').textContent=r ? date(start)+' 至 '+date(end)+' · 北京时间' : '';
-  const filled=items.filter(s=>s.employee).length;
-  $('filled-count').textContent=filled+'/'+items.length;
-  $('missing-count').textContent=(items.length-filled)+' 班缺岗';
-  $('schedule').querySelector('.legend').hidden=!items.length;
+  const items=filterSlots(weekItems);
+  const filled=weekItems.filter(s=>s.employee).length;
+  $('filled-count').textContent=filled+'/'+weekItems.length;
+  $('missing-count').textContent=(weekItems.length-filled)+' 班缺岗';
+  $('schedule').querySelector('.legend').hidden=!weekItems.length;
+  if(weekItems.length&&!items.length){
+    $('schedule-list').innerHTML='<p class="empty">没有匹配的班次，请调整筛选。</p>';
+    return;
+  }
   if(!items.length){
     $('schedule-list').innerHTML='<p class="empty">'+(showingNext ? '尚未生成下周班表，请点击上方“生成最新排班表”。' : '本周暂无班次。')+'</p>';
     return;
@@ -123,7 +178,9 @@ function renderSchedule() {
     const text = `${time(shift.start)}–${overnight?'次日 ':''}${time(shift.end)}`;
     if (!assigned) return `<div class="slot unfilled"><b>${text}</b><span>缺岗</span><small>${escape(shift.reason)}</small></div>`;
     const name = escape(personName(assigned));
-    return `<a class="slot" data-shift="${escape(shift.id)}" href="/${assigned.slice(1)}" aria-label="打开 ${name} 员工页，${escape(range(shift))}"><b>${text}</b><span class="roster-person"><small>${escape(assigned)}</small> ${escape(person(assigned).name)} <span aria-hidden="true">›</span></span></a>`;
+    const note=(!person(assigned).trained_at?' · 待培训':'')+(shift.manual?' · 已调班':'');
+    if(state.hosted)return `<div class="slot"><b>${text}</b><span>${name}${note}</span></div>`;
+    return `<a class="slot" data-shift="${escape(shift.id)}" href="/${assigned.slice(1)}" aria-label="打开 ${name} 员工页，${escape(range(shift))}"><b>${text}</b><span class="roster-person"><small>${escape(assigned)}</small> ${escape(person(assigned).name)}${note} <span aria-hidden="true">›</span></span></a>`;
   }).join('')}</div></section>`).join('');
   const list = $('schedule-list');
   if (list.innerHTML === rows) return;
@@ -136,6 +193,9 @@ function renderSchedule() {
 }
 function renderRecords() {
   const records = state.records.filter(r=>r.status==='已结算');
+  $('export-pay').disabled=!records.length;
+  $('export-pay').onclick=()=>exportRows('模拟结算',[['员工','班次开始','有效秒数','时薪（元）','模拟金额（元）'],
+    ...records.map(r=>[personName(r.employee),r.shift_id.split('/')[0],r.seconds,money(state.rate).slice(1),r.amount])]);
   const cents = records.reduce((sum,r)=>sum+Math.round(Number(r.amount)*100),0);
   $('record-count').textContent = '已结算 '+records.length+' 班';
   $('hourly-rate').textContent = money(state.rate);
@@ -227,3 +287,17 @@ async function syncAdmin(){
 setInterval(syncAdmin,1000);
 if (stopChannel) stopChannel.onmessage=syncAdmin;
 document.addEventListener('visibilitychange',syncAdmin);
+
+function exportRows(title, rows) {
+  const cell = value => {
+    const text = String(value ?? '');
+    return '"' + (/^\s*[=+\-@＝＋－＠]/u.test(text) ? "'" : '') + text.replaceAll('"','""') + '"';
+  };
+  const content = rows.map(row => row.map(cell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\ufeff',content],{type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = title + '.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),30000);
+}

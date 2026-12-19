@@ -381,10 +381,11 @@ class Demo:
         self.weeks[(employee['id'], plan['monday'])] = windows
         return f'下周已保存 {len(windows)} 个可工作时段。' if windows else '已清空下周可工作时段。'
 
-    def view(self):
-        self.sync()
+    def settlement_records(self, eid=None):
         records = []
         for session in self.sessions.values():
+            if eid and session['employee'] != eid:
+                continue
             record = copy.deepcopy(session)
             seconds = 0
             for start, end in record['segments']:
@@ -393,6 +394,11 @@ class Demo:
             record['seconds'] = seconds
             record['amount'] = str((RATE * Decimal(seconds) / Decimal(3600)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
             records.append(record)
+        return records
+
+    def view(self):
+        self.sync()
+        records = self.settlement_records()
         employees = [dict(e, week=self.week_plan(e)) for e in self.employees]
         return {'employees': employees, 'roster': self.roster_status(employees),
                 'stop_reports': copy.deepcopy(self.stop_reports),
@@ -400,14 +406,44 @@ class Demo:
                 'controlled': self.controlled, 'speed': self.speed,
                 'cloud_enabled': os.getenv('SAIG_ENABLE_CLOUD') == '1'}
 
+    def replacement_options(self, sid):
+        shift = self.shift(sid)
+        require(sid not in self.sessions, '已有计时记录，不能调班。')
+        require(not self.stop_reports, '请先处理模拟急停。')
+        start = monday(timestamp(shift['start']).date())
+        if shift.get('roster'):
+            saved = self.rosters[shift['roster']]['windows']
+            require(all(saved[e['id']] == weekly_windows(e, self.weeks, start) for e in self.employees),
+                    '可工作时段已更新，请先生成最新排班表。')
+        busy = {s['employee'] for s in self.shifts if s['id'] != sid and
+                (s['start'][:10] == shift['start'][:10] or overlaps(s, shift))}
+        candidates = []
+        for person in self.employees:
+            if person['id'] in busy or person['id'] == shift['employee'] or not person['trained_at']:
+                continue
+            windows = weekly_windows(person, self.weeks, start-timedelta(days=7)) + weekly_windows(person, self.weeks, start)
+            if covers(windows, shift):
+                candidates.append(person['id'])
+        return {'before':shift['employee'], 'candidates':candidates}
+
+    def reassign(self, request):
+        sid = request.get('shift_id')
+        options = self.replacement_options(sid)
+        require('before' in request and request['before'] == options['before'], '班次人员已变化，请重新核对。')
+        employee = request.get('employee')
+        require(employee in options['candidates'], '请选择已培训、覆盖完整时段且当天没有其他班次的员工。')
+        self.shift(sid).update(employee=employee, reason='', manual=True)
+        return f'已安排 {employee}，员工页可查看本班。'
+
     def employee_view(self, eid):
-        full = self.view()
-        shifts = [s for s in full['shifts'] if s['employee'] == eid]
+        self.sync()
+        employee = self.employee(eid)
+        shifts = [s for s in self.shifts if s['employee'] == eid]
         own_stop = next((item for item in self.stop_reports if item['employee'] == eid), None)
-        return {'employee': copy.deepcopy(next(e for e in full['employees'] if e['id'] == eid)),
+        return {'employee': copy.deepcopy(dict(employee, week=self.week_plan(employee))),
                 'shifts': shifts,
-                'records': [r for r in full['records'] if r['employee'] == eid],
-                'clock': full['clock'], 'running': full['running'], 'rate': full['rate'],
+                'records': self.settlement_records(eid),
+                'clock': iso(self.clock), 'running': self.running, 'rate': str(RATE),
                 'controlled': self.controlled, 'speed': self.speed,
                 'stopped': bool(self.stop_reports),
                 'report_status': ('已收到' if own_stop['acknowledged'] else '待接收') if own_stop else '',
@@ -477,6 +513,8 @@ class Demo:
             return '已解除模拟急停。计时不会自动恢复。'
         if kind in ('start','resume'):
             require(not self.stop_reports, '模拟急停中，请等待管理台解除。')
+        if kind == 'reassign':
+            return self.reassign(request)
         if kind == 'generate_week':
             return self.generate_week(request)
         if kind in ('schedule', 'add'):
@@ -593,7 +631,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == '/api/state':
             with self.server.lock:
-                return self.json(self.server.demo.view())
+                return self.json(dict(self.server.demo.view(), hosted=hasattr(self.server,'store')))
         match = re.fullmatch(r'/api/(0[1-9]|1[0-9]|20)/state', self.path)
         if match:
             with self.server.lock:
@@ -614,6 +652,16 @@ class Handler(BaseHTTPRequestHandler):
         file, mime = paths[self.path]
         self.send_bytes((ROOT / file).read_bytes(), mime + '; charset=utf-8')
 
+    def run_action(self, payload, employee=None):
+        demo = self.server.demo
+        if employee:
+            message = demo.employee_action(employee, payload)
+            state = demo.employee_view(employee)
+        else:
+            message = demo.action(payload)
+            state = demo.view()
+        return {'message':message, 'state':state}
+
     def do_POST(self):
         try:
             require(self.headers.get_content_type() == 'application/json', '请求必须为 JSON。')
@@ -630,16 +678,17 @@ class Handler(BaseHTTPRequestHandler):
                 require(mode in ('local', 'cloud'), '请选择有效解析模式。')
                 shifts = (parse_cloud if mode == 'cloud' else parse_local)(payload.get('text'))
                 return self.json({'shifts': shifts, 'mode': mode})
+            if self.path == '/api/replacements':
+                with self.server.lock:
+                    return self.json(self.server.demo.replacement_options(payload.get('shift_id')))
             if self.path == '/api/action':
                 with self.server.lock:
-                    message = self.server.demo.action(payload)
-                    return self.json({'message': message, 'state': self.server.demo.view()})
+                    return self.json(self.run_action(payload))
             match = re.fullmatch(r'/api/(0[1-9]|1[0-9]|20)/action', self.path)
             if match:
                 eid = 'E' + match[1]
                 with self.server.lock:
-                    message = self.server.demo.employee_action(eid, payload)
-                    return self.json({'message': message, 'state': self.server.demo.employee_view(eid)})
+                    return self.json(self.run_action(payload,eid))
             if audio_request:
                 wav = base64.b64decode(payload.get('audio', ''), validate=True)
                 preview = self.path == '/api/voice/preview'
