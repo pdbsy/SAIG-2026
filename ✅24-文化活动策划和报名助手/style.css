@@ -641,3 +641,15 @@ details input{margin-top:8px}
     html[data-saig-tone] :focus-visible{outline-color:Highlight}
   }
 }
+@media screen {
+  html[data-saig-tone] #workspace #signup.hosted .columns {grid-template-columns:minmax(0,1fr)}
+  html[data-saig-tone] .roster-tools:not([hidden]) {display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-block:12px}
+  html[data-saig-tone] .roster-tools label {flex:1 1 145px; min-width:0}
+  html[data-saig-tone] .roster-tools label:last-of-type {flex-basis:120px}
+  html[data-saig-tone] .roster-tools :is(input,select) {width:100%;min-width:0;min-height:44px}
+  html[data-saig-tone] #entry {max-width:240px;letter-spacing:0.08em}
+  html[data-saig-tone] #admission {margin-block:16px;color:var(--af-text)}
+  html[data-saig-tone] #entryCode {display:inline-block;font:600 26px/34px var(--af-font-data);letter-spacing:0.09em}
+  html[data-saig-tone] #calendar {margin-block:8px;min-height:44px}
+}
+@media print {#admission,#calendar,.roster-tools,#admitResult{display:none}}

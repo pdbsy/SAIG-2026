@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from planning import CRAFTS, Problem, SAMPLE, field, now_text, plan_for, time_value
+from planning import CRAFTS, Problem, SAMPLE, TZ, field, now_text, plan_for, time_value
 
 ROOT = Path(__file__).resolve().parent
 ADMIN = secrets.token_hex(24)
@@ -24,11 +24,17 @@ LOCK = threading.RLock()
 STATE = {}
 MAX_BODY = 256_000
 CLOUD_ENABLED = os.environ.get("SAIG_ENABLE_CLOUD") == "1"
+HOSTED = bool(os.environ.get("SAIG_TENANT"))
+STORE = None
+if HOSTED:
+    from tenant_store import TenantStore, SaveError
 
 
 def reset():
-    event = plan_for(SAMPLE)
+    event = plan_for({**SAMPLE,"start":now_text(beijing_now()+dt.timedelta(days=7))} if HOSTED else SAMPLE)
     init_event(event)
+    if HOSTED:
+        STATE.update(draft=True, history=[])
     return snapshot()
 
 
@@ -37,6 +43,33 @@ def init_event(event):
     STATE.clear()
     STATE.update(event=event, clock=now_text(start - dt.timedelta(hours=24, minutes=2)),
                  records=[], reminders=[], feedback="", next_number=1, revision=0, images={})
+    if HOSTED:
+        STATE.update(clock=now_text(beijing_now()),draft=False)
+
+
+def beijing_now():
+    return dt.datetime.now(TZ)
+
+
+def refresh_time():
+    """Called under LOCK. Persist new reminders once, never write on every poll."""
+    if not HOSTED:
+        return
+    minute=now_text(beijing_now())
+    if STATE["clock"] == minute:
+        return
+    previous, count = STATE["clock"], len(STATE["reminders"])
+    STATE["clock"] = minute
+    if STATE.get("draft"):
+        return
+    schedule()
+    if STORE is not None and len(STATE["reminders"]) > count:
+        try:
+            STORE.save(STATE, "system", "reminders")
+        except SaveError as exc:
+            del STATE["reminders"][count:]
+            STATE["clock"] = previous
+            raise Problem("提醒存储失败，稍后将自动重试。",503) from exc
 
 
 def verify_event(body):
@@ -56,6 +89,8 @@ def summary():
 
 
 def phase():
+    if HOSTED and STATE.get("draft"):
+        return "draft"
     now = time_value(STATE["clock"])
     if now >= time_value(STATE["event"]["end"]):
         return "ended"
@@ -73,7 +108,10 @@ def public():
 
 def snapshot():
     return {**public(), "event":copy.deepcopy(STATE["event"]), "stats": summary(),
-            "records": [{k: v for k, v in r.items() if k not in ("token","contact")} for r in STATE["records"]],
+            "hosted": HOSTED,
+            **({"history": [dict(id=r["event"]["id"],theme=r["event"]["theme"],start=r["event"]["start"])
+                              for r in reversed(STATE.get("history",[]))]} if HOSTED else {}),
+            "records": [{k: v for k, v in r.items() if k not in ("token","contact","entry_code","account")} for r in STATE["records"]],
             "reminders": copy.deepcopy(STATE["reminders"]), "feedback": STATE["feedback"],
             "cloud_enabled": CLOUD_ENABLED, "craft_options": CRAFTS,
             "text_model": os.environ.get("SAIG_TEXT_MODEL","qwen3.8-flash") if CLOUD_ENABLED else "",
@@ -109,6 +147,7 @@ def receipt(token):
     position = sum(1 for r in STATE["records"] if r["status"] == "waiting" and r["number"] <= row["number"])
     messages = [r for r in STATE["reminders"] if r["number"] == row["number"]]
     return {"number": row["number"], "alias": row["alias"], "status": row["status"],
+            "entry_code": row["entry_code"] if row["status"]=="confirmed" and phase()!="ended" and not row["checked"] else None,
             "checked": row["checked"], "position":position if row["status"] == "waiting" else 0,
             "messages": copy.deepcopy(messages) if row["status"] == "confirmed" else [],
             "phase":phase(), "remaining":summary()["remaining"]}
@@ -116,6 +155,10 @@ def receipt(token):
 
 def latest_signup(code):
     return next((r for r in reversed(STATE["records"]) if r.get("user") == code), None)
+
+
+def account_row(actor):
+    return next((r for r in reversed(STATE["records"]) if r.get("account")==actor),None)
 
 
 def user_view(code):
@@ -143,7 +186,15 @@ def register(body, code=None):
         raise Problem("当前活动已停止报名。", 409)
     if body.get("consent") is not True:
         raise Problem("请确认报名资料仅用于本活动。")
-    if code:
+    if HOSTED:
+        account=body["_actor"]
+        if any(r.get("account")==account and r["status"]!="canceled" for r in STATE["records"]):
+            raise Problem("该账号已有有效报名，请查看本场回执。",409)
+        alias=field(body,"alias",20)
+        if re.search(r"@|1[3-9]\d{9}",alias):
+            raise Problem("请用昵称报名，勿填写联系信息。")
+        contact=""
+    elif code:
         existing = latest_signup(code)
         if existing and existing["status"] != "canceled":
             raise Problem("本编号已报名，请查看我的回执。", 409)
@@ -156,10 +207,17 @@ def register(body, code=None):
         if any(r["contact"] == contact and r["status"] != "canceled" for r in STATE["records"]):
             raise Problem("此地址已报名，请勿重复提交。", 409)
     if len(STATE["records"]) >= 2000:
-        raise Problem("演示记录已达上限，请重置。", 409)
-    row = dict(number=STATE["next_number"], alias=alias, contact=contact, user=code,
+        raise Problem("本场报名记录已达上限，请联系主办方。" if HOSTED else "演示记录已达上限，请重置。", 409)
+    issued = {r["entry_code"] for r in STATE["records"]}
+    code_value = f"{secrets.randbelow(1000000):06d}"
+    while code_value in issued:
+        code_value = f"{secrets.randbelow(1000000):06d}"
+    row = dict(number=STATE["next_number"], alias=alias, contact=contact, user=code, entry_code=code_value,
                status="confirmed" if summary()["remaining"] else "waiting",
                checked=False, token=secrets.token_hex(16))
+    if HOSTED:
+        row.pop("contact")
+        row["account"]=account
     STATE["records"].append(row)
     STATE["next_number"] += 1
     STATE["revision"] += 1
@@ -200,7 +258,8 @@ def cancel(body):
     STATE["revision"] += 1
     row["status"] = "canceled"
     row["checked"] = False
-    row["contact"] = ""
+    if "contact" in row:
+        row["contact"] = ""
     if confirmed:
         waiting = next((r for r in STATE["records"] if r["status"] == "waiting"), None)
         if waiting:
@@ -235,6 +294,11 @@ def require_cloud():
 
 
 def dispatch(path, body):
+    if HOSTED:
+        with LOCK:
+            refresh_time()
+        if path in ("/api/advance","/api/reset","/api/fill") or path in USER_API:
+            raise Problem("托管活动不支持演示操作。",403)
     if path in ("/api/parse", "/api/poster-image"):
         with LOCK:
             verify_event(body)
@@ -263,7 +327,10 @@ def dispatch(path, body):
         with LOCK:
             verify_event(body)
             revision = STATE["revision"]
-            if STATE["records"] and body.get("replace") is not True:
+            if HOSTED and (STATE["records"] or STATE["feedback"]):
+                if phase()!="ended" or body.get("archive") is not True:
+                    raise Problem("已有报名或复盘，不能覆盖。请在本场结束后归档，再发布下一场。",409)
+            elif STATE["records"] and body.get("replace") is not True:
                 raise Problem("本场已有报名。请确认后再新建活动。", 409)
         event = plan_for(body)
         if body.get("mode") == "cloud":
@@ -274,7 +341,17 @@ def dispatch(path, body):
             verify_event(body)
             if revision != STATE["revision"]:
                 raise Problem("生成期间本场记录已变化，请重新核对后再试。", 409)
+            if HOSTED:
+                if time_value(event["start"]) <= beijing_now():
+                    raise Problem("开始时间须晚于当前北京时间。")
+                history=STATE.get("history",[])
+                if STATE["records"] or STATE["feedback"]:
+                    # Archive only the organizer's view, without account, token or admission codes.
+                    view=snapshot()
+                    history.append({k:view[k] for k in ("event","records","feedback","stats","reminders")})
             init_event(event)
+            if HOSTED:
+                STATE["history"]=history
             return snapshot()
     with LOCK:
         verify_event(body)
@@ -284,6 +361,18 @@ def dispatch(path, body):
             return reset()
         if path == "/api/register":
             return register(body)
+        if HOSTED and path in ("/api/receipt","/api/withdraw"):
+            row=participant(body["token"]) if "token" in body else account_row(body["_actor"])
+            if not row:
+                raise Problem("本账号尚无本场回执。",404)
+            if row.get("account") != body["_actor"]:
+                raise Problem("请用原报名账号查阅本场回执。",403)
+            if path=="/api/withdraw":
+                if ("number" in body or "token" not in body) and (
+                    type(body.get("number")) is not int or body["number"]!=row["number"]):
+                    raise Problem("回执已更新，请重新确认取消对象。",409)
+                cancel({"number":row["number"]})
+            return receipt(row["token"])
         if path == "/api/receipt":
             return receipt(body.get("token"))
         if path == "/api/withdraw":
@@ -298,11 +387,23 @@ def dispatch(path, body):
             advance(body)
         elif path == "/api/checkin":
             if phase() != "active":
-                raise Problem("请先推进至活动开场，签到仅在活动进行中开放。", 409)
-            row = record_for(body)
+                raise Problem("签到仅在活动进行中开放。" if HOSTED else "请先推进至活动开场，签到仅在活动进行中开放。", 409)
+            if "entry_code" in body:
+                entry = body["entry_code"]
+                if not isinstance(entry, str) or not re.fullmatch("[0-9]{6}", entry) or "number" in body:
+                    raise Problem("请输入六位入场码。")
+                row = next((r for r in STATE["records"] if r["entry_code"]==entry), None)
+                if not row or row["status"] != "confirmed":
+                    raise Problem("入场码无效，请核对本场有效回执。", 409)
+                if row["checked"]:
+                    raise Problem("此码已签到，请勿重复使用。", 409)
+            else:
+                row = record_for(body)
             if row["status"] != "confirmed":
                 raise Problem("仅确认报名人员可以签到。", 409)
             row["checked"] = True
+            STATE["revision"] += 1
+            return {**snapshot(), "checked_number": row["number"]}
         elif path == "/api/poster":
             headline = field(body, "headline", 48)
             subtitle = field(body, "subtitle", 70)
@@ -332,6 +433,16 @@ class LocalServer(ThreadingHTTPServer):
     # 多个浏览器窗口会同时请求首屏脚本、样式和图片。
     request_queue_size = 64
 
+    def service_actions(self):
+        super().service_actions()
+        if HOSTED:
+            with LOCK:
+                try:
+                    refresh_time()
+                except Problem:
+                    # A failed transaction resets the clock and is retried on the next tick.
+                    pass
+
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_):
@@ -353,6 +464,19 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def check_request(self, admin=False):
+        if HOSTED:
+            user = self.headers.get("X-Saig-User","")
+            path = urlsplit(self.path).path.rstrip("/") or "/"
+            numbered = USER_API.get(path) or USER_PATHS.get(path)
+            staff = bool(re.fullmatch(r"staff_[a-z0-9_]+",user))
+            if not staff and not re.fullmatch(r"guest_[a-z0-9_]+", user):
+                raise Problem("请登录本商户账号。",403)
+            if numbered or (admin and not staff) or path in ("/api/reset","/api/fill","/api/advance"):
+                raise Problem("该操作不适用于当前账号。",403)
+            if staff and path in ("/api/register","/api/withdraw","/api/receipt"):
+                raise Problem("请使用受邀参与者账号。",403)
+            if not staff and (path == "/00" or (path == "/" and "event" not in parse_qs(urlsplit(self.path).query))):
+                raise Problem("请使用主办方提供的本场报名链接。",403)
         addresses = {f"{host}:{self.server.server_port}" for host in ("localhost","127.0.0.1")}
         if self.headers.get("Host") not in addresses:
             raise Problem("请使用本机链接。", 403)
@@ -366,12 +490,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         url = urlsplit(self.path)
         try:
-            self.check_request(admin=url.path == "/api/state")
+            self.check_request(admin=url.path in ("/api/state","/api/history"))
             assets = {"/": ("index.html", "text/html; charset=utf-8"),
                       "/af-crayon-hand.woff2": ("af-crayon-hand.woff2", "font/woff2"), "/af-frame.svg": ("af-frame.svg", "image/svg+xml"), "/af-rule.svg": ("af-rule.svg", "image/svg+xml"),
           "/appearance.js": ("appearance.js", "text/javascript"), "/appearance.css": ("appearance.css", "text/css"),
                       "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-                      "/guide": ("一页使用说明.html", "text/html; charset=utf-8"),
+                      "/guide": ("guide.html", "text/html; charset=utf-8"),
                       "/poster.js": ("poster.js", "text/javascript; charset=utf-8"),
                       "/style.css": ("style.css", "text/css; charset=utf-8")}
             route = url.path.rstrip("/") or "/"
@@ -383,6 +507,8 @@ class Handler(BaseHTTPRequestHandler):
                     guest = route in USER_PATHS or (route == "/" and "event" in parse_qs(url.query,keep_blank_values=True))
                     admin = "" if guest else ADMIN
                     data = data.replace(b"__ORGANIZER__",admin.encode())
+                    if HOSTED:
+                        data=data.replace(b'<html lang="zh-CN">',b'<html lang="zh-CN" data-hosted>')
                 return self.send_bytes(data,mime)
             if re.fullmatch(r"/art/[0-9a-f]{32}",url.path):
                 with LOCK:
@@ -391,14 +517,29 @@ class Handler(BaseHTTPRequestHandler):
                     raise Problem("配图已失效。",404)
                 return self.send_bytes(*art)
             with LOCK:
+                refresh_time()
                 if url.path in USER_API:
                     return self.send_json(user_view(USER_API[url.path]))
                 if url.path == "/api/state":
                     return self.send_json(snapshot())
+                if HOSTED and url.path == "/api/history":
+                    event_id=parse_qs(url.query).get("event",[""])[0]
+                    past=next((r for r in STATE.get("history",[]) if r["event"]["id"]==event_id),None)
+                    if not past:
+                        raise Problem("未找到已归档的场次。",404)
+                    return self.send_json(past)
                 if url.path == "/api/public":
                     query = {key: vals[0] for key, vals in parse_qs(url.query).items()}
                     verify_event(query)
-                    return self.send_json(public())
+                    data=public()
+                    if HOSTED:
+                        if data["phase"]=="draft":
+                            raise Problem("活动尚未发布，请等待主办方开放报名。",409)
+                        user=self.headers["X-Saig-User"]
+                        row=account_row(user)
+                        data.update(hosted=True,guest=user.startswith("guest_"),
+                                    receipt=receipt(row["token"]) if row else None)
+                    return self.send_json(data)
             raise Problem("页面不存在。", 404)
         except Problem as exc:
             self.send_json({"error": str(exc)}, exc.status)
@@ -418,17 +559,51 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError()
             except (ValueError, UnicodeError):
                 raise Problem("请求内容无效。")
-            self.send_json(dispatch(urlsplit(self.path).path, body))
+            if HOSTED:
+                body["_actor"]=self.headers["X-Saig-User"]
+            if STORE is None or path in ("/api/receipt","/api/parse"):
+                result = dispatch(path, body)
+            else:
+                # Hosted workers are offline. Serialize mutation + commit before replying.
+                with LOCK:
+                    refresh_time()
+                    before = copy.deepcopy({k:v for k,v in STATE.items() if k!="history"})
+                    before["history"]=list(STATE.get("history",[]))
+                    try:
+                        result = dispatch(path, body)
+                        STORE.save(STATE, self.headers["X-Saig-User"], path)
+                    except Exception as exc:
+                        STATE.clear()
+                        STATE.update(before)
+                        if isinstance(exc, SaveError):
+                            raise Problem(str(exc), 503) from exc
+                        raise
+            self.send_json(result)
         except Problem as exc:
             self.send_json({"error": str(exc)}, exc.status)
 
 
 def main():
+    global STORE
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", default=8724, type=int)
     args = parser.parse_args()
     with LOCK:
         reset()
+        if HOSTED:
+            if CLOUD_ENABLED:
+                raise RuntimeError("托管环境未启用云端。")
+            STORE = TenantStore("24", STATE)
+            STATE.update(STORE.current)
+            migrate="draft" not in STORE.current or any("contact" in row for row in STATE["records"])
+            if "draft" not in STORE.current:
+                # Old volumes may already contain live registrations. Never reset them.
+                STATE["draft"]=not STATE["records"] and all(STATE["event"][k]==v for k,v in SAMPLE.items())
+            for record in STATE["records"]:
+                record.pop("contact",None)
+            if migrate:
+                STORE.save(STATE,"system","migrate-account-signup")
+            refresh_time()
     with LocalServer(("127.0.0.1", args.port), Handler) as server:
         print(f"SAIG #24 已启动 http://127.0.0.1:{server.server_port}/", flush=True)
         try:

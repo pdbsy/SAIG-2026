@@ -256,9 +256,10 @@ function compose(canvas,event,poster) {
   c.fillRect(0,1009,800,111);
   label("免费参加  ·  限 "+event.capacity+" 人",51,1058,30,paper);
   c.textAlign="right";
-  label("江岸有约  →  参与者报名",749,1058,25,paper);
+  const hosted=document.documentElement.hasAttribute("data-hosted");
+  label(hosted?"受邀参与者请通过活动链接报名":"江岸有约  →  参与者报名",749,1058,hosted?21:25,paper);
   c.textAlign="left";
   const credit=artCache.has(poster.image)?"AI 生成配图 · Qwen Image":"原创程序插画";
-  label("虚构活动   /   "+(event.mode.includes("AI")?"AI 云端文案":"本地规则排版 · AI 辅助设计")+"   /   "+credit,51,1095,18,paper,sans,400);
+  label((hosted?(state.phase==="draft"?"样例草稿":"江岸有约"):"虚构活动")+"   /   "+(event.mode.includes("AI")?"AI 云端文案":"本地规则排版 · AI 辅助设计")+"   /   "+credit,51,1095,18,paper,sans,400);
 }
 

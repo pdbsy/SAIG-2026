@@ -117,7 +117,7 @@
         <p class="tip">下载时自动保存修改。时间、场地和名额取自策划页。</p>
         <hr>
         <h3>报名入口</h3>
-        <p class="tip">本机演示链接仅在本场活动有效，换场后请重新复制。</p>
+        <p class="tip" id="linkHint">本机演示链接仅在本场活动有效，换场后请重新复制。</p>
         <details><summary>查看本机报名链接</summary><input id="shareLink" readonly aria-label="本机报名链接"></details>
         <div class="row"><button class="quiet" id="copyLink">复制链接</button><a id="posterJoin" class="primary" target="_blank" rel="noopener">打开报名页 ↗</a></div>
       </article>
@@ -145,6 +145,18 @@
       </article>
       <article class="card">
         <div class="heading"><h2>本场名单 <small id="rosterCount"></small></h2><button id="refreshRoster" class="text">刷新名单 ↻</button></div>
+        <form id="admit" class="roster-tools" autocomplete="off" hidden>
+          <label>入场码<input id="entry" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="六位数字" required aria-describedby="admitResult"></label>
+          <button class="primary" type="submit">核验并签到</button>
+        </form>
+        <p class="notice" id="admitResult" role="status" hidden></p>
+        <div class="roster-tools">
+          <label>查找报名<input type="search" id="findGuest" placeholder="序号或昵称" autocomplete="off" maxlength="30"></label>
+          <label>筛选状态<select id="filterGuests">
+            <option value="">全部</option><option value="pending">待签到</option><option value="checked">已签到</option>
+            <option value="waiting">候补</option><option value="canceled">已取消</option>
+          </select></label>
+        </div>
         <div class="table-wrap" tabindex="0" role="region" aria-label="本场报名名单"><table><thead><tr><th scope="col">序号</th><th scope="col">昵称</th><th scope="col">报名状态</th><th scope="col">操作</th></tr></thead><tbody id="roster"></tbody></table></div>
         <p id="emptyRoster" class="empty">暂无报名。点击「参与者报名」或使用模拟报名表。</p>
         <p class="tip" id="rosterHint"></p>
@@ -166,6 +178,11 @@
         <h3>站内提醒 <small id="reminderCount"></small></h3>
         <p class="tip">开场前 24 小时自动生成。之后新确认和递补的报名会即时补发预览，每份回执最多一条。</p>
         <div id="reminders"></div>
+        <details id="archive" hidden>
+          <summary>已归档活动</summary>
+          <label>场次<select id="pastEvent"></select></label>
+          <div id="pastSummary"></div>
+        </details>
       </article>
       <article class="card report">
         <div class="heading"><h2>一页活动小结</h2><span class="pill" id="reviewPhase"></span></div>
@@ -201,7 +218,7 @@
           <h2 id="userHeading" hidden></h2>
           <fieldset id="guestFields">
           <div class="heading"><h2>报名信息</h2><button type="button" id="autoParticipant" class="text">填入虚构资料</button></div>
-          <label>演示昵称<input name="alias" maxlength="20" required placeholder="如 小江"></label>
+          <label><span id="aliasLabel">演示昵称</span><input name="alias" maxlength="20" required placeholder="如 小江"></label>
           <label>虚构邮箱 · 以 .invalid 结尾<input name="contact" type="email" maxlength="80" placeholder="u01@example.invalid" required></label>
           </fieldset>
           <label class="check"><input type="checkbox" name="consent" required>同意资料仅用于本场报名和站内模拟提醒。开场前可取消报名并退订。</label>
@@ -211,6 +228,11 @@
         <section id="publicReceipt" hidden>
           <h2 tabindex="-1" id="receiptHeading">我的报名回执</h2>
           <div id="receiptDetails"></div><div id="receiptMessages"></div>
+          <div id="admission" hidden>
+            <p>本场入场码 <strong id="entryCode"></strong></p>
+            <small>仅向现场工作人员出示，签到后失效。</small>
+          </div>
+          <button class="quiet" id="calendar" hidden>保存到日历（.ics）</button>
           <div class="row"><button class="quiet" id="refreshReceipt">刷新提醒</button><button class="quiet danger" id="withdraw">取消报名并退订</button></div>
           <button class="primary wide" id="rejoin" hidden>重新报名</button>
         </section>

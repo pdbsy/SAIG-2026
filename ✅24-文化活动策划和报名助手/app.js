@@ -8,7 +8,8 @@ const route = location.pathname.replace(/\/$/,"");
 const userCode = /^\/0[1-3]$/.test(route) ? route.slice(1) : null;
 const publicEvent = route ? null : new URLSearchParams(location.search).get("event");
 const organizer = document.querySelector('meta[name="organizer"]').content;
-const labels = {open:"报名开放", active:"活动进行中", ended:"活动已结束"};
+const hosted=document.documentElement.hasAttribute("data-hosted");
+const labels = {draft:"样例草稿 · 未开放报名",open:"报名开放", active:"活动进行中", ended:"活动已结束"};
 const statusLabels = {confirmed:"已确认", waiting:"候补中", canceled:"已取消"};
 const sample = {theme:"江岸·老街明信片手绘工坊", venue:"黎黄陂路社区活动室 A（模拟）",
   start:"2026-12-20T14:00", duration:60, capacity:12, budget:60, owner:"小岸", craft:"auto", mode:"local"};
@@ -16,9 +17,27 @@ const money = value => "¥"+value.toFixed(2);
 const dateText = time => time.replace("T","  ");
 const times = e => dateText(e.start)+" – "+(e.end.slice(0,10)===e.start.slice(0,10)?"":"次日 ")+e.end.slice(11);
 const formData = form => Object.fromEntries(new FormData(form));
-let state, toastTimer, receiptToken, busy=false;
+let state, toastTimer, receiptToken, busy=false, rejoinNumber=null;
 let activePanel="plan";
 const receiptKey="jiang-an-receipt:"+publicEvent;
+if(hosted){
+  document.querySelector(".clock").firstChild.nodeValue="北京时间";
+  document.querySelector("#review .heading .pill").textContent="北京时间";
+  document.querySelector("footer span").textContent="受邀报名　/　仅限本商户";
+  for(const node of document.querySelectorAll('a[href="/guide"],.art-editor,#sampleFields,#remind,#start,#finish,#autoParticipant,#reset'))node.hidden=true;
+  const contact=$("publicForm").elements.contact;
+  contact.disabled=true;
+  contact.closest("label").hidden=true;
+  text("aliasLabel","报名昵称");
+  text("participantTag","受邀参与者");
+  text("participantNotice","使用原账号重新打开本场链接可查看回执。站内提醒不会外发。");
+  $("publicForm").elements.consent.nextSibling.nodeValue="同意使用昵称和账号办理本场报名、签到和站内提醒。开场前可取消并退订，活动结束后主办方可查阅归档名单。";
+  $("shareLink").previousElementSibling.textContent="查看受邀报名链接";
+  $("shareLink").setAttribute("aria-label","受邀报名链接");
+  document.querySelector("#reminders").previousElementSibling.textContent="开场前 24 小时起向已确认者生成站内提醒。晚报名和递补即时补发，不对外发送。";
+  window.addEventListener("pagehide",e=>{if(e.persisted)document.body.hidden=true;});
+  window.addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
+}
 
 function el(tag, value, className) {
   const node=document.createElement(tag);
@@ -47,7 +66,7 @@ async function api(path,payload) {
   try {
     response=await fetch("/api/"+path,options);
   } catch {
-    throw Error("本机服务连接中断，请检查服务后再试。");
+    throw Error(hosted?"服务连接中断，请刷新页面并核对登录状态。":"本机服务连接中断，请检查服务后再试。");
   }
   const result=await response.json();
   if(!response.ok) throw Error(result.error || "操作失败，请刷新重试。");
@@ -276,9 +295,14 @@ function planInfo(e) {
   $("cloudOption").disabled=!state.cloud_enabled || $("planForm").elements.craft.value==="custom";
   text("cloudOption",state.cloud_enabled?"SAIG 云端 AI · 仅文案":"SAIG 云端 AI（未启用）");
   const link=location.origin+"/?event="+encodeURIComponent(e.id);
-  $("shareLink").value=link;
+  const draft=state.phase==="draft";
+  $("shareLink").value=draft?"":link;
   $("publicLink").href=link;
   $("posterJoin").href=link;
+  if(hosted){
+    $("shareLink").parentElement.hidden=$("copyLink").parentElement.hidden=$("publicLink").hidden=draft;
+    text("linkHint",draft?"此页是样例草稿，请在活动策划中发布后再分享。":"仅受邀参与者账号可报名。换场后请重新复制链接。");
+  }
   compose($("thumbnail"),e,e.poster);
 }
 
@@ -307,6 +331,14 @@ function updateMode() {
   if(cloud)help="将向比赛服务提交主题、活动形式、时间、地点和名额。仅填写公开信息，生成会消耗额度。";
   text("modeHelp",(dirty?"有待生成的修改。":"")+help);
   text("generate",cloud?"生成方案并调用云端文案":"生成活动方案");
+  if(hosted) {
+    const locked=state.records.length>0 && state.phase!=="ended";
+    $("generate").disabled=locked;
+    text("generate",locked?"已有报名，场次已锁定":state.phase==="ended"?"归档并发布下一场":"发布活动并开放报名");
+    text("modeHelp",locked?"本场已有报名，结束后可归档并发布下一场。":
+      state.phase==="draft"?"当前为样例草稿。请填写实际主题、地点和负责人，确认未来的开场时间后发布。":
+      "发布时间以北京时间为准。重新发布会更换报名链接。");
+  }
 }
 
 function populateForms() {
@@ -315,10 +347,16 @@ function populateForms() {
   form.elements.craft.replaceChildren(new Option("自动识别","auto"),...choices);
   form.reset();
   fillForm(form,{...state.event,mode:"local"});
+  if(hosted&&state.phase==="draft")fillForm(form,{theme:"",venue:"",owner:""});
   fillForm($("posterForm"),{image:"",...state.event.poster});
   configureDraft();
   updateMode();
   $("signupForm").reset();
+  $("findGuest").value=$("filterGuests").value=$("entry").value="";
+  $("admitResult").hidden=true;
+  $("reset").hidden=!!state.hosted;
+  $("fillCapacity").parentElement.hidden=!!state.hosted;
+  $("signup").classList.toggle("hosted",!!state.hosted);
   $("adminReceipt").hidden=true;
   delete $("adminReceipt").dataset.number;
   $("reviewForm").elements.feedback.value=state.feedback;
@@ -340,6 +378,16 @@ function redraw(next,force=false) {
   text("phase",labels[state.phase]);
   text("publicLink",state.phase==="open"?"参与者报名 ↗":"参与者页面 ↗");
   text("modeBadge",state.event.mode+" · 虚构活动演示");
+  if(hosted) {
+    text("modeBadge",state.event.mode+" · 受邀报名");
+    updateMode();
+    if(isNew){
+      $("archive").hidden=!state.history.length;
+      $("pastEvent").replaceChildren(new Option("选择已结束的活动",""),
+        ...state.history.map(e=>new Option(dateText(e.start)+" · "+e.theme,e.id)));
+      $("pastSummary").replaceChildren();
+    }
+  }
   if(isNew || JSON.stringify(old.event)!==JSON.stringify(next.event)) {
     planInfo(state.event);
     drawDraft();
@@ -397,10 +445,11 @@ function renderRoster() {
     if(last)text("adminReceipt","最近提交 #"+last.number+" · "+last.alias+" · "+statusLabels[last.status]);
   }
   metric($("signupStats"),[["已确认",s.confirmed],["剩余名额",s.remaining],["候补",s.waiting],["已取消",s.canceled]]);
-  text("rosterCount",state.records.length+" 条");
+  $("admit").hidden=state.phase!=="active";
+  if($("admit").hidden) $("admitResult").hidden=true;
+  const query=$("findGuest").value.trim().toLowerCase(), filter=$("filterGuests").value;
   const table=$("roster");
-  table.replaceChildren();
-  $("emptyRoster").hidden=state.records.length>0;
+  const rows=document.createDocumentFragment();
   let queue=0;
   for(const row of state.records) {
     const tr=el("tr");
@@ -410,6 +459,10 @@ function renderRoster() {
     if(row.checked) label="已签到";
     else if(row.status==="confirmed" && row.promoted)label="递补确认";
     else if(row.status==="waiting")label="候补第 "+(++queue)+" 位";
+    const group=row.checked?"checked":row.status==="confirmed"?"pending":row.status;
+    if(filter && group!==filter)continue;
+    const match=/^#?\d+$/.test(query)?row.number===Number(query.replace("#","")):row.alias.toLowerCase().includes(query);
+    if(!match)continue;
     status.append(el("span",label,"pill "+row.status));
     if(row.status!=="canceled" && state.phase==="open") {
       const button=el("button","取消","danger");
@@ -424,8 +477,13 @@ function renderRoster() {
       options.append(button);
     } else options.textContent="—";
     tr.append(el("td","#"+String(row.number).padStart(3,"0")),el("td",row.alias),status,options);
-    table.append(tr);
+    rows.append(tr);
   }
+  const count=rows.childElementCount;
+  table.replaceChildren(rows);
+  text("rosterCount",count+" / "+state.records.length+" 条");
+  $("emptyRoster").hidden=!!count;
+  text("emptyRoster",state.records.length?"没有匹配的报名，请调整筛选。":"暂无报名。可打开参与者报名页。");
   registrationButton($("signupForm"),state.phase,s.remaining);
   $("fillDemo").disabled=$("fillCapacity").disabled=state.phase!=="open";
   text("rosterHint",state.phase==="active"?"已到场 "+s.checked+" 人，待签到 "+(s.confirmed-s.checked)+" 人。":
@@ -437,7 +495,7 @@ function renderReview() {
   metric($("reviewStats"),[["有效报名",s.confirmed],["已签到",s.checked],["到场率",s.confirmed?s.attendance_rate+"%":"—"],["提醒记录",state.reminders.length]]);
   const due=new Date(e.start+"Z").getTime()-86400000;
   const trigger=new Date(due).toISOString().slice(0,16);
-  text("reviewClock","模拟时间 "+dateText(state.clock)+" · "+labels[state.phase]);
+  text("reviewClock",(hosted?"北京时间 ":"模拟时间 ")+dateText(state.clock)+" · "+labels[state.phase]);
   $("remind").disabled=state.clock>=trigger;
   text("remind",state.clock>=trigger?"提醒时间已到 · "+trigger.slice(5).replace("T"," "):"推进至开场前 24 小时 · "+trigger.slice(5).replace("T"," "));
   $("start").disabled=state.phase!=="open";
@@ -451,8 +509,8 @@ function renderReview() {
     row.append(el("b",item.alias+" · "+dateText(item.time)+(canceled?"（已退订）":"")),el("p",item.message));
     $("reminders").append(row);
   }
-  if(!state.reminders.length)$("reminders").append(el("p",s.confirmed?"等待模拟时钟到达提醒时间。":"还没有确认报名。","empty"));
-  text("reviewPhase",ended?"模拟活动已结束":"实时预览");
+  if(!state.reminders.length)$("reminders").append(el("p",s.confirmed?(hosted?"提醒时间为 "+dateText(trigger)+"。":"等待模拟时钟到达提醒时间。"):"还没有确认报名。","empty"));
+  text("reviewPhase",ended?(hosted?"活动已结束":"模拟活动已结束"):"实时预览");
   const doc=$("summaryDocument");
   doc.classList.toggle("compact",state.feedback.length>220 || e.theme.length>32 || e.venue.length>42);
   const numbers=el("div");
@@ -462,11 +520,11 @@ function renderReview() {
   const suggestion=!s.confirmed?"尚无确认报名，建议提前安排招募和候补转正时点。":
     s.waiting?"仍有候补需求，下次可评估增开同主题场次。":
     s.checked<s.confirmed?"可提前征集到场意向，让候补者有更充足的准备时间。":"可保留本场规模并收集匿名作品反馈。";
-  doc.replaceChildren(el("small","江岸有约　/　"+(ended?"活动小结 · 模拟数据":"活动预览 · 尚未结束")),
+  doc.replaceChildren(el("small","江岸有约　/　"+(ended?(hosted?"活动小结":"活动小结 · 模拟数据"):"活动预览 · 尚未结束")),
     el("h3",e.theme),el("p",times(e)+"　｜　"+e.venue),numbers,
     el("h4","计划与经费"),el("p",e.agenda.map(item=>item.name+"（"+item.minutes+" 分钟）").join(" → ")),
     el("p","计划预算 "+money(e.budget)+"，其中物料 "+money(e.materials)+"，机动 "+money(e.reserve)+"。"),
-    el("h4","报名与提醒"),el("p","累计报名 "+state.records.length+" 次，取消 "+s.canceled+" 次，候补递补 "+promoted+" 次。站内模拟提醒 "+state.reminders.length+" 条，外发 0 条。"),
+    el("h4","报名与提醒"),el("p","累计报名 "+state.records.length+" 次，取消 "+s.canceled+" 次，候补递补 "+promoted+" 次。"+(hosted?"站内提醒 ":"站内模拟提醒 ")+state.reminders.length+" 条，外发 0 条。"),
     el("h4","组织者回顾"),el("p",state.feedback || (ended?"本场未填写回顾。":"结束后可补充作品成果和现场观察。")),
     el("h4","下次安排"),el("p",ended?suggestion:"活动结束后将依据报名和签到数据生成建议。"));
   if(!doc.classList.contains("compact")) {
@@ -487,12 +545,35 @@ function download(blob,filename) {
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
 
+// Calendar exports use UTC instants for a Wuhan event. Fold lines by UTF-8 octets.
+function calendarFile(e) {
+  const utc=date=>date.toISOString().replace(/[-:]/g,"").slice(0,15)+"Z";
+  const local=value=>utc(new Date(value+":00+08:00"));
+  const escape=value=>value.replace(/\\/g,"\\\\").replace(/\r\n?|\n/g,"\\n").replace(/[,;]/g,"\\$&");
+  const encoder=new TextEncoder();
+  const fold=line=>{
+    let result="",length=0;
+    for(const ch of line) {
+      const size=encoder.encode(ch).length;
+      if(length+size>75){result+="\r\n ";length=1;}
+      result+=ch;
+      length+=size;
+    }
+    return result;
+  };
+  const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//JiangAn//Event 24//ZH","BEGIN:VEVENT",
+    "UID:"+e.id+"@jiang-an.invalid","DTSTAMP:"+utc(new Date()),"DTSTART:"+local(e.start),
+    "DTEND:"+local(e.end),"SUMMARY:"+escape(e.theme),"LOCATION:"+escape(e.venue),
+    "END:VEVENT","END:VCALENDAR",""];
+  download(new Blob([lines.map(fold).join("\r\n")],{type:"text/calendar;charset=utf-8"}),"江岸有约.ics");
+}
+
 function exportDocument(isPlan) {
   const body=el("main");
   let title="活动小结";
   if(isPlan) {
     title="活动执行方案";
-    body.append(el("small","江岸有约 · 虚构活动样例　/　"+state.event.mode),
+    body.append(el("small","江岸有约 · "+(hosted?labels[state.phase]:"虚构活动样例")+"　/　"+state.event.mode),
       el("h1",state.event.theme),el("p",$("eventMeta").textContent));
     const plan=$("planResult").cloneNode(true);
     plan.querySelectorAll("button,.heading,#craftNotice").forEach(n=>n.remove());
@@ -542,6 +623,16 @@ async function saveReview() {
 
 async function initAdmin() {
   redraw(await api("state"));
+  if(hosted)$("pastEvent").onchange=()=>action(async()=>{
+    const id=$("pastEvent").value;
+    $("pastSummary").replaceChildren();
+    if(!id)return;
+    const past=await api("history?event="+encodeURIComponent(id));
+    if(id!==$("pastEvent").value)return;
+    $("pastSummary").append(el("p",past.event.venue+" · 确认 "+past.stats.confirmed+" 人，签到 "+past.stats.checked+" 人。"),
+      el("p",past.feedback||"未填写复盘。"),
+      ...past.records.map(row=>el("p","#"+row.number+" · "+row.alias+" · "+(row.checked?"已签到":statusLabels[row.status]))));
+  });
   $("workspace").hidden=false;
   initAssistant();
   document.querySelectorAll("[data-panel]").forEach(button=>button.onclick=()=>{
@@ -584,7 +675,12 @@ async function initAdmin() {
     action(async()=>{
       const payload=formData($("planForm"));
       for(const key of ["duration","capacity","budget"])payload[key]=Number(payload[key]);
-      if(state.records.length || state.phase!=="open" || state.feedback) {
+      if(hosted){
+        const archive=state.phase==="ended" && (state.records.length || state.feedback);
+        if(!await confirmAction(archive?"归档并发布下一场？":"确认发布活动？",
+          (archive?"历史名单和复盘可在提醒与复盘中查阅。":"")+payload.theme+" · "+dateText(payload.start)+" · "+payload.venue+"。发布后受邀账号可以报名，旧链接将失效。","确认发布"))return;
+        payload.archive=!!archive;
+      }else if(state.records.length || state.phase!=="open" || state.feedback) {
         if(!await confirmAction("开始新活动？","这会清空当前活动的报名、提醒和复盘，并更换报名链接。","生成新活动"))return;
         payload.replace=true;
       }
@@ -630,6 +726,25 @@ async function initAdmin() {
     notify("已补齐名额并新增 1 位候补。");
   });
   $("refreshRoster").onclick=()=>action(refreshAdmin);
+  $("findGuest").oninput=$("filterGuests").onchange=renderRoster;
+  $("entry").oninput=()=>{$("admitResult").hidden=true;};
+  $("admit").onsubmit=event=>{
+    event.preventDefault();
+    action(async()=>{
+      const input=$("entry");
+      try {
+        const result=await api("checkin",{event:state.event.id,entry_code:input.value});
+        redraw(result);
+        const row=state.records.find(r=>r.number===result.checked_number);
+        text("admitResult","#"+row.number+" · "+row.alias+" 已签到。已到场 "+state.stats.checked+" 人。");
+        input.value="";
+      } catch(err) {
+        text("admitResult",err.message+" 如结果不明，请刷新名单核对。");
+      }
+      $("admitResult").hidden=false;
+      input.select();
+    });
+  };
   for(const [id,target] of [["remind","reminder"],["start","start"],["finish","end"]]) {
     $(id).onclick=()=>action(async()=>{
       const s=state.stats;
@@ -673,8 +788,15 @@ function renderPublic(result) {
   if(result?.status==="waiting")badge="已进入候补队列";
   if(result?.status==="canceled")badge="已取消 · 已退订";
   text("publicAvailability",phase==="open"?badge:labels[phase]);
-  $("publicForm").hidden=!!result || phase!=="open";
+  $("publicForm").hidden=!!result || phase!=="open" || (hosted&&!state.guest);
+  if(hosted&&!state.guest){
+    text("participantTag","工作人员预览");
+    text("participantNotice","仅受邀参与者可报名，请将本场链接分享给参与者。");
+  }
   $("publicReceipt").hidden=!result;
+  $("admission").hidden=!result?.entry_code;
+  text("entryCode",result?.entry_code||"");
+  $("calendar").hidden=result?.status!=="confirmed" || phase==="ended";
   registrationButton($("publicForm"),phase,remaining);
   if(!result)return;
   const canceled=result.status==="canceled";
@@ -682,7 +804,7 @@ function renderPublic(result) {
   text("receiptDetails","报名序号 #"+String(result.number).padStart(3,"0")+" · "+status+(result.checked?" · 已签到":"")+"\n"+result.alias);
   const messages=$("receiptMessages");
   messages.replaceChildren();
-  for(const item of result.messages) messages.append(el("p","站内模拟提醒 · "+dateText(item.time)+"\n"+item.message,"copy"));
+  for(const item of result.messages) messages.append(el("p",(hosted?"站内提醒 · ":"站内模拟提醒 · ")+dateText(item.time)+"\n"+item.message,"copy"));
   if(!result.messages.length) {
     text("receiptMessages",canceled?"已经退订本场提醒。":phase!=="open"?"报名已关闭。":result.position?
       "有空位时会按顺序递补，确认后将收到本场站内提醒。":"开场前 24 小时将在这里显示本场提醒。");
@@ -693,7 +815,7 @@ function renderPublic(result) {
 }
 
 function expire(message) {
-  sessionStorage.removeItem(receiptKey);
+  if(!hosted)sessionStorage.removeItem(receiptKey);
   $("publicForm").hidden=$("publicReceipt").hidden=true;
   text("publicAvailability","链接已失效");
   text("publicTitle","本场报名已关闭");
@@ -705,13 +827,13 @@ function expire(message) {
 
 async function refreshPublic() {
   try {
-    const token=receiptToken;
+    const token=receiptToken,previous=state;
     const next=await api("public?event="+encodeURIComponent(publicEvent));
-    const result=token ? await api("receipt",{event:publicEvent,token}) : null;
-    if(token!==receiptToken)return;
+    const result=hosted?next.receipt:token ? await api("receipt",{event:publicEvent,token}) : null;
+    if(token!==receiptToken||previous!==state)return;
     if(JSON.stringify(state.event.poster)!==JSON.stringify(next.event.poster))drawPublicPoster(next.event);
     state=next;
-    renderPublic(result);
+    renderPublic(hosted&&result?.status==="canceled"&&result.number===rejoinNumber?null:result);
   } catch(err) {
     if(err.message.includes("活动已更新")||err.message.includes("回执无效"))expire(err.message);
     else throw err;
@@ -719,6 +841,7 @@ async function refreshPublic() {
 }
 
 function participantLayout() {
+  $("calendar").onclick=()=>calendarFile(state.event);
   $("nav").hidden=$("tools").hidden=$("footerGuide").hidden=true;
   $("publicPage").hidden=$("participantTag").hidden=false;
   $("viewPoster").onclick=()=>{
@@ -809,12 +932,13 @@ async function initUser() {
 
 async function initPublic() {
   participantLayout();
-  receiptToken=sessionStorage.getItem(receiptKey);
+  if(!hosted)receiptToken=sessionStorage.getItem(receiptKey);
   try {
     state=await api("public?event="+encodeURIComponent(publicEvent));
   } catch(err) {expire(err.message);return;}
   drawPublicPoster(state.event);
-  await refreshPublic();
+  if(hosted)renderPublic(state.receipt);
+  else await refreshPublic();
   $("autoParticipant").onclick=()=>{
     populateGuest($("publicForm"));
     $("signupError").hidden=true;
@@ -824,19 +948,31 @@ async function initPublic() {
     event.preventDefault();
     joinFromForm(async()=>{
       const result=await api("register",{event:publicEvent,...registration($("publicForm"))});
-      receiptToken=result.token;
-      sessionStorage.setItem(receiptKey,receiptToken);
+      if(hosted){
+        rejoinNumber=null;
+        state={...state,receipt:result.receipt};
+      }else{
+        receiptToken=result.token;
+        sessionStorage.setItem(receiptKey,receiptToken);
+      }
       $("publicForm").reset();
       renderPublic(result.receipt);
     });
   };
   $("withdraw").onclick=()=>action(async()=>{
     if(!await confirmAction("取消报名并退订？","本次名额或候补顺序会释放。重新报名将按新的时间排队。","确认取消"))return;
-    renderPublic(await api("withdraw",{event:publicEvent,token:receiptToken}));
+    const result=await api("withdraw",{event:publicEvent,...(hosted?{number:state.receipt.number}:{token:receiptToken})});
+    if(hosted)state={...state,receipt:result};
+    renderPublic(result);
   });
   $("rejoin").onclick=()=>action(async()=>{
-    receiptToken=null;
-    sessionStorage.removeItem(receiptKey);
+    if(hosted){
+      rejoinNumber=state.receipt.number;
+      $("publicForm").reset();
+    }else{
+      receiptToken=null;
+      sessionStorage.removeItem(receiptKey);
+    }
     await refreshPublic();
     $("publicForm").elements.alias.focus();
   });
