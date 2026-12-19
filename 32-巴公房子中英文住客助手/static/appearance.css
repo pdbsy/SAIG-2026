@@ -1,0 +1,190 @@
+/* A single native radio group. Controls are isolated from order and review forms. */
+@media screen {
+  html[data-saig-tone] saig-appearance[data-saig-switch] {
+    display:inline-flex; flex:0 0 auto!important; align-items:stretch; box-sizing:border-box;
+    width:138px!important; min-width:138px!important; max-width:138px!important;
+    height:46px!important; min-height:46px!important; padding:0!important;
+    border:1px solid var(--af-border-control); border-radius:7px!important;
+    color:var(--af-text); background:var(--af-surface) padding-box;
+    border-image:var(--af-journal-frame-panel-control) 24 / 14px / 3px stretch;
+    vertical-align:middle; isolation:isolate; font-family:var(--af-font-body);
+    position:relative; margin-block:0; box-shadow:none; line-height:1;
+  }
+  html[data-saig-tone] saig-appearance[data-saig-switch]:focus-within{outline:none}
+}
+@media print{
+  html saig-appearance[data-saig-switch], .saig-guide-switch {display:none!important}
+  :root {color-scheme:light!important}
+}
+
+/* AF Crayon Hand 0.5. See AF-Crayon-NOTICE.txt and OFL-Xiaolai.txt. */
+@font-face{font-family:"AF Crayon Hand";font-style:normal;font-weight:400;font-display:swap;src:url("af-crayon-hand.woff2") format("woff2")}
+@font-face{font-family:"AF Crayon Latin";font-style:normal;font-weight:400;font-display:swap;src:url("af-crayon-hand.woff2") format("woff2");unicode-range:U+0000-024F,U+2000-206F,U+20A0-20CF}
+@media screen {
+  :root {
+    --af-canvas:#f7f7f7; --af-surface:#fff; --af-surface-subtle:#f0f0f0; --af-surface-hover:#e8e8e8;
+    --af-text:#242424; --af-text-secondary:#606060; --af-border:#d4d4d4; --af-border-control:#858585;
+    --af-primary:#303030; --af-primary-hover:#151515; --af-on-primary:#fff;
+    --af-selected:#eaeaea; --af-selected-text:#151515;
+    --af-font-body:"AF Crayon Latin","AF Crayon Hand","Segoe Print","Bradley Hand","Kaiti SC",STKaiti,"PingFang SC","Microsoft YaHei",sans-serif;
+    --af-font-display:var(--af-font-body); --af-font-data:var(--af-font-body);
+    --af-size-page-title:32px; --af-leading-page-title:42px; --af-size-section-title:22px; --af-leading-section-title:32px;
+    --af-size-body:16px; --af-leading-body:24px; --af-size-ui:16px; --af-leading-ui:24px; --af-size-meta:14px; --af-leading-meta:20px;
+    --af-radius-panel:12px; --af-radius-control:6px; --af-radius-segment:3px;
+    --af-space-2:8px; --af-space-4:16px; --af-space-6:24px; --af-line-control:1px; --af-line-subtle:.5px;
+    --af-journal-frame-panel-control:url("af-frame.svg"); --af-rule:url("af-rule.svg");
+    --saig-control-bg:var(--af-surface); --saig-control-fg:var(--af-text); --saig-control-edge:var(--af-border-control);
+    color-scheme:light;
+  }
+  :root[data-saig-tone="dark"] {
+    color-scheme:dark;
+    --af-canvas:#151515; --af-surface:#202020; --af-surface-subtle:#2b2b2b; --af-surface-hover:#383838;
+    --af-text:#f2f2f2; --af-text-secondary:#c2c2c2; --af-border:#505050; --af-border-control:#989898;
+    --af-primary:#ededed; --af-primary-hover:#fff; --af-on-primary:#171717; --af-selected:#414141; --af-selected-text:#fff;
+  }
+  html[data-saig-tone], html[data-saig-tone] body {
+    font-family:var(--af-font-body); font-kerning:normal; color:var(--af-text); background-color:var(--af-canvas);
+  }
+  :where(html[data-saig-tone]) :where(input,textarea,select,option,dialog){background-color:var(--af-surface); color:var(--af-text)}
+  :where(html[data-saig-tone]) :where(button,a){color:inherit}
+  html[data-saig-tone] :where(input,textarea)::placeholder{color:var(--af-text-secondary);opacity:1}
+  html[data-saig-tone] :where(button,a,input,textarea,select,summary,[tabindex]):focus-visible,
+  html[data-saig-tone] summary:focus-visible{outline:2px solid var(--af-text);outline-offset:3px}
+  html[data-saig-tone] :where(button,select,input,textarea){accent-color:var(--af-primary)}
+  html[data-saig-tone] :where(time,td,output,.amount,.price,.number){font-variant-numeric:tabular-nums}
+  html[data-saig-tone] :where(h1,h2,h3,h4){letter-spacing:normal;text-wrap:pretty}
+  html[data-saig-tone] :where(button,select,textarea,input:not([type=radio],[type=checkbox],[type=range]),saig-appearance){border-radius:6px}
+  html[data-saig-tone] :where(hr){height:5px;background:var(--af-rule) center / 100% 5px no-repeat;border:0}
+  .saig-guide-switch{display:flex;justify-content:flex-end;margin-bottom:10px}
+  @media(forced-colors:active) {
+    html[data-saig-tone] :is(button,select,input,textarea,dialog,saig-appearance,section,article,aside,[role=tab]){border-image:none!important;border-color:CanvasText!important}
+    html[data-saig-tone] :focus-visible{outline:2px solid Highlight!important}
+  }
+}
+@media print{.saig-guide-switch{display:none!important}}
+
+@media screen {
+:root:where([data-saig-tone]){font-family:var(--af-font-body);color:var(--af-text);background:var(--af-canvas)}
+:where(html[data-saig-tone]) button,:where(html[data-saig-tone]) textarea{color:inherit}
+:where(html[data-saig-tone]) button{border:none;background:none}
+:where(html[data-saig-tone]) button:focus-visible,:where(html[data-saig-tone]) a:focus-visible{outline:3px solid var(--af-border-control)}
+:where(html[data-saig-tone]) a{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .brand{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .brand h1{color:var(--af-text);font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .brand-sub{color:var(--af-text-secondary);font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .language{background:var(--af-selected)}
+:where(html[data-saig-tone]) .language button{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .language [aria-pressed=true]{background:var(--af-surface);color:var(--af-text);box-shadow:none}
+:where(html[data-saig-tone]) .quiet{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .quiet:hover,:where(html[data-saig-tone]) #showMap:hover{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #visual,:where(html[data-saig-tone]) .chat{background:var(--af-surface);border:1px solid var(--af-border);box-shadow:none}
+:where(html[data-saig-tone]) .viewport{background:var(--af-selected)}
+:where(html[data-saig-tone]) #zoomPhoto:after{background:linear-gradient(180deg,color-mix(in srgb,var(--af-text) 9.02%,transparent),transparent 19%,transparent 55%,color-mix(in srgb,var(--af-primary-hover) 76.86%,transparent))}
+:where(html[data-saig-tone]) .expand,:where(html[data-saig-tone]) .photo-tag,:where(html[data-saig-tone]) .controls button{color:var(--af-on-primary);border:1px solid color-mix(in srgb,var(--af-border) 33.33%,transparent);background:color-mix(in srgb,var(--af-text) 27.06%,transparent)}
+:where(html[data-saig-tone]) .photo-tag{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .caption{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .caption h2{font-family:var(--af-font-body);text-shadow:none}
+:where(html[data-saig-tone]) .caption a{color:color-mix(in srgb,var(--af-on-primary) 86.67%,transparent)}
+:where(html[data-saig-tone]) .controls button:hover{background:color-mix(in srgb,var(--af-text) 26.67%,transparent)}
+:where(html[data-saig-tone]) #photoNotice{color:var(--af-on-primary);text-shadow:none}
+:where(html[data-saig-tone]) .thumb{background:var(--af-selected)}
+:where(html[data-saig-tone]) .thumb[aria-pressed=true]{outline:2px solid var(--af-border-control)}
+:where(html[data-saig-tone]) .location{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .location .quiet,:where(html[data-saig-tone]) #showMap i{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #mapView{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .map-zoom,:where(html[data-saig-tone]) .back-photo,:where(html[data-saig-tone]) .credit{background:var(--af-surface);box-shadow:none}
+:where(html[data-saig-tone]) .credit{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .chat-head{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]) #reset{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #reset:hover{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .emblem{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .welcome h2{font-family:var(--af-font-body);color:var(--af-text)}
+:where(html[data-saig-tone]) .welcome p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .topic{color:var(--af-text-secondary);background:var(--af-surface-subtle);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .topic:hover{border-color:var(--af-border-control)}
+:where(html[data-saig-tone]) .topic svg{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .tools button{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #askForm{border:1px solid var(--af-border);background:var(--af-surface);box-shadow:none}
+:where(html[data-saig-tone]) #askForm:focus-within{border-color:var(--af-border-control);box-shadow:0 0 0 3px color-mix(in srgb,var(--af-border-control) 6.27%,transparent)}
+:where(html[data-saig-tone]) textarea{outline:none;background:transparent}
+:where(html[data-saig-tone]) textarea::placeholder{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .send,:where(html[data-saig-tone]) .solid{color:var(--af-on-primary);background:var(--af-primary)}
+:where(html[data-saig-tone]) .send:hover,:where(html[data-saig-tone]) .solid:hover{background:var(--af-primary)}
+:where(html[data-saig-tone]) .privacy{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .guest .bubble{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .avatar{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .message-meta{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .message-meta.fallback{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .source-box{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .media-switch{color:var(--af-text);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .message-button,:where(html[data-saig-tone]) .solid{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) #ticketStatus,:where(html[data-saig-tone]) #error{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #ticketStatus button{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #error{color:var(--af-text)}
+:where(html[data-saig-tone]) dialog{border:none;color:var(--af-text);background:var(--af-surface)}
+:where(html[data-saig-tone]) dialog::backdrop{background:rgba(15,15,15,0.522)}
+:where(html[data-saig-tone]) .close{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .category{border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .category[aria-pressed=true]{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .guide-item{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .guide-item small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .guide-item:hover{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #lightbox{background:var(--af-primary-hover);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) #lightbox .close{color:var(--af-text)}
+:where(html[data-saig-tone]) #deskView{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) #deskView p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .desk-ticket{border-top:1px solid var(--af-border)}
+@media (max-width:760px){
+:where(html[data-saig-tone]) .brand-sub{font-family:var(--af-font-body)}
+}
+@media (max-width:480px){
+:where(html[data-saig-tone]) .brand-sub{font-family:var(--af-font-body)}
+}
+:where(html[data-saig-tone]) .explore{color:var(--af-on-primary);background:var(--af-primary);box-shadow:none}
+:where(html[data-saig-tone]) #mapPanel{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .place-tab,:where(html[data-saig-tone]) .trip-stop,:where(html[data-saig-tone]) .switch-trip{border:1px solid var(--af-border);background:var(--af-surface);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .place-tab:hover,:where(html[data-saig-tone]) .trip-stop:hover,:where(html[data-saig-tone]) .switch-trip:hover{border-color:var(--af-border-control)}
+:where(html[data-saig-tone]) .place-tab[aria-pressed=true],:where(html[data-saig-tone]) .trip-stop[aria-pressed=true]{color:var(--af-on-primary);border-color:var(--af-border-control);background:var(--af-primary)}
+:where(html[data-saig-tone]) .place-line p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .place-choice{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .place-choice:hover{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .place-choice i{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .place-choice small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .journey-head{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .journey-legs:not(:empty){background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .leg small,:where(html[data-saig-tone]) .schedule{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .line-number{color:var(--af-on-primary);background:var(--af-primary)}
+:where(html[data-saig-tone]) .line-2{background:var(--af-primary)}
+:where(html[data-saig-tone]) .line-4{background:var(--af-primary)}
+:where(html[data-saig-tone]) .line-5,:where(html[data-saig-tone]) .line-7{background:var(--af-primary)}
+:where(html[data-saig-tone]) .line-6,:where(html[data-saig-tone]) .line-8{background:var(--af-primary)}
+:where(html[data-saig-tone]) .steps li::marker{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .trip-input input{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .trip-input button{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .station-error{color:var(--af-text-secondary)}
+}
+/* Photographic captions retain the contrast of the original image treatment. */
+@media screen{
+ html[data-saig-tone] body #photoView :is(.photo-tag,.caption,.caption h2,.caption a,.controls button,.expand){color:#fff}
+ html[data-saig-tone] body #photoView :is(.photo-tag,.controls button,.expand){background:#161616ad}
+ html[data-saig-tone] body #photoView .caption {text-shadow:0 1px 4px #000}
+ html[data-saig-tone] body #photoView .caption>div:first-child{border-radius:6px;background:#101010ae;padding:6px 10px}
+}
+@media screen and (max-width:740px) {
+ html[data-saig-tone] body header.header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;height:auto;min-height:0;padding-block:8px;align-items:center}
+ html[data-saig-tone] body header.header nav{display:contents}
+ html[data-saig-tone] body header.header .brand{grid-area:1/1/2/3}
+ html[data-saig-tone] body header.header nav #deskToggle{grid-area:2/1/3/2;justify-self:start;min-height:44px}
+ html[data-saig-tone] body header.header nav .language{grid-area:2/1/3/2;justify-self:end}
+ html[data-saig-tone] body header.header nav .language button{min-height:40px}
+ html[data-saig-tone] body header.header nav saig-appearance{grid-area:2/2/3/3}
+}
+@media screen and (max-width:475px){
+ html[data-saig-tone] body header.header #deskToggle span{display:none}
+ html[data-saig-tone] body header.header #deskToggle{min-width:40px;justify-content:center}
+}
+@media screen {
+ html[data-saig-tone] body #photoView #photoNotice {
+   color:#fff; background:#141414df; padding:8px 14px; line-height:1.55;
+ }
+}

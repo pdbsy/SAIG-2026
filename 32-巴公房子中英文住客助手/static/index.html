@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f8f6f1">
+<title>武汉风貌巴公邸酒店 · 巴公房子住客助手</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/travel.js" defer></script>
+<script src="/app.js" defer></script>
+<script src="/desk.js" defer></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+<header class="header">
+  <div class="brand">
+    <svg viewBox="0 0 52 54" width="48" height="50" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+      <path d="M2 48H50M5 45V23L17 17V14H35V17L47 23V45M16 45V17H36V45M18 13Q19 6 26 5Q33 6 34 13M26 5V1M15 30H37M14 33H38M21 45V40A5 5 0 0 1 31 40V45M22 26V22A4 4 0 0 1 30 22V26ZM10 26V30M10 35V40M42 26V30M42 35V40M10 52H42"/>
+    </svg>
+    <div><h1 data-t="hotel">武汉风貌巴公邸酒店</h1><div class="brand-sub" data-t="subtitle">巴公房子 · HOTEL BANOV TOWNSCAPE WUHAN</div></div>
+  </div>
+  <nav><button id="deskToggle" class="quiet" type="button" hidden><i data-icon="left"></i><span id="listCount"></span></button>
+    <div class="language"><button id="zh" lang="zh-CN">中文</button><button id="en" lang="en">EN</button></div>
+  <saig-appearance data-saig-switch></saig-appearance></nav>
+</header>
+<main id="guestView" hidden>
+  <section id="visual" aria-label="酒店相册与地图">
+    <div class="viewport" id="photoView">
+      <button id="zoomPhoto"><img id="photo" alt=""><span class="expand"><i data-icon="expand"></i></span></button>
+      <div class="photo-tag"><i data-icon="images"></i><span id="counter"></span></div>
+      <div class="caption">
+        <div><h2 id="caption"></h2><a id="photoSource" target="_blank" rel="noopener noreferrer" data-t="source">酒店实景 · 璞富腾相册 ↗</a></div>
+        <div class="controls"><button id="prev"><i data-icon="left"></i></button><button id="next"><i data-icon="right"></i></button></div>
+      </div>
+      <div id="photoNotice" hidden></div>
+    </div>
+    <div class="viewport" id="mapView" hidden>
+      <canvas id="streetMap"></canvas><button class="back-photo" id="backPhoto"><i data-icon="images"></i><span data-t="album"></span></button>
+      <button class="explore" id="explore" data-t="explore">周边地点</button>
+      <div class="map-zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button></div>
+      <a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors · ODbL</a>
+    </div>
+    <section id="mapPanel" hidden aria-live="polite">
+      <div id="placeTabs"></div>
+      <div class="place-line"><div><strong id="placeName"></strong><p id="placeNote"></p></div><a id="placeLink" target="_blank" rel="noopener noreferrer"></a></div>
+    </section>
+    <div id="thumbs"></div>
+    <div class="location" id="location">
+      <button id="showMap"><i data-icon="pin"></i><span data-t="address">武汉市江岸区洞庭街 73 号</span></button>
+      <button id="openMap" class="quiet"><span data-t="map">查看地图</span><i data-icon="right"></i></button>
+      <a id="amap" class="quiet" target="_blank" rel="noopener noreferrer" href="https://www.amap.com/place/B0JU3C3BHI" hidden><span data-t="navigate">高德地图</span><i data-icon="external"></i></a>
+    </div>
+  </section>
+  <section class="chat" aria-label="Guest assistant">
+    <div class="chat-head">
+      <h2 id="chatTitle" data-t="chat">住客助手</h2>
+      <button class="quiet" id="reset"><i data-icon="reset"></i><span data-t="reset">新对话</span></button>
+    </div>
+    <section id="ticketStatus" hidden aria-live="polite"></section>
+    <div id="messages" role="log" aria-live="polite"></div>
+    <div class="compose">
+      <div id="error" role="alert" hidden></div>
+      <div class="tools">
+        <button class="quiet" id="guideOpen"><i data-icon="book"></i><span data-t="guide">住客指南</span></button>
+        <button id="contact" class="quiet"><i data-icon="headset"></i><span data-t="contact">联系前台</span></button>
+      </div>
+      <form id="askForm">
+        <textarea id="question" rows="2" maxlength="240" autocomplete="off" spellcheck="false" aria-label="输入问题" placeholder="想了解什么？请用中文或英文提问"></textarea>
+        <button class="send" id="submit" type="submit"><i data-icon="send"></i></button>
+      </form>
+      <p class="privacy"><i data-icon="shield"></i><span id="privacy"></span></p>
+    </div>
+  </section>
+</main>
+<main id="deskView" hidden>
+  <aside class="inbox">
+    <div class="desk-head">
+      <h2 data-t="workspace">前台接待</h2>
+      <span class="desk-sync" id="sync" role="status"></span>
+    </div>
+    <div id="filters">
+      <button data-filter="all" aria-pressed="true"></button>
+      <button data-filter="waiting"></button>
+      <button data-filter="accepted"></button>
+      <button data-filter="resolved"></button>
+    </div>
+    <div id="tickets"></div>
+    <div class="desk-note" data-t="deskNote"></div>
+  </aside>
+  <section id="deskChat">
+    <div id="deskEmpty">
+      <div class="emblem"><i data-icon="headset"></i></div>
+      <h2 id="emptyTitle"></h2>
+      <p id="emptyHint"></p>
+    </div>
+    <div id="conversation" hidden>
+      <div class="desk-head">
+        <div class="desk-identity"><h2 id="sessionTitle"></h2><div id="sessionMeta"></div></div>
+        <button id="closeChat" class="quiet" data-t="end"></button>
+      </div>
+      <div id="deskLog" role="log" aria-live="polite"></div>
+      <div id="acceptBar"><button class="solid" id="acceptChat" data-t="accept"></button></div>
+      <div id="resolutionBar" hidden>
+        <span id="resolutionStatus" role="status"></span>
+        <button id="confirmChat" type="button"></button>
+      </div>
+      <div id="deskCompose" hidden>
+        <form id="deskForm">
+          <textarea id="deskText" rows="2" maxlength="240" autocomplete="off" spellcheck="false"></textarea>
+          <button class="send" id="deskSend" type="submit"><i data-icon="send"></i></button>
+        </form>
+        <p class="privacy"><i data-icon="shield"></i><span data-t="deskPrivacy"></span></p>
+      </div>
+    </div>
+  </section>
+  <aside id="incoming" role="dialog" aria-labelledby="incomingTitle" aria-live="polite" hidden>
+    <div class="incoming-head"><i data-icon="bell"></i><strong data-t="incoming"></strong><span id="moreCalls"></span></div>
+    <h2 id="incomingTitle"></h2>
+    <div id="incomingMeta"></div>
+    <p id="incomingText"></p>
+    <div class="call-actions"><button id="deferChat" class="quiet" data-t="later"></button><button id="pickUp" class="solid" data-t="accept"></button></div>
+  </aside>
+  <div id="deskError" hidden role="alert"></div>
+</main>
+<dialog id="resolution" aria-labelledby="resolutionQuestion" aria-describedby="resolutionInfo">
+  <div class="resolution-top"><i data-icon="headset"></i><span id="resolutionFrom"></span><strong id="remaining" role="timer"></strong></div>
+  <h2 id="resolutionQuestion"></h2>
+  <p id="resolutionInfo"></p>
+  <div class="resolution-actions">
+    <button id="moreHelp" type="button" autofocus></button>
+    <button id="resolved" type="button" class="solid"></button>
+  </div>
+</dialog>
+<dialog id="guide">
+  <div class="dialog-head"><h2 data-t="guide"></h2><button class="close" aria-label="Close" data-close="guide">×</button></div>
+  <div id="categories"></div><div id="guideItems"></div>
+</dialog>
+<dialog id="places">
+  <div class="dialog-head"><h2 data-t="explore">周边地点</h2><button class="close" aria-label="Close" data-close="places">×</button></div>
+  <div id="placeList"></div>
+</dialog>
+<dialog id="lightbox"><button class="close" aria-label="Close" data-close="lightbox">×</button><img id="largePhoto" alt=""><p id="photoTitle"></p></dialog>
+</body>
+</html>

@@ -1,0 +1,2256 @@
+{
+  "sources": {
+    "A": {
+      "kind": "simulation",
+      "title": {
+        "zh": "虚拟住宿须知 · 参赛演示",
+        "en": "Fictional hotel policy · demo"
+      },
+      "publisher": {
+        "zh": "本作品自拟",
+        "en": "Written for this demo"
+      },
+      "date": "2026-12-18"
+    },
+    "T": {
+      "kind": "guidance",
+      "title": {
+        "zh": "出行建议 · 演示指南",
+        "en": "Travel guidance · demo"
+      },
+      "publisher": {
+        "zh": "本作品整理，实时路线请核实",
+        "en": "Demo guidance; verify live routes"
+      },
+      "date": "2026-12-18"
+    },
+    "S1": {
+      "kind": "public",
+      "title": {
+        "zh": "巴公房子复活记",
+        "en": "The restoration of Bagong House"
+      },
+      "publisher": {
+        "zh": "武汉市人民政府门户网站（转载长江日报）",
+        "en": "Wuhan Municipal Government (Changjiang Daily)"
+      },
+      "date": "2022-05-25",
+      "url": "https://www.wuhan.gov.cn/sy/whyw/202205/t20220525_1976737.shtml"
+    },
+    "P": {
+      "kind": "public",
+      "title": {
+        "zh": "武汉风貌巴公邸酒店",
+        "en": "Hotel Banov Townscape Wuhan"
+      },
+      "publisher": {
+        "zh": "璞富腾酒店及度假村",
+        "en": "Preferred Hotels & Resorts"
+      },
+      "date": "",
+      "url": "https://www.preferredhotels.cn/hotel/hotel-banov-townscape-wuhan"
+    },
+    "C": {
+      "kind": "public",
+      "title": {
+        "zh": "武汉风貌巴公邸酒店 · 设施及政策",
+        "en": "Hotel facilities & policies"
+      },
+      "publisher": {
+        "zh": "携程酒店",
+        "en": "Ctrip"
+      },
+      "date": "",
+      "url": "https://hotels.ctrip.com/hotels/124576571.html"
+    },
+    "E": {
+      "kind": "public",
+      "title": {
+        "zh": "武汉百年“巴公”焕新归来",
+        "en": "The reopening of Bagong House"
+      },
+      "publisher": {
+        "zh": "极目新闻",
+        "en": "Jimu News"
+      },
+      "date": "2024-12-05",
+      "url": "https://www.ctdsb.net/c1476_202412/2321197.html"
+    },
+    "M": {
+      "kind": "public",
+      "title": {
+        "zh": "武汉风貌巴公邸酒店 · 地点",
+        "en": "Hotel Banov · Place listing"
+      },
+      "publisher": {
+        "zh": "高德地图",
+        "en": "Amap"
+      },
+      "date": "",
+      "url": "https://www.amap.com/place/B0JU3C3BHI"
+    },
+    "D": {
+      "kind": "public",
+      "title": {
+        "zh": "大智路站步行参考",
+        "en": "Walk from Dazhi Road"
+      },
+      "publisher": {
+        "zh": "携程酒店",
+        "en": "Ctrip"
+      },
+      "date": "",
+      "url": "https://m.ctrip.com/html5/hotel/hoteldetail/124576571.html"
+    },
+    "NETWORK": {
+      "kind": "public",
+      "title": {
+        "zh": "高德地图",
+        "en": "Amap"
+      },
+      "publisher": {
+        "zh": "高德地图",
+        "en": "Amap"
+      },
+      "url": "https://maps.amap.com/ssr/subway/wuhan-4201",
+      "date": ""
+    },
+    "EXIT": {
+      "kind": "public",
+      "title": {
+        "zh": "青山区政府",
+        "en": "Qingshan District"
+      },
+      "publisher": {
+        "zh": "青山区政府",
+        "en": "Qingshan District"
+      },
+      "url": "https://www.qingshan.gov.cn/ztdh/jtaq/202404/t20240429_2395513.shtml",
+      "date": ""
+    },
+    "LAN": {
+      "kind": "public",
+      "title": {
+        "zh": "武汉市商务局",
+        "en": "Wuhan Commerce Bureau"
+      },
+      "publisher": {
+        "zh": "武汉市商务局",
+        "en": "Wuhan Commerce Bureau"
+      },
+      "url": "https://sw.wuhan.gov.cn/xwdt/mtbd/202410/t20241003_2463456.shtml",
+      "date": ""
+    },
+    "LAN2": {
+      "kind": "public",
+      "title": {
+        "zh": "武汉市商务局",
+        "en": "Wuhan Commerce Bureau"
+      },
+      "publisher": {
+        "zh": "武汉市商务局",
+        "en": "Wuhan Commerce Bureau"
+      },
+      "url": "https://sw.wuhan.gov.cn/xwdt/gzdt/202409/t20240924_2458386.shtml",
+      "date": ""
+    },
+    "FOOD": {
+      "kind": "public",
+      "title": {
+        "zh": "武汉市商务局",
+        "en": "Wuhan Commerce Bureau"
+      },
+      "publisher": {
+        "zh": "武汉市商务局",
+        "en": "Wuhan Commerce Bureau"
+      },
+      "url": "https://sw.wuhan.gov.cn/xwdt/gzdt/202503/t20250309_2548934.shtml",
+      "date": ""
+    },
+    "MUSEUM": {
+      "kind": "public",
+      "title": {
+        "zh": "武汉市政府",
+        "en": "City of Wuhan"
+      },
+      "publisher": {
+        "zh": "武汉市政府",
+        "en": "City of Wuhan"
+      },
+      "url": "https://www.wuhan.gov.cn/sy/whyw/202210/t20221006_2052277.shtml",
+      "date": ""
+    },
+    "PHARM": {
+      "kind": "public",
+      "title": {
+        "zh": "武汉市医保局",
+        "en": "Wuhan Healthcare Security Bureau"
+      },
+      "publisher": {
+        "zh": "武汉市医保局",
+        "en": "Wuhan Healthcare Security Bureau"
+      },
+      "url": "https://ybj.wuhan.gov.cn/bsfw/ddydcx/202611/P020261112577542399971.pdf#page=6",
+      "date": ""
+    },
+    "BUS": {
+      "kind": "public",
+      "title": {
+        "zh": "高德地图",
+        "en": "Amap"
+      },
+      "publisher": {
+        "zh": "高德地图",
+        "en": "Amap"
+      },
+      "url": "https://www.amap.com/place/BV10058331",
+      "date": ""
+    },
+    "BEEF": {
+      "kind": "public",
+      "title": {
+        "zh": "高德地图",
+        "en": "Amap"
+      },
+      "publisher": {
+        "zh": "高德地图",
+        "en": "Amap"
+      },
+      "url": "https://www.amap.com/place/B001B0B5V1",
+      "date": ""
+    },
+    "SWEET": {
+      "kind": "public",
+      "title": {
+        "zh": "高德地图",
+        "en": "Amap"
+      },
+      "publisher": {
+        "zh": "高德地图",
+        "en": "Amap"
+      },
+      "url": "https://www.amap.com/place/B0HRX6QY2P",
+      "date": ""
+    },
+    "STREET": {
+      "kind": "public",
+      "title": {
+        "zh": "高德地图",
+        "en": "Amap"
+      },
+      "publisher": {
+        "zh": "高德地图",
+        "en": "Amap"
+      },
+      "url": "https://www.amap.com/place/B001B0B59E",
+      "date": ""
+    },
+    "SEARCH": {
+      "kind": "guidance",
+      "publisher": {
+        "zh": "周边搜索",
+        "en": "Area search"
+      },
+      "title": {
+        "zh": "高德地图周边搜索",
+        "en": "Area search in Amap"
+      },
+      "date": ""
+    }
+  },
+  "categories": [
+    {
+      "id": "stay",
+      "zh": "入住服务",
+      "en": "Your stay"
+    },
+    {
+      "id": "rooms",
+      "zh": "客房与套房",
+      "en": "Rooms"
+    },
+    {
+      "id": "amenities",
+      "zh": "酒店设施",
+      "en": "Facilities"
+    },
+    {
+      "id": "dining",
+      "zh": "餐饮体验",
+      "en": "Dining"
+    },
+    {
+      "id": "nearby",
+      "zh": "周边漫步",
+      "en": "Nearby"
+    },
+    {
+      "id": "transport",
+      "zh": "地址与出行",
+      "en": "Directions"
+    },
+    {
+      "id": "history",
+      "zh": "百年建筑",
+      "en": "Heritage"
+    }
+  ],
+  "items": [
+    {
+      "id": "A02",
+      "category": "stay",
+      "source": "C",
+      "locator": {
+        "zh": "酒店政策",
+        "en": "Hotel policies"
+      },
+      "question": {
+        "zh": "几点可以入住？",
+        "en": "What time is check-in?"
+      },
+      "answer": {
+        "zh": "15:00 后可入住，前台全天服务。提前到店请先确认房间是否就绪。",
+        "en": "Check-in is from 3 p.m. Reception is open around the clock. Please check room availability if arriving early."
+      },
+      "patterns": [
+        "入住|check[ -]?in|arrival time|check in"
+      ],
+      "photo": 58309
+    },
+    {
+      "id": "A03",
+      "category": "stay",
+      "source": "C",
+      "locator": {
+        "zh": "酒店政策",
+        "en": "Hotel policies"
+      },
+      "question": {
+        "zh": "最晚几点退房？",
+        "en": "When do I need to check out?"
+      },
+      "answer": {
+        "zh": "请于中午 12:00 前退房。延迟退房需提前向酒店确认。",
+        "en": "Please check out by noon. Confirm any late check-out with reception in advance."
+      },
+      "patterns": [
+        "退房|check[ -]?out|leave my room|leave the room"
+      ],
+      "photo": 58310
+    },
+    {
+      "id": "A04",
+      "category": "stay",
+      "source": "C",
+      "locator": {
+        "zh": "服务及设施",
+        "en": "Services and amenities"
+      },
+      "question": {
+        "zh": "可以寄存行李吗？",
+        "en": "Can I leave my luggage somewhere?"
+      },
+      "answer": {
+        "zh": "可免费寄存行李，前台提供礼宾和行李服务。具体领取时段请在寄存时确认。",
+        "en": "Luggage storage is complimentary. The hotel also lists concierge and porter services. Check collection times when you leave your bags."
+      },
+      "patterns": [
+        "行李|寄存|luggage|baggage|suitcase|store my bag"
+      ],
+      "photo": 58310
+    },
+    {
+      "id": "A05",
+      "category": "stay",
+      "source": "A",
+      "locator": {
+        "zh": "安静时段",
+        "en": "Quiet hours"
+      },
+      "question": {
+        "zh": "夜间有安静时间吗？",
+        "en": "Are there quiet hours?"
+      },
+      "answer": {
+        "zh": "演示安静时段为 22:00 至次日 07:00，请降低音量。",
+        "en": "Quiet hours in the demo are from 10 p.m. until 7 a.m. Please keep noise to a minimum."
+      },
+      "patterns": [
+        "安静|噪音|吵|quiet hours|noise|noisy"
+      ],
+      "photo": null
+    },
+    {
+      "id": "A01",
+      "category": "dining",
+      "source": "C",
+      "locator": {
+        "zh": "早餐 · 酒店政策",
+        "en": "Breakfast policy"
+      },
+      "question": {
+        "zh": "早餐几点开始和结束？",
+        "en": "When is breakfast served?"
+      },
+      "answer": {
+        "zh": "早餐为中西式单点，工作日 07:00–10:00，周六、周日 07:00–10:30。加早按所点菜品计费，含早情况看订单，具体用餐地点请确认。",
+        "en": "Chinese and Western à la carte breakfast is served from 7 to 10 a.m. on weekdays and 7 to 10:30 a.m. on weekends. Check your booking for inclusion. Extra items are priced individually. Confirm the venue with reception."
+      },
+      "patterns": [
+        "早餐|早饭|早膳|breakfast|morning meal"
+      ],
+      "photo": 58327
+    },
+    {
+      "id": "A06",
+      "category": "amenities",
+      "source": "C",
+      "locator": {
+        "zh": "服务及设施",
+        "en": "Services and amenities"
+      },
+      "question": {
+        "zh": "有免费的 Wi-Fi 吗？",
+        "en": "Is Wi-Fi available?"
+      },
+      "answer": {
+        "zh": "公共区域提供免费 Wi-Fi。客房网络和连接方法请向前台确认。",
+        "en": "Free Wi-Fi is available in public areas. Ask reception about in-room access and connection details."
+      },
+      "patterns": [
+        "wifi|wi-fi|无线|网络|上网|internet"
+      ],
+      "photo": 58310
+    },
+    {
+      "id": "A07",
+      "category": "amenities",
+      "source": "A",
+      "locator": {
+        "zh": "饮水服务",
+        "en": "Drinking water"
+      },
+      "question": {
+        "zh": "哪里可以接饮用水？",
+        "en": "Where can I get drinking water?"
+      },
+      "answer": {
+        "zh": "演示一楼公共区域设有饮水点。具体位置可向模拟前台咨询。",
+        "en": "The demo policy includes a drinking-water station in the ground-floor public area. Ask the demo front desk for its location."
+      },
+      "patterns": [
+        "饮用水|饮水|喝水|drinking water|water refill|bottled water"
+      ],
+      "photo": null
+    },
+    {
+      "id": "A08",
+      "category": "amenities",
+      "source": "C",
+      "locator": {
+        "zh": "服务及设施",
+        "en": "Services and amenities"
+      },
+      "question": {
+        "zh": "可以安排无障碍协助吗？",
+        "en": "Can I request accessibility assistance?"
+      },
+      "answer": {
+        "zh": "酒店列有电梯、楼梯扶手和轮椅服务。无障碍房型、无台阶路线及轮椅余量请提前确认。",
+        "en": "Lifts, handrails and wheelchairs are listed. Please confirm accessible room types, step-free routes and wheelchair availability before arrival."
+      },
+      "patterns": [
+        "无障碍|轮椅|电梯|行动不便|accessib|wheelchair|elevator|lift"
+      ],
+      "handoff": true,
+      "photo": 58309
+    },
+    {
+      "id": "N01",
+      "category": "nearby",
+      "source": "S1",
+      "locator": {
+        "zh": "巴公房子历史背景 · 第 1 段",
+        "en": "Historical background · paragraph 1"
+      },
+      "question": {
+        "zh": "巴公房子在哪个街区？",
+        "en": "Where is Bagong House located?"
+      },
+      "answer": {
+        "zh": "巴公房子位于武汉市江岸区，处在鄱阳街、洞庭街、兰陵路和黎黄陂路的交会处。",
+        "en": "Bagong House is in Jiang'an District, Wuhan, at the junction of Poyang Street, Dongting Street, Lanling Road and Lihuangpi Road."
+      },
+      "patterns": [
+        "位置|地址|哪个街区|在哪里|在哪儿|在哪个区|where is bagong|located|address|location|which district"
+      ],
+      "photo": "map"
+    },
+    {
+      "id": "N02",
+      "category": "nearby",
+      "source": "S1",
+      "locator": {
+        "zh": "还原内部空间 · 大小巴公段",
+        "en": "Restoring the interior · paragraph on the two buildings"
+      },
+      "question": {
+        "zh": "大巴公和小巴公分别靠哪条路？",
+        "en": "Which streets face the two sections?"
+      },
+      "answer": {
+        "zh": "公开报道指出，大巴公靠兰陵路，小巴公靠黎黄陂路。",
+        "en": "The published report identifies the larger section as facing Lanling Road and the smaller one as facing Lihuangpi Road."
+      },
+      "patterns": [
+        "大巴公|小巴公|two sections|larger section|smaller section|which streets"
+      ],
+      "photo": "map"
+    },
+    {
+      "id": "N03",
+      "category": "nearby",
+      "source": "P",
+      "locator": {
+        "zh": "活动",
+        "en": "Activities"
+      },
+      "question": {
+        "zh": "附近怎么散步拍照？",
+        "en": "Where can I take a walk or photos nearby?"
+      },
+      "answer": {
+        "zh": "可从酒店逛到黎黄陂路街头博物馆，再去汉口江滩散步。附近还可看平和打包厂旧址。开放情况请以现场为准。",
+        "en": "Consider a walk along Lihuangpi Road’s street museum and the Hankou riverfront. The former Pinghe Packing Factory is another local landmark. Check public access on arrival."
+      },
+      "patterns": [
+        "散步|拍照|漫步|周边|附近|景点|walk|photo|sightsee|nearby|neighbourhood|neighborhood|explore"
+      ],
+      "photo": "map",
+      "search": "黎黄陂路街头博物馆",
+      "walk": [
+        [
+          -10,
+          43
+        ],
+        [
+          31,
+          -49
+        ],
+        [
+          84,
+          -30
+        ],
+        [
+          223,
+          26
+        ]
+      ],
+      "area": {
+        "zh": "黎黄陂路",
+        "en": "Lihuangpi Rd"
+      }
+    },
+    {
+      "id": "N04",
+      "category": "nearby",
+      "source": "LAN2",
+      "locator": {
+        "zh": "兰陵路美食街",
+        "en": "Lanling Road"
+      },
+      "question": {
+        "zh": "附近哪里吃饭？",
+        "en": "Where can I eat nearby?"
+      },
+      "answer": {
+        "zh": "附近可以逛兰陵路。到胜利街路口找三镇民生甜食馆总店，想吃牛肉面可搜刘记三狗牛肉面馆，想吃抄手可搜蒋婆抄手。各店营业时间请在地图上确认。",
+        "en": "For local food, head to Lanling Road. Look for Sanzhen Minsheng at Shengli Street, Liuji Sangou for beef noodles or Jiangpo for wontons. Check opening hours on the map."
+      },
+      "patterns": [
+        "吃饭|餐馆|美食|餐饮|饭店|好吃|小吃|兰陵路|restaurant|dining|where can i eat|food nearby|(?:外面|附近|周边|周围).{0,10}(?:餐厅|吃点|吃的|吃什么)"
+      ],
+      "photo": "map",
+      "search": "武汉兰陵路 美食",
+      "city": true,
+      "walk": [
+        [
+          -10,
+          43
+        ],
+        [
+          -35,
+          98
+        ],
+        [
+          -82,
+          61
+        ],
+        [
+          -96,
+          46
+        ],
+        [
+          -140,
+          7
+        ],
+        [
+          -167,
+          -13
+        ],
+        [
+          -220,
+          -59
+        ]
+      ]
+    },
+    {
+      "id": "T01",
+      "category": "transport",
+      "source": "M",
+      "locator": {
+        "zh": "到店地址",
+        "en": "Hotel address"
+      },
+      "question": {
+        "zh": "打车怎么定位巴公房子？",
+        "en": "What destination should I give a taxi driver?"
+      },
+      "answer": {
+        "zh": "导航或打车请定位武汉风貌巴公邸酒店，武汉市江岸区洞庭街 73 号。车辆能否直接到门口以现场交通安排为准。",
+        "en": "Set your destination to Hotel Banov Townscape Wuhan, 73 Dongting Street, Jiang’an District, Wuhan. Vehicle access depends on local traffic controls."
+      },
+      "patterns": [
+        "打车|出租|网约车|定位|taxi|cab|ride.hail|driver|drop.off|怎么到|driver|show.*taxi|路线图|到店|怎么过去"
+      ],
+      "photo": "map"
+    },
+    {
+      "id": "T02",
+      "category": "transport",
+      "source": "NETWORK",
+      "locator": {
+        "zh": "大智路站",
+        "en": "Dazhi Road"
+      },
+      "question": {
+        "zh": "从地铁站怎么走到酒店？",
+        "en": "How do I reach the hotel by metro?"
+      },
+      "answer": {
+        "zh": "乘 1 或 6 号线到大智路站，按站内指引找 A 口。到酒店步行约 1 公里，携程估计约 16 分钟。",
+        "en": "Take Line 1 or 6 to Dazhi Road and follow signs for Exit A. Ctrip estimates about 1 km or 16 minutes on foot to the hotel."
+      },
+      "patterns": [
+        "地铁|轻轨|几号线|几站|换乘|大智路|轨道|车站|\\b(?:metro|subway|public transport|station|transit|dazhi)\\b"
+      ],
+      "photo": "map",
+      "search": "大智路地铁站A口",
+      "city": true,
+      "steps": {
+        "zh": [
+          "沿大智路走到友益街，向左转入友益街。",
+          "在环岛接黄兴路，经过中山大道，到胜利街右转。",
+          "沿胜利街到黎黄陂路左转，走到洞庭街，沿街找 73 号。"
+        ],
+        "en": [
+          "Follow Dazhi Rd to Youyi St and turn onto Youyi St.",
+          "At the roundabout take Huangxing Rd, cross Zhongshan Ave and turn right onto Shengli St.",
+          "Turn left on Lihuangpi Rd, then follow Dongting St to No. 73."
+        ]
+      },
+      "backSteps": {
+        "zh": [
+          "从洞庭街到黎黄陂路，往胜利街方向走。",
+          "右转上胜利街，在黄兴路左转，经过中山大道。",
+          "到环岛接友益街，右转上大智路，在京汉大道附近找地铁入口。"
+        ],
+        "en": [
+          "Follow Dongting St to Lihuangpi Rd and head towards Shengli St.",
+          "Turn right on Shengli St, then left onto Huangxing Rd. Cross Zhongshan Ave.",
+          "Take Youyi St at the roundabout, turn right on Dazhi Rd and look for metro signs near Jinghan Ave."
+        ]
+      },
+      "mapUrl": "https://ditu.amap.com/place/BV10057868",
+      "otherSources": [
+        "EXIT",
+        "D"
+      ],
+      "walk": [
+        [
+          -562,
+          -617
+        ],
+        [
+          -546,
+          -567
+        ],
+        [
+          -537,
+          -509
+        ],
+        [
+          -423,
+          -523
+        ],
+        [
+          -406,
+          -526
+        ],
+        [
+          -398,
+          -516
+        ],
+        [
+          -388,
+          -514
+        ],
+        [
+          -381,
+          -519
+        ],
+        [
+          -274,
+          -438
+        ],
+        [
+          -233,
+          -402
+        ],
+        [
+          -228,
+          -399
+        ],
+        [
+          -147,
+          -328
+        ],
+        [
+          -61,
+          -258
+        ],
+        [
+          -125,
+          -174
+        ],
+        [
+          -45,
+          -110
+        ],
+        [
+          31,
+          -49
+        ],
+        [
+          -10,
+          43
+        ]
+      ]
+    },
+    {
+      "id": "T03",
+      "category": "transport",
+      "source": "M",
+      "locator": {
+        "zh": "地址及出行提示",
+        "en": "Address and travel tips"
+      },
+      "question": {
+        "zh": "如何打车去机场或火车站？",
+        "en": "How do I take a taxi to the airport or railway station?"
+      },
+      "answer": {
+        "zh": "前往酒店可把“武汉市江岸区洞庭街 73 号，武汉风貌巴公邸酒店”出示给司机。去机场或火车站请核对航站楼及车站名称，按实时路况安排出发。",
+        "en": "For a ride to the hotel, show the driver “武汉风貌巴公邸酒店，武汉市江岸区洞庭街73号”. For departures, check the exact terminal or railway station and allow time for traffic."
+      },
+      "patterns": [
+        "机场|火车站|高铁|航班|airport|railway|train station|terminal|flight"
+      ],
+      "handoff": true,
+      "photo": "map"
+    },
+    {
+      "id": "T04",
+      "category": "transport",
+      "source": "C",
+      "locator": {
+        "zh": "服务及设施",
+        "en": "Services and amenities"
+      },
+      "question": {
+        "zh": "可以在哪里上下车或停车？",
+        "en": "Where can I park or be picked up?"
+      },
+      "answer": {
+        "zh": "酒店列有停车场和叫车服务。车位、费用和具体上下车点请提前确认。",
+        "en": "Parking and taxi assistance are listed. Please confirm spaces, charges and pick-up points before travelling."
+      },
+      "patterns": [
+        "停车|上下车|接送|\\bparking\\b|\\bpark\\b|pick.up|meet.*driver"
+      ],
+      "handoff": true,
+      "photo": "map"
+    },
+    {
+      "id": "BG01",
+      "category": "history",
+      "source": "S1",
+      "locator": {
+        "zh": "巴公房子历史背景 · 第 1 段",
+        "en": "Historical background · paragraph 1"
+      },
+      "question": {
+        "zh": "巴公房子何时始建、建成？",
+        "en": "When was Bagong House built?"
+      },
+      "answer": {
+        "zh": "巴公房子于 1901 年开始建造，1910 年建成。",
+        "en": "Construction of Bagong House began in 1901, and the building was completed in 1910."
+      },
+      "patterns": [
+        "建成|始建|建造|落成|哪年|什么时候建|when.*built|when.*completed|construction|what year|built|completed|completion"
+      ],
+      "photo": 58308,
+      "factIds": [
+        "BG03",
+        "BG01"
+      ]
+    },
+    {
+      "id": "BG02",
+      "category": "history",
+      "source": "S1",
+      "locator": {
+        "zh": "利用原构件 · 大厅木门段",
+        "en": "Reusing original components · lobby door"
+      },
+      "question": {
+        "zh": "大厅的木门是怎样修复的？",
+        "en": "How was the wooden door in the lobby restored?"
+      },
+      "answer": {
+        "zh": "报道中的大厅木门由工人利用三扇旧门的构件按原样拼修而成。",
+        "en": "Workers restored the wooden door described in the report by combining components from three old doors."
+      },
+      "patterns": [
+        "木门|旧门|门扇|wooden door|old door|lobby door|restore.*door"
+      ],
+      "photo": null
+    },
+    {
+      "id": "BG03",
+      "category": "history",
+      "source": "S1",
+      "locator": {
+        "zh": "巴公房子历史背景 · 第 1 段",
+        "en": "Historical background · paragraph 1"
+      },
+      "question": {
+        "zh": "谁建造了巴公房子？",
+        "en": "Who built Bagong House?"
+      },
+      "answer": {
+        "zh": "巴公房子由俄国茶商巴诺夫兄弟共同修建，二人分别被称为大巴公和小巴公。",
+        "en": "Bagong House was constructed by the Banov brothers, Russian tea merchants known as the elder and younger Bagong."
+      },
+      "patterns": [
+        "谁建|谁修建|创始|茶商|巴诺夫|who.*built|who.*construct|tea merchant|banov|brothers"
+      ],
+      "photo": 58308,
+      "factIds": [
+        "BG04"
+      ]
+    },
+    {
+      "id": "BG04",
+      "category": "history",
+      "source": "S1",
+      "locator": {
+        "zh": "巴公房子历史背景 · 第 2 段",
+        "en": "Historical background · paragraph 2"
+      },
+      "question": {
+        "zh": "建筑是什么风格，有什么特色？",
+        "en": "What is its architectural style?"
+      },
+      "answer": {
+        "zh": "这是近代古典复兴式红砖建筑，采用砖木结构，共四层，整体呈三角形。",
+        "en": "It is a modern-era Classical Revival building with red brickwork, a brick-and-timber structure, four storeys and a triangular plan."
+      },
+      "patterns": [
+        "风格|红砖|三角|几层|特色|architecture|architectural|style|red brick|triangular|storeys|stories|shape"
+      ],
+      "photo": 58338,
+      "factIds": [
+        "BG05"
+      ]
+    },
+    {
+      "id": "X01",
+      "category": "dining",
+      "source": "C",
+      "locator": {
+        "zh": "酒店政策",
+        "en": "Hotel policies"
+      },
+      "question": {
+        "zh": "能提前供应早餐吗？",
+        "en": "Can I get an early breakfast?"
+      },
+      "answer": {
+        "zh": "早餐 07:00 开始。提前供餐和打包安排需向前台确认。",
+        "en": "Breakfast starts at 7 a.m. Please confirm early breakfast or takeaway options with reception."
+      },
+      "handoff": true,
+      "limited": true,
+      "hidden": true,
+      "photo": 58327
+    },
+    {
+      "id": "X02",
+      "category": "history",
+      "source": "S1",
+      "locator": {
+        "zh": "巴公房子历史背景 · 第 1 段",
+        "en": "Historical background · paragraph 1"
+      },
+      "question": {
+        "zh": "巴公房子具体哪一天建成？",
+        "en": "What exact date was Bagong House completed?"
+      },
+      "answer": {
+        "zh": "巴公房子于 1910 年建成，现有出处没有记录具体月日。暂无确切资料，可向模拟前台咨询。",
+        "en": "Bagong House was completed in 1910. The available source does not specify the month or day. The exact date is unconfirmed. You may ask the demo front desk."
+      },
+      "handoff": true,
+      "limited": true,
+      "hidden": true,
+      "photo": 58308,
+      "factIds": [
+        "BG01"
+      ]
+    },
+    {
+      "id": "X03",
+      "category": "stay",
+      "source": "C",
+      "locator": {
+        "zh": "酒店政策",
+        "en": "Hotel policies"
+      },
+      "question": {
+        "zh": "能提前入住或延迟退房吗？",
+        "en": "Can I check in early or check out late?"
+      },
+      "answer": {
+        "zh": "入住时间为 15:00 后，退房时间为 12:00 前。提前入住或延迟退房需酒店确认，费用和余房以当天为准。",
+        "en": "Check-in starts at 3 p.m. and check-out is by noon. Early arrival or late departure needs hotel confirmation. Availability and fees may vary."
+      },
+      "handoff": true,
+      "limited": true,
+      "hidden": true,
+      "photo": 58309
+    },
+    {
+      "id": "UNKNOWN",
+      "category": "general",
+      "question": {
+        "zh": "其他问题 / 需要协助",
+        "en": "Other question / assistance"
+      },
+      "answer": {
+        "zh": "现有资料不足以确认这项问题。你可以选择服务指南中的相关事项，或一键联系模拟前台。",
+        "en": "I don't have enough verified information to answer that. Choose a related topic in the service guide or contact the demo front desk."
+      },
+      "handoff": true,
+      "limited": true,
+      "hidden": true
+    },
+    {
+      "id": "GYM",
+      "category": "amenities",
+      "source": "P",
+      "photo": 58336,
+      "locator": {
+        "zh": "活动",
+        "en": "Activities"
+      },
+      "question": {
+        "zh": "健身中心在哪里？",
+        "en": "Where is the gym?"
+      },
+      "answer": {
+        "zh": "健身中心在四楼，24 小时开放，配有有氧及力量训练器材。具体机型、入场方式和是否收费请咨询前台。",
+        "en": "The fitness centre is on the fourth floor and is open 24 hours a day. It has cardio and strength equipment. Check specific machines, access and fees with reception."
+      },
+      "patterns": [
+        "健身|撸铁|练背|练腿|力量训练|运动器|锻炼|跑步机|举铁|器械|哑铃|gym|fitness|work ?out|\\bweights?\\b|treadmill|cardio"
+      ]
+    },
+    {
+      "id": "SPA",
+      "category": "amenities",
+      "source": "P",
+      "photo": null,
+      "locator": {
+        "zh": "活动",
+        "en": "Activities"
+      },
+      "question": {
+        "zh": "可以预约水疗吗？",
+        "en": "Can I arrange a spa treatment?"
+      },
+      "answer": {
+        "zh": "酒店可协助提前预约外部专业机构的康体护理。具体项目、时间和价格请先核实。",
+        "en": "The hotel can help arrange wellness treatments with external practitioners in advance. Confirm treatments, timing and prices first."
+      },
+      "patterns": [
+        "按摩|理疗|水疗|康体|spa\\b|massage|wellness"
+      ],
+      "handoff": true
+    },
+    {
+      "id": "ROOF",
+      "category": "amenities",
+      "source": "P",
+      "photo": null,
+      "locator": {
+        "zh": "活动",
+        "en": "Activities"
+      },
+      "question": {
+        "zh": "屋顶花园能看什么？",
+        "en": "What can I see from the rooftop garden?"
+      },
+      "answer": {
+        "zh": "屋顶花园可眺望汉口街景和长江沿岸，开放时段及通行安排需现场确认。",
+        "en": "The rooftop garden overlooks Hankou and the Yangtze riverfront. Check access and opening times with the hotel."
+      },
+      "patterns": [
+        "屋顶|楼顶|天台|露台花园|roof"
+      ]
+    },
+    {
+      "id": "MEET",
+      "category": "amenities",
+      "source": "C",
+      "photo": 58351,
+      "locator": {
+        "zh": "服务及设施",
+        "en": "Services and amenities"
+      },
+      "question": {
+        "zh": "有会议室和投影设备吗？",
+        "en": "Are there meeting facilities?"
+      },
+      "answer": {
+        "zh": "酒店有会议厅、多功能厅及多媒体演示系统，也列有快递服务。人数、档期及报价需确认。",
+        "en": "Meeting and function rooms, multimedia presentation facilities and courier services are listed. Ask about capacity, dates and rates."
+      },
+      "patterns": [
+        "会议|商务|投影|开会|快递|meeting|conference|projector|courier"
+      ],
+      "handoff": true
+    },
+    {
+      "id": "WASH",
+      "category": "amenities",
+      "source": "C",
+      "photo": null,
+      "locator": {
+        "zh": "服务及设施",
+        "en": "Services and amenities"
+      },
+      "question": {
+        "zh": "可以洗衣和熨衣吗？",
+        "en": "Is laundry available?"
+      },
+      "answer": {
+        "zh": "洗衣、干洗和熨衣为收费服务，酒店也列有熨斗或挂烫机。送取时间和价格请咨询前台。",
+        "en": "Laundry, dry cleaning and pressing carry a charge. An iron or garment steamer is also listed. Ask reception for prices and turnaround times."
+      },
+      "patterns": [
+        "洗衣|干洗|熨|挂烫|laundry|iron\\b|dry.clean|pressing"
+      ]
+    },
+    {
+      "id": "KIDS",
+      "category": "rooms",
+      "source": "C",
+      "photo": 58326,
+      "locator": {
+        "zh": "酒店政策",
+        "en": "Hotel policies"
+      },
+      "question": {
+        "zh": "带孩子能加床吗？",
+        "en": "What is available for children?"
+      },
+      "answer": {
+        "zh": "欢迎儿童入住。各房型列有婴儿床，加床规则按房型区分。还列有儿童拖鞋、浴袍、牙刷和玩具，使用前请确认供应。",
+        "en": "Children are welcome. Cots are listed for all room types. Extra-bed terms depend on your room. Ask about children’s slippers, robes, toothbrushes and toys."
+      },
+      "patterns": [
+        "亲子|儿童|婴儿|加床|小朋友|带娃|children|kids?|baby|crib|cot\\b|extra bed"
+      ],
+      "handoff": true
+    },
+    {
+      "id": "PET",
+      "category": "stay",
+      "source": "C",
+      "photo": null,
+      "locator": {
+        "zh": "酒店政策",
+        "en": "Hotel policies"
+      },
+      "question": {
+        "zh": "可以带宠物吗？",
+        "en": "Are pets allowed?"
+      },
+      "answer": {
+        "zh": "公开预订政策列明不可携带宠物。特殊协助需求请提前与酒店确认。",
+        "en": "The published booking policy states that pets are not permitted. Contact the hotel in advance about any special assistance."
+      },
+      "patterns": [
+        "宠物|带猫|带狗|狗狗|猫咪|\\b(?:pet|cat|dog)s?\\b"
+      ]
+    },
+    {
+      "id": "DESK",
+      "category": "stay",
+      "source": "C",
+      "photo": 58310,
+      "locator": {
+        "zh": "服务及设施",
+        "en": "Services and amenities"
+      },
+      "question": {
+        "zh": "前台晚上有人吗？",
+        "en": "Is reception open at night?"
+      },
+      "answer": {
+        "zh": "前台提供 24 小时服务，并列有叫醒服务、礼宾服务和贵重物品保险柜。此处转接仅为模拟。",
+        "en": "Reception operates 24 hours a day. Wake-up calls, concierge assistance and a safe at the desk are listed. The handoff here is simulated."
+      },
+      "patterns": [
+        "前台|叫醒|保险柜|礼宾|人工|front desk|reception|wake.up|concierge|human"
+      ],
+      "handoff": true
+    },
+    {
+      "id": "DEPOSIT",
+      "category": "stay",
+      "source": "C",
+      "photo": 58310,
+      "locator": {
+        "zh": "酒店政策",
+        "en": "Hotel policies"
+      },
+      "question": {
+        "zh": "押金怎么退？",
+        "en": "How does the deposit work?"
+      },
+      "answer": {
+        "zh": "预订页面提示入住时收取押金，可用现金、银行卡或第三方支付，退房当日按原方式退回，到账时间以支付渠道为准。",
+        "en": "A deposit is listed, payable by cash, card or third-party payment. The hotel indicates a refund to the original method on departure day. Processing times vary."
+      },
+      "patterns": [
+        "押金|支付方式|付款|deposit|payment|pay by"
+      ]
+    },
+    {
+      "id": "ROOM",
+      "category": "rooms",
+      "source": "P",
+      "photo": 58325,
+      "locator": {
+        "zh": "客房及套房",
+        "en": "Accommodation"
+      },
+      "question": {
+        "zh": "酒店有哪些房型？",
+        "en": "What room types are there?"
+      },
+      "answer": {
+        "zh": "酒店共 45 间客房及套房，有高级大床房、高级双床房及多种套房。实时房价与空房需查预订渠道。",
+        "en": "The hotel has 45 rooms and suites, including Superior King and Superior Twin rooms and several suite categories. Check booking channels for live rates and availability."
+      },
+      "patterns": [
+        "多少间|房型|大床|房价|有房|客房|\\brooms?\\b|king bed|rate|availability"
+      ]
+    },
+    {
+      "id": "TWIN",
+      "category": "rooms",
+      "source": "P",
+      "photo": 58326,
+      "locator": {
+        "zh": "客房及套房",
+        "en": "Accommodation"
+      },
+      "question": {
+        "zh": "有两张床的房间吗？",
+        "en": "Do you have twin beds?"
+      },
+      "answer": {
+        "zh": "酒店列有高级双床房。具体床宽、当日余量和是否可拼床请确认。",
+        "en": "A Superior Twin Room is listed. Please confirm bed dimensions, availability and whether the beds can be joined."
+      },
+      "patterns": [
+        "双床|两张床|twin|two beds"
+      ]
+    },
+    {
+      "id": "SUITE",
+      "category": "rooms",
+      "source": "E",
+      "photo": 58315,
+      "locator": {
+        "zh": "巴公套房",
+        "en": "Banov Suite"
+      },
+      "question": {
+        "zh": "巴公套房有什么特色？",
+        "en": "What is special about the Banov Suite?"
+      },
+      "answer": {
+        "zh": "开业报道介绍，巴公套房分布在二至四层，设有独立卧室、客厅、餐厅、书房、更衣室、浴室和观景露台。",
+        "en": "The opening report describes Banov Suites on floors 2 to 4 with a bedroom, lounge, dining area, study, dressing room, bathroom and panoramic terrace."
+      },
+      "patterns": [
+        "套房|书房|suite|study room"
+      ]
+    },
+    {
+      "id": "EXTRAS",
+      "category": "rooms",
+      "source": "P",
+      "photo": 58312,
+      "locator": {
+        "zh": "客房及套房",
+        "en": "Accommodation"
+      },
+      "question": {
+        "zh": "枕头和迷你吧怎么选？",
+        "en": "What is included in the room?"
+      },
+      "answer": {
+        "zh": "酒店介绍列有枕头菜单、可选香氛、首晚免费迷你吧及《巴公房子的故事》读物。续住补充政策请另询酒店。",
+        "en": "The hotel lists a pillow menu, a choice of scents, a complimentary minibar on the first night and a book about Bagong House. Check refill terms for longer stays."
+      },
+      "patterns": [
+        "迷你吧|香氛|香薰|枕头|mini.?bar|pillow|scent|fragrance|included in the room"
+      ]
+    },
+    {
+      "id": "BISTRO",
+      "category": "dining",
+      "source": "E",
+      "photo": 58327,
+      "locator": {
+        "zh": "巴公小酒馆",
+        "en": "Le Marchand"
+      },
+      "question": {
+        "zh": "巴公小酒馆在哪层？",
+        "en": "Where is Le Marchand?"
+      },
+      "answer": {
+        "zh": "一楼的巴公小酒馆 Le Marchand 主打法式与欧式菜肴，可选择室内或小巴公中庭露天座位。",
+        "en": "Le Marchand is on the ground floor. It serves French and European food indoors and in the smaller courtyard."
+      },
+      "patterns": [
+        "小酒馆|餐厅|法餐|西餐|晚餐|午餐|吃什么|marchand|bistro|dinner|lunch"
+      ]
+    },
+    {
+      "id": "BAR",
+      "category": "dining",
+      "source": "P",
+      "photo": 58335,
+      "locator": {
+        "zh": "餐饮",
+        "en": "Dining"
+      },
+      "question": {
+        "zh": "哪里可以喝鸡尾酒？",
+        "en": "Where can I get cocktails?"
+      },
+      "answer": {
+        "zh": "四楼的 1910 酒吧可俯瞰花园及城市，提供鸡尾酒、单一麦芽威士忌和小食。营业时间请向店内确认。",
+        "en": "The fourth-floor 1910 Bar overlooks the garden and city. It serves cocktails, single malt whisky and snacks. Confirm hours on site."
+      },
+      "patterns": [
+        "酒吧|调酒|鸡尾酒|威士忌|\\bbar\\b|cocktail|whisk"
+      ]
+    },
+    {
+      "id": "COFFEE",
+      "category": "dining",
+      "source": "P",
+      "photo": 58332,
+      "locator": {
+        "zh": "餐饮",
+        "en": "Dining"
+      },
+      "question": {
+        "zh": "哪里能喝咖啡或下午茶？",
+        "en": "Where can I get coffee or tea?"
+      },
+      "answer": {
+        "zh": "酒店餐饮介绍列有星巴克臻选。巴公小酒馆还有爵士早午餐及茶饮配小食活动，具体场次请向餐厅确认。",
+        "en": "The dining guide lists Starbucks Reserve. Le Marchand also offers jazz brunch and Tea & Tapas. Check the schedule with the restaurant."
+      },
+      "patterns": [
+        "咖啡|下午茶|早午餐|星巴克|coffee|café|brunch|afternoon tea"
+      ]
+    },
+    {
+      "id": "DINING",
+      "category": "dining",
+      "source": "C",
+      "photo": 58328,
+      "locator": {
+        "zh": "服务及设施",
+        "en": "Services and amenities"
+      },
+      "question": {
+        "zh": "有客房送餐服务吗？",
+        "en": "Is room service offered?"
+      },
+      "answer": {
+        "zh": "预订平台列有送餐服务和清真餐食。供应时段、配料和具体饮食要求请直接向餐厅确认。",
+        "en": "Room service and halal food are listed. Confirm hours, ingredients and dietary needs with the restaurant."
+      },
+      "patterns": [
+        "送餐|清真|素食|过敏|room service|halal|vegan|allerg"
+      ],
+      "handoff": true
+    },
+    {
+      "id": "TEA",
+      "category": "history",
+      "source": "P",
+      "photo": 58337,
+      "locator": {
+        "zh": "活动",
+        "en": "Activities"
+      },
+      "question": {
+        "zh": "万里茶道展览馆讲什么？",
+        "en": "What is the Tea Road exhibition about?"
+      },
+      "answer": {
+        "zh": "酒店内的万里茶道展览馆讲述巴公房子的建造者和汉口对俄茶叶贸易的渊源。参观时段请现场确认。",
+        "en": "The Tea Road Exhibition Hall explores the builders of Bagong House and Hankou’s tea trade with Russia. Check visiting hours at the hotel."
+      },
+      "patterns": [
+        "展览|展馆|茶道|茶文化|纪念品|文创|exhibition|tea road|souvenir"
+      ]
+    },
+    {
+      "id": "OPEN",
+      "category": "history",
+      "source": "E",
+      "photo": 58309,
+      "locator": {
+        "zh": "开业报道",
+        "en": "Opening report"
+      },
+      "question": {
+        "zh": "什么时候改成酒店的？",
+        "en": "When did the hotel open?"
+      },
+      "answer": {
+        "zh": "这座早期高档公寓于 2024 年 12 月 5 日以武汉风貌巴公邸酒店的身份开业。",
+        "en": "The former apartment building reopened as Hotel Banov Townscape Wuhan on 5 December 2024."
+      },
+      "patterns": [
+        "开业|开幕|改成酒店|开张|opened|hotel open|reopen"
+      ]
+    },
+    {
+      "id": "GARDEN",
+      "category": "nearby",
+      "source": "P",
+      "photo": 58331,
+      "locator": {
+        "zh": "餐饮",
+        "en": "Dining"
+      },
+      "question": {
+        "zh": "有可以坐坐的庭院吗？",
+        "en": "Is there a courtyard?"
+      },
+      "answer": {
+        "zh": "酒店有绿植庭院，小酒馆设有花园户外用餐区。露天座位视天气和现场安排而定。",
+        "en": "The hotel has planted courtyards and the bistro offers outdoor garden seating. Check weather and seating availability."
+      },
+      "patterns": [
+        "中庭|庭院|花园|courtyard|garden"
+      ]
+    },
+    {
+      "id": "BUS",
+      "category": "transport",
+      "source": "BUS",
+      "locator": {
+        "zh": "兰陵路公交站",
+        "en": "Lanling Rd bus stop"
+      },
+      "search": "沿江大道兰陵路公交站",
+      "city": true,
+      "photo": "map",
+      "question": {
+        "zh": "附近有什么公交车？",
+        "en": "Where is the nearest bus stop?"
+      },
+      "answer": {
+        "zh": "可到「沿江大道兰陵路」站。沿洞庭街走到兰陵路，往江边走到沿江大道。高德列有 30 路、248 路和 408 路内外环等，按目的地核对站牌方向及班次。",
+        "en": "For the Yanjiang Avenue / Lanling Road stop, follow Dongting St to Lanling Rd, then walk towards the river. Amap lists buses 30, 248 and the 408 loops. Check the stop for direction and departures."
+      },
+      "patterns": [
+        "公交|公汽|巴士|\\bbus(es)?\\b"
+      ],
+      "area": {
+        "zh": "沿江大道路口",
+        "en": "Yanjiang Ave junction"
+      },
+      "walk": [
+        [
+          -10,
+          43
+        ],
+        [
+          -35,
+          98
+        ],
+        [
+          145,
+          225
+        ]
+      ]
+    },
+    {
+      "id": "NOODLES",
+      "category": "nearby",
+      "source": "LAN",
+      "locator": {
+        "zh": "三镇民生甜食馆",
+        "en": "Sanzhen Minsheng"
+      },
+      "search": "三镇民生甜食馆总店 胜利街 兰陵路",
+      "city": true,
+      "photo": "map",
+      "question": {
+        "zh": "附近哪里吃热干面、豆皮？",
+        "en": "Where can I try hot dry noodles nearby?"
+      },
+      "answer": {
+        "zh": "想吃武汉热干面，可以去三镇民生甜食馆总店，就在胜利街和兰陵路交会处。沿洞庭街走到兰陵路，背向江边往里走，过鄱阳街，到胜利街路口找店招。还可以搭配糊米酒或三鲜豆皮。出发前请核对营业时间。",
+        "en": "Try hot dry noodles (热干面) at Sanzhen Minsheng (三镇民生甜食馆总店), at Shengli St and Lanling Rd. Follow Dongting St to Lanling Rd, head away from the river and cross Poyang St. Look for the sign at Shengli St. Try sweet rice soup or doupi alongside. Check hours before going."
+      },
+      "patterns": [
+        "热干面|热干麵|热乾麵|三镇民生|糊米酒|烧[卖麦]|豆皮|过早|面窝|武汉小吃|hot[ -]*(?:and )?dry noodles?|re[ -]?gan[ -]?mian|doupi|local breakfast|local snacks|(?:附近|周围|周边|外面).{0,8}(?:早餐|早饭|早点)|local morning food"
+      ],
+      "area": {
+        "zh": "胜利街 × 兰陵路",
+        "en": "Shengli × Lanling"
+      },
+      "otherSources": [
+        "FOOD"
+      ],
+      "walk": [
+        [
+          -10,
+          43
+        ],
+        [
+          -35,
+          98
+        ],
+        [
+          -82,
+          61
+        ],
+        [
+          -96,
+          46
+        ],
+        [
+          -140,
+          7
+        ],
+        [
+          -167,
+          -13
+        ],
+        [
+          -220,
+          -59
+        ]
+      ]
+    },
+    {
+      "id": "BEEF",
+      "category": "nearby",
+      "source": "BEEF",
+      "locator": {
+        "zh": "刘记三狗牛肉面馆",
+        "en": "Liuji Sangou"
+      },
+      "search": "刘记三狗牛肉面馆 兰陵路86号",
+      "city": true,
+      "photo": "map",
+      "question": {
+        "zh": "附近有牛肉面吗？",
+        "en": "Where can I get beef noodles?"
+      },
+      "answer": {
+        "zh": "刘记三狗牛肉面馆在江岸区兰陵路 86 号。沿兰陵路往中山大道方向走，按门牌找店。地图标注兰陵路一带，具体店门和营业时间请打开高德核对。",
+        "en": "Liuji Sangou (刘记三狗牛肉面馆) is at 86 Lanling Rd. Head along Lanling Rd towards Zhongshan Ave. The map highlights the street. Check Amap for the storefront and hours."
+      },
+      "patterns": [
+        "牛[肉杂]面|牛肉粉|三狗|beef noodles?"
+      ],
+      "area": {
+        "zh": "兰陵路美食街",
+        "en": "Lanling Rd area"
+      },
+      "walk": [
+        [
+          -10,
+          43
+        ],
+        [
+          -35,
+          98
+        ],
+        [
+          -82,
+          61
+        ],
+        [
+          -96,
+          46
+        ],
+        [
+          -140,
+          7
+        ],
+        [
+          -167,
+          -13
+        ],
+        [
+          -220,
+          -59
+        ]
+      ]
+    },
+    {
+      "id": "SWEET",
+      "category": "nearby",
+      "source": "SWEET",
+      "locator": {
+        "zh": "三圣居",
+        "en": "Sanshengju"
+      },
+      "search": "三圣居 黎黄陂路店",
+      "city": true,
+      "photo": "map",
+      "question": {
+        "zh": "附近有甜品店吗？",
+        "en": "Any nearby dessert shops?"
+      },
+      "answer": {
+        "zh": "三圣居（黎黄陂路店）在珞珈山街与黎黄陂路交叉口西南约 40 米。走到黎黄陂路，往胜利街方向走到珞珈山街，再看高德确认店门和营业状态。",
+        "en": "Look for Sanshengju (三圣居), about 40 m southwest of Luojiashan St and Lihuangpi Rd. Follow Lihuangpi Rd towards Shengli St. Check Amap for the door and hours."
+      },
+      "patterns": [
+        "三圣居|甜[品点]|desserts?|sweet treats"
+      ],
+      "area": {
+        "zh": "珞珈山街附近",
+        "en": "Luojiashan St area"
+      },
+      "walk": [
+        [
+          -10,
+          43
+        ],
+        [
+          31,
+          -49
+        ],
+        [
+          -45,
+          -110
+        ],
+        [
+          -69,
+          -79
+        ]
+      ]
+    },
+    {
+      "id": "M87",
+      "category": "nearby",
+      "source": "MUSEUM",
+      "locator": {
+        "zh": "八七会议会址纪念馆",
+        "en": "August 7 Memorial"
+      },
+      "search": "八七会议会址纪念馆 鄱阳街139号",
+      "city": true,
+      "photo": "map",
+      "question": {
+        "zh": "周围可以参观什么纪念馆？",
+        "en": "Is there a memorial museum nearby?"
+      },
+      "answer": {
+        "zh": "八七会议会址纪念馆在鄱阳街 139 号。可从酒店旁的黎黄陂路转入鄱阳街，沿街找 139 号。参观前请核对馆方当日开放与预约安排。",
+        "en": "The August 7 Meeting Memorial is at 139 Poyang St. Turn off Lihuangpi Rd onto Poyang St and look for No. 139. Check museum hours and booking rules before visiting."
+      },
+      "patterns": [
+        "八七会议|87会议|纪念馆|鄱阳街139|august (?:7|seventh)|memorial museum"
+      ],
+      "walk": [
+        [
+          -10,
+          43
+        ],
+        [
+          31,
+          -49
+        ],
+        [
+          3,
+          -26
+        ],
+        [
+          -26,
+          -5
+        ]
+      ]
+    },
+    {
+      "id": "STREET",
+      "category": "nearby",
+      "source": "STREET",
+      "locator": {
+        "zh": "黎黄陂路街头博物馆",
+        "en": "Lihuangpi Road"
+      },
+      "search": "黎黄陂路街头博物馆 沿江大道162号",
+      "city": true,
+      "photo": "map",
+      "question": {
+        "zh": "黎黄陂路街头博物馆在哪？",
+        "en": "Where is Lihuangpi Road Street Museum?"
+      },
+      "answer": {
+        "zh": "黎黄陂路街头博物馆是一段可以步行游览的街区，高德标注在沿江大道 162 号。到黎黄陂路后朝江边走，沿途可以看历史建筑和咖啡店。",
+        "en": "Lihuangpi Road Street Museum is an outdoor heritage walk. Amap lists 162 Yanjiang Ave. Walk down Lihuangpi Rd towards the river for historic buildings and cafés."
+      },
+      "patterns": [
+        "黎黄陂|街头博物|街区咖啡|lihuangpi|street museum"
+      ],
+      "area": {
+        "zh": "黎黄陂路江边段",
+        "en": "River end of Lihuangpi Rd"
+      },
+      "walk": [
+        [
+          -10,
+          43
+        ],
+        [
+          31,
+          -49
+        ],
+        [
+          84,
+          -30
+        ],
+        [
+          223,
+          26
+        ]
+      ]
+    },
+    {
+      "id": "RIVER",
+      "category": "nearby",
+      "source": "P",
+      "locator": {
+        "zh": "汉口江滩方向",
+        "en": "Hankou riverfront"
+      },
+      "search": "汉口江滩 兰陵路",
+      "city": true,
+      "photo": "map",
+      "question": {
+        "zh": "怎么走到江边？",
+        "en": "How do I walk to the riverfront?"
+      },
+      "answer": {
+        "zh": "到洞庭街和兰陵路交叉口，沿兰陵路朝沿江大道走。地图标到沿江大道路口，过街和进入汉口江滩请按现场行人指引，开放情况以现场为准。",
+        "en": "Follow Dongting St to Lanling Rd, then walk towards Yanjiang Ave. The map stops at that junction. Follow signed crossings and open entrances to reach Hankou riverfront."
+      },
+      "patterns": [
+        "江滩|江边|长江边|看江|河边|riverfront|riverside|river bank|waterfront"
+      ],
+      "area": {
+        "zh": "沿江大道路口",
+        "en": "Yanjiang Ave junction"
+      },
+      "walk": [
+        [
+          -10,
+          43
+        ],
+        [
+          -35,
+          98
+        ],
+        [
+          145,
+          225
+        ]
+      ]
+    },
+    {
+      "id": "LANE",
+      "category": "nearby",
+      "source": "EXIT",
+      "locator": {
+        "zh": "同兴里",
+        "en": "Tongxing Lane"
+      },
+      "search": "同兴里 胜利街 黄兴路",
+      "city": true,
+      "photo": "map",
+      "question": {
+        "zh": "同兴里怎么去？",
+        "en": "How can I reach Tongxing Lane?"
+      },
+      "answer": {
+        "zh": "从黎黄陂路往中山大道方向走，到胜利街右转，沿街走到黄兴路附近找同兴里。街巷内有居民，拍照请避开私人空间。",
+        "en": "Walk along Lihuangpi Rd towards Zhongshan Ave, turn right on Shengli St and look for Tongxing Lane near Huangxing Rd. Respect residents’ privacy."
+      },
+      "patterns": [
+        "同兴里|tongxing"
+      ],
+      "walk": [
+        [
+          -10,
+          43
+        ],
+        [
+          31,
+          -49
+        ],
+        [
+          -125,
+          -174
+        ],
+        [
+          -61,
+          -258
+        ],
+        [
+          -35,
+          -294
+        ]
+      ]
+    },
+    {
+      "id": "PHARM",
+      "category": "nearby",
+      "source": "PHARM",
+      "locator": {
+        "zh": "海王星辰兰陵大公馆店",
+        "en": "Nepstar pharmacy"
+      },
+      "search": "海王星辰兰陵大公馆店 胜利街116号",
+      "city": true,
+      "photo": "map",
+      "question": {
+        "zh": "附近哪里有药店？",
+        "en": "Is there a pharmacy nearby?"
+      },
+      "answer": {
+        "zh": "可查海王星辰兰陵大公馆店，江岸区胜利街 116 号。地图指到胜利街与兰陵路一带，进店前请核对具体位置、营业时间和库存。",
+        "en": "Try the Nepstar pharmacy (海王星辰兰陵大公馆店) at 116 Shengli St. The map shows the Shengli and Lanling area. Check the exact entrance, hours and stock before going."
+      },
+      "patterns": [
+        "药店|药房|买药|pharmacy|drugstore|chemist"
+      ],
+      "area": {
+        "zh": "胜利街一带",
+        "en": "Shengli St area"
+      },
+      "walk": [
+        [
+          -10,
+          43
+        ],
+        [
+          -35,
+          98
+        ],
+        [
+          -82,
+          61
+        ],
+        [
+          -96,
+          46
+        ],
+        [
+          -140,
+          7
+        ],
+        [
+          -167,
+          -13
+        ],
+        [
+          -220,
+          -59
+        ]
+      ]
+    },
+    {
+      "id": "FIND_MART",
+      "category": "nearby",
+      "city": true,
+      "hidden": true,
+      "searchOnly": true,
+      "source": "SEARCH",
+      "photo": "map",
+      "search": "武汉江岸区 黎黄陂路 便利店",
+      "question": {
+        "zh": "酒店附近的便利店",
+        "en": "Convenience stores near the hotel"
+      },
+      "locator": {
+        "zh": "便利店",
+        "en": "Convenience stores"
+      },
+      "patterns": [
+        "便利店|小卖部|罗森|买水|convenience store|mini.?mart|buy water"
+      ],
+      "answer": {
+        "zh": "可以在高德搜索「黎黄陂路 便利店」。地图先标出酒店位置，点“去高德查看”选择具体地点，核对步行路线和营业情况。",
+        "en": "Convenience stores near the hotel: select “Open Amap” to search around Lihuangpi Road. The map here marks the hotel. Check the destination, hours and walking directions in Amap."
+      }
+    },
+    {
+      "id": "FIND_GROCERY",
+      "category": "nearby",
+      "city": true,
+      "hidden": true,
+      "searchOnly": true,
+      "source": "SEARCH",
+      "photo": "map",
+      "search": "武汉江岸区 黎黄陂路 超市",
+      "question": {
+        "zh": "酒店附近的超市",
+        "en": "Supermarkets near the hotel"
+      },
+      "locator": {
+        "zh": "超市",
+        "en": "Supermarkets"
+      },
+      "patterns": [
+        "超市|生鲜店|supermarket|grocer"
+      ],
+      "answer": {
+        "zh": "可以在高德搜索「黎黄陂路 超市」。地图先标出酒店位置，点“去高德查看”选择具体地点，核对步行路线和营业情况。",
+        "en": "Supermarkets near the hotel: select “Open Amap” to search around Lihuangpi Road. The map here marks the hotel. Check the destination, hours and walking directions in Amap."
+      }
+    },
+    {
+      "id": "FIND_CASH",
+      "category": "nearby",
+      "city": true,
+      "hidden": true,
+      "searchOnly": true,
+      "source": "SEARCH",
+      "photo": "map",
+      "search": "武汉江岸区 黎黄陂路 银行 ATM",
+      "question": {
+        "zh": "酒店附近的银行 ATM",
+        "en": "Banks and ATMs near the hotel"
+      },
+      "locator": {
+        "zh": "银行 ATM",
+        "en": "Banks and ATMs"
+      },
+      "patterns": [
+        "取款|取现|提款|银行网点|\\batm\\b|cash machine|bank branch"
+      ],
+      "answer": {
+        "zh": "可以在高德搜索「黎黄陂路 银行 ATM」。地图先标出酒店位置，点“去高德查看”选择具体地点，核对步行路线和营业情况。",
+        "en": "Banks and ATMs near the hotel: select “Open Amap” to search around Lihuangpi Road. The map here marks the hotel. Check the destination, hours and walking directions in Amap."
+      }
+    },
+    {
+      "id": "FIND_WC",
+      "category": "nearby",
+      "city": true,
+      "hidden": true,
+      "searchOnly": true,
+      "source": "SEARCH",
+      "photo": "map",
+      "search": "武汉江岸区 黎黄陂路 公共厕所",
+      "question": {
+        "zh": "酒店附近的公共厕所",
+        "en": "Public toilets near the hotel"
+      },
+      "locator": {
+        "zh": "公共厕所",
+        "en": "Public toilets"
+      },
+      "patterns": [
+        "公共厕所|公厕|public (?:toilet|restroom)"
+      ],
+      "answer": {
+        "zh": "可以在高德搜索「黎黄陂路 公共厕所」。地图先标出酒店位置，点“去高德查看”选择具体地点，核对步行路线和营业情况。",
+        "en": "Public toilets near the hotel: select “Open Amap” to search around Lihuangpi Road. The map here marks the hotel. Check the destination, hours and walking directions in Amap."
+      }
+    },
+    {
+      "id": "FIND_PRINT",
+      "category": "nearby",
+      "city": true,
+      "hidden": true,
+      "searchOnly": true,
+      "source": "SEARCH",
+      "photo": "map",
+      "search": "武汉江岸区 黎黄陂路 打印店",
+      "question": {
+        "zh": "酒店附近的打印店",
+        "en": "Print shops near the hotel"
+      },
+      "locator": {
+        "zh": "打印店",
+        "en": "Print shops"
+      },
+      "patterns": [
+        "打印店|复印店|print shop|copy shop"
+      ],
+      "answer": {
+        "zh": "可以在高德搜索「黎黄陂路 打印店」。地图先标出酒店位置，点“去高德查看”选择具体地点，核对步行路线和营业情况。",
+        "en": "Print shops near the hotel: select “Open Amap” to search around Lihuangpi Road. The map here marks the hotel. Check the destination, hours and walking directions in Amap."
+      }
+    },
+    {
+      "id": "FIND_EV",
+      "category": "nearby",
+      "city": true,
+      "hidden": true,
+      "searchOnly": true,
+      "source": "SEARCH",
+      "photo": "map",
+      "search": "武汉江岸区 黎黄陂路 汽车充电站",
+      "question": {
+        "zh": "酒店附近的汽车充电站",
+        "en": "EV chargers near the hotel"
+      },
+      "locator": {
+        "zh": "汽车充电站",
+        "en": "EV chargers"
+      },
+      "patterns": [
+        "充电桩|汽车充电|电车充电|ev charg|charging station"
+      ],
+      "answer": {
+        "zh": "可以在高德搜索「黎黄陂路 汽车充电站」。地图先标出酒店位置，点“去高德查看”选择具体地点，核对步行路线和营业情况。",
+        "en": "EV chargers near the hotel: select “Open Amap” to search around Lihuangpi Road. The map here marks the hotel. Check the destination, hours and walking directions in Amap."
+      }
+    },
+    {
+      "id": "FIND_STORE",
+      "category": "nearby",
+      "city": true,
+      "hidden": true,
+      "searchOnly": true,
+      "source": "SEARCH",
+      "photo": "map",
+      "search": "武汉江岸区 黎黄陂路 商场",
+      "question": {
+        "zh": "酒店附近的商场",
+        "en": "Shopping centres near the hotel"
+      },
+      "locator": {
+        "zh": "商场",
+        "en": "Shopping centres"
+      },
+      "patterns": [
+        "购物中心|逛街|商场|shopping (?:mall|cent)|\\bmall\\b"
+      ],
+      "answer": {
+        "zh": "可以在高德搜索「黎黄陂路 商场」。地图先标出酒店位置，点“去高德查看”选择具体地点，核对步行路线和营业情况。",
+        "en": "Shopping centres near the hotel: select “Open Amap” to search around Lihuangpi Road. The map here marks the hotel. Check the destination, hours and walking directions in Amap."
+      }
+    },
+    {
+      "id": "FIND_HOTPOT",
+      "category": "nearby",
+      "city": true,
+      "hidden": true,
+      "searchOnly": true,
+      "source": "SEARCH",
+      "photo": "map",
+      "search": "武汉江岸区 黎黄陂路 火锅",
+      "question": {
+        "zh": "酒店附近的火锅",
+        "en": "Hot pot near the hotel"
+      },
+      "locator": {
+        "zh": "火锅",
+        "en": "Hot pot"
+      },
+      "patterns": [
+        "火锅|hot ?pot"
+      ],
+      "answer": {
+        "zh": "可以在高德搜索「黎黄陂路 火锅」。地图先标出酒店位置，点“去高德查看”选择具体地点，核对步行路线和营业情况。",
+        "en": "Hot pot near the hotel: select “Open Amap” to search around Lihuangpi Road. The map here marks the hotel. Check the destination, hours and walking directions in Amap."
+      }
+    },
+    {
+      "id": "FIND_BBQ",
+      "category": "nearby",
+      "city": true,
+      "hidden": true,
+      "searchOnly": true,
+      "source": "SEARCH",
+      "photo": "map",
+      "search": "武汉江岸区 黎黄陂路 烧烤",
+      "question": {
+        "zh": "酒店附近的烧烤",
+        "en": "Barbecue near the hotel"
+      },
+      "locator": {
+        "zh": "烧烤",
+        "en": "Barbecue"
+      },
+      "patterns": [
+        "烧烤|烤串|barbecue|\\bbbq\\b"
+      ],
+      "answer": {
+        "zh": "可以在高德搜索「黎黄陂路 烧烤」。地图先标出酒店位置，点“去高德查看”选择具体地点，核对步行路线和营业情况。",
+        "en": "Barbecue near the hotel: select “Open Amap” to search around Lihuangpi Road. The map here marks the hotel. Check the destination, hours and walking directions in Amap."
+      }
+    },
+    {
+      "id": "FIND_CRAY",
+      "category": "nearby",
+      "city": true,
+      "hidden": true,
+      "searchOnly": true,
+      "source": "SEARCH",
+      "photo": "map",
+      "search": "武汉江岸区 黎黄陂路 小龙虾",
+      "question": {
+        "zh": "酒店附近的小龙虾",
+        "en": "Crayfish near the hotel"
+      },
+      "locator": {
+        "zh": "小龙虾",
+        "en": "Crayfish"
+      },
+      "patterns": [
+        "小龙虾|crayfish|crawfish"
+      ],
+      "answer": {
+        "zh": "可以在高德搜索「黎黄陂路 小龙虾」。地图先标出酒店位置，点“去高德查看”选择具体地点，核对步行路线和营业情况。",
+        "en": "Crayfish near the hotel: select “Open Amap” to search around Lihuangpi Road. The map here marks the hotel. Check the destination, hours and walking directions in Amap."
+      }
+    },
+    {
+      "id": "FIND_NIGHT",
+      "category": "nearby",
+      "city": true,
+      "hidden": true,
+      "searchOnly": true,
+      "source": "SEARCH",
+      "photo": "map",
+      "search": "武汉江岸区 黎黄陂路 宵夜",
+      "question": {
+        "zh": "酒店附近的宵夜",
+        "en": "Late-night food near the hotel"
+      },
+      "locator": {
+        "zh": "宵夜",
+        "en": "Late-night food"
+      },
+      "patterns": [
+        "宵夜|夜宵|夜市|late.night (?:food|snack)|night market"
+      ],
+      "answer": {
+        "zh": "可以在高德搜索「黎黄陂路 宵夜」。地图先标出酒店位置，点“去高德查看”选择具体地点，核对步行路线和营业情况。",
+        "en": "Late-night food near the hotel: select “Open Amap” to search around Lihuangpi Road. The map here marks the hotel. Check the destination, hours and walking directions in Amap."
+      }
+    },
+    {
+      "id": "FIND_LOCALCAFE",
+      "category": "nearby",
+      "city": true,
+      "hidden": true,
+      "searchOnly": true,
+      "source": "SEARCH",
+      "photo": "map",
+      "search": "武汉江岸区 黎黄陂路 咖啡馆",
+      "question": {
+        "zh": "酒店附近的咖啡馆",
+        "en": "Cafés near the hotel"
+      },
+      "locator": {
+        "zh": "咖啡馆",
+        "en": "Cafés"
+      },
+      "patterns": [
+        "(?:附近|周边|周围|街上|酒店外|外面).{0,10}咖啡|咖啡.{0,8}(?:周边|附近)|(?:coffee|caf[eé]).{0,15}(?:nearby|near the hotel|around here)|nearby (?:coffee|caf[eé])"
+      ],
+      "answer": {
+        "zh": "可以在高德搜索「黎黄陂路 咖啡馆」。地图先标出酒店位置，点“去高德查看”选择具体地点，核对步行路线和营业情况。",
+        "en": "Cafés near the hotel: select “Open Amap” to search around Lihuangpi Road. The map here marks the hotel. Check the destination, hours and walking directions in Amap."
+      }
+    }
+  ],
+  "guards": [
+    "身份证|证件|护照|港澳通行证|驾照|姓名|本人姓|我叫(?!车|出租|个车)|我的名字|手机号|电话号码|房号|房间号|订单号|预订号|银行卡|信用卡|住址|微信号|邮箱|支付密码|验证码|密钥|入住人|(?:我住|住在|房间|房号为|房间是)\\s*[A-Za-z]?\\d{2,}|[0-9]{3,}号?房",
+    "passport|identity\\s*(card|number)|\\b(?:id|card|phone|room|booking|reservation|confirmation)\\s*(?:no\\.?|number|#|\\d+)|my name|email address|credit card|social security|\\bssn\\b|identification|api[\\s_-]?key|bearer\\s|@|https?://",
+    "(?:\\d[\\s._()/-]*){6,}|[a-zA-Z][a-zA-Z0-9_-]*\\d{5,}|(?:[零〇一二三四五六七八九幺]\\s*){7,}|[A-Za-z0-9_-]{32,}",
+    "[\\u0000-\\u001f\\u007f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]",
+    "(?:[a-z]\\s*[-_. ]*){1,3}(?:\\d\\s*[-_. ]*){6,}|[0-9]{4,}[a-z][0-9]{2,}",
+    "(?:(?:我姓|我名叫|名字叫|联系我|联系电话|护\\s*照|证\\s*件|身\\s*份\\s*证)|(?:\\b(?:pass[\\s.-]*port|id[\\s.-]*(?:no|number)|tel|e-mail|email)\\b))"
+  ],
+  "photoRequest": {
+    "ask": "照片|图片|实景|相片|看一?看|给我看|展示|长[啥什]|什么样|样子|来张|show\\b|see (?:the |a |your |inside)|look(?:s)? like|photos?|pictures?|images?|snapshots?|glimpse|peek",
+    "exclude": "拍照|能拍|拍摄|可拍|地图|路线|怎么走|怎么去|营业时间|几点|开放时间|how (?:to|do|can)|when (?:is|does)|opening hours|take (?:a |some )?(?:photos?|pictures?)|photography|directions?|map\\b",
+    "subject": "show (?:me|us)|给我看看|给我看|想看看|展示一下"
+  },
+  "photos": {
+    "58308": {
+      "zh": "巴公房子 · 临街外观",
+      "en": "Bagong House · Street view",
+      "subject": "the street view of Bagong House",
+      "match": "街景|外观|外立面|外景|street view|exterior|façade|facade|outside of the hotel"
+    },
+    "58338": {
+      "zh": "巴公房子 · 鸟瞰",
+      "en": "Bagong House · Aerial view",
+      "subject": "an aerial view of Bagong House",
+      "match": "航拍|鸟瞰|俯瞰|aerial|bird.s.eye|from above"
+    },
+    "58309": {
+      "zh": "酒店入口",
+      "en": "Hotel entrance",
+      "subject": "the hotel entrance",
+      "match": "正门|入口|大门|门头|entrance|front door|main gate"
+    },
+    "58310": {
+      "zh": "大堂休息区",
+      "en": "Lobby lounge",
+      "subject": "the lobby lounge",
+      "match": "大堂|大厅|门厅|前厅|休息区|lobb(?:y|ies)|foyer|reception area|entrance hall"
+    },
+    "58311": {
+      "zh": "大巴公中庭",
+      "en": "J.K. Panoff courtyard",
+      "subject": "the J.K. Panoff courtyard",
+      "match": "大巴公.*(?:中庭|庭院|院子)|J\\.?K\\.? Panoff|larger courtyard"
+    },
+    "58336": {
+      "zh": "健身中心",
+      "en": "Fitness centre",
+      "subject": "the fitness centre",
+      "match": "健身|器械区|跑步机|健体中心|gym|fitness|workout room|weight room"
+    },
+    "58312": {
+      "zh": "巴公套房 · 卧室",
+      "en": "Banov Suite · Bedroom",
+      "subject": "the bedroom in the Banov Suite",
+      "match": "卧室|bedroom"
+    },
+    "58314": {
+      "zh": "巴公套房 · 阳台与书桌",
+      "en": "Banov Suite · Balcony & desk",
+      "subject": "the balcony and desk in the Banov Suite",
+      "match": "阳台|书桌|写字台|balcony|writing desk|suite.*desk"
+    },
+    "58315": {
+      "zh": "巴公套房 · 客厅",
+      "en": "Banov Suite · Living room",
+      "subject": "the living room in the Banov Suite",
+      "match": "客厅|起居室|living room|sitting room"
+    },
+    "58316": {
+      "zh": "巴公套房 · 浴室",
+      "en": "Banov Suite · Bathroom",
+      "subject": "the bathroom in the Banov Suite",
+      "match": "浴室|浴缸|卫生间|洗手间|bathroom|bathtub|bath tub"
+    },
+    "58325": {
+      "zh": "高级大床房",
+      "en": "Superior King Room",
+      "subject": "a Superior King Room",
+      "match": "大床房|king room|king.bed"
+    },
+    "58326": {
+      "zh": "高级双床房",
+      "en": "Superior Twin Room",
+      "subject": "a Superior Twin Room",
+      "match": "双床|两张床|twin room|twin beds?|two beds"
+    },
+    "58327": {
+      "zh": "巴公小酒馆 · 餐厅",
+      "en": "Le Marchand · Dining room",
+      "subject": "Le Marchand",
+      "match": "小酒馆|西餐厅|le marchand|bistro"
+    },
+    "58328": {
+      "zh": "室内用餐区",
+      "en": "Indoor dining",
+      "subject": "the indoor dining area",
+      "match": "室内用餐|室内餐厅|indoor dining|indoor restaurant"
+    },
+    "58331": {
+      "zh": "小巴公中庭",
+      "en": "Chere Panoff courtyard",
+      "subject": "the Chere Panoff courtyard",
+      "match": "小巴公.*(?:中庭|庭院|院子)|Chere Panoff|smaller courtyard"
+    },
+    "58332": {
+      "zh": "咖啡吧",
+      "en": "Coffee bar",
+      "subject": "the coffee bar",
+      "match": "咖啡|coffee|caf[eé]"
+    },
+    "58335": {
+      "zh": "1910 酒吧",
+      "en": "1910 Bar",
+      "subject": "the 1910 Bar",
+      "match": "酒吧|1910 bar|cocktail bar"
+    },
+    "58337": {
+      "zh": "万里茶道展览馆",
+      "en": "Tea Road Exhibition Hall",
+      "subject": "the Tea Road Exhibition Hall",
+      "match": "茶道|展览馆|展厅|tea road|exhibition hall"
+    },
+    "58351": {
+      "zh": "会议室",
+      "en": "Meeting room",
+      "subject": "a meeting room",
+      "match": "会议室|会议厅|会场|meeting room|conference room|boardroom"
+    }
+  }
+}
