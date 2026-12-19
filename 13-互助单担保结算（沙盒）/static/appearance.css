@@ -1,0 +1,187 @@
+/* A single native radio group. Controls are isolated from order and review forms. */
+@media screen {
+  html[data-saig-tone] saig-appearance[data-saig-switch] {
+    display:inline-flex; flex:0 0 auto!important; align-items:stretch; box-sizing:border-box;
+    width:138px!important; min-width:138px!important; max-width:138px!important;
+    height:46px!important; min-height:46px!important; padding:0!important;
+    border:1px solid var(--af-border-control); border-radius:7px!important;
+    color:var(--af-text); background:var(--af-surface) padding-box;
+    border-image:var(--af-journal-frame-panel-control) 24 / 14px / 3px stretch;
+    vertical-align:middle; isolation:isolate; font-family:var(--af-font-body);
+    position:relative; margin-block:0; box-shadow:none; line-height:1;
+  }
+  html[data-saig-tone] saig-appearance[data-saig-switch]:focus-within{outline:none}
+}
+@media print{
+  html saig-appearance[data-saig-switch], .saig-guide-switch {display:none!important}
+  :root {color-scheme:light!important}
+}
+
+/* AF Crayon Hand 0.5. See AF-Crayon-NOTICE.txt and OFL-Xiaolai.txt. */
+@font-face{font-family:"AF Crayon Hand";font-style:normal;font-weight:400;font-display:swap;src:url("af-crayon-hand.woff2") format("woff2")}
+@font-face{font-family:"AF Crayon Latin";font-style:normal;font-weight:400;font-display:swap;src:url("af-crayon-hand.woff2") format("woff2");unicode-range:U+0000-024F,U+2000-206F,U+20A0-20CF}
+@media screen {
+  :root {
+    --af-canvas:#f7f7f7; --af-surface:#fff; --af-surface-subtle:#f0f0f0; --af-surface-hover:#e8e8e8;
+    --af-text:#242424; --af-text-secondary:#606060; --af-border:#d4d4d4; --af-border-control:#858585;
+    --af-primary:#303030; --af-primary-hover:#151515; --af-on-primary:#fff;
+    --af-selected:#eaeaea; --af-selected-text:#151515;
+    --af-font-body:"AF Crayon Latin","AF Crayon Hand","Segoe Print","Bradley Hand","Kaiti SC",STKaiti,"PingFang SC","Microsoft YaHei",sans-serif;
+    --af-font-display:var(--af-font-body); --af-font-data:var(--af-font-body);
+    --af-size-page-title:32px; --af-leading-page-title:42px; --af-size-section-title:22px; --af-leading-section-title:32px;
+    --af-size-body:16px; --af-leading-body:24px; --af-size-ui:16px; --af-leading-ui:24px; --af-size-meta:14px; --af-leading-meta:20px;
+    --af-radius-panel:12px; --af-radius-control:6px; --af-radius-segment:3px;
+    --af-space-2:8px; --af-space-4:16px; --af-space-6:24px; --af-line-control:1px; --af-line-subtle:.5px;
+    --af-journal-frame-panel-control:url("af-frame.svg"); --af-rule:url("af-rule.svg");
+    --saig-control-bg:var(--af-surface); --saig-control-fg:var(--af-text); --saig-control-edge:var(--af-border-control);
+    color-scheme:light;
+  }
+  :root[data-saig-tone="dark"] {
+    color-scheme:dark;
+    --af-canvas:#151515; --af-surface:#202020; --af-surface-subtle:#2b2b2b; --af-surface-hover:#383838;
+    --af-text:#f2f2f2; --af-text-secondary:#c2c2c2; --af-border:#505050; --af-border-control:#989898;
+    --af-primary:#ededed; --af-primary-hover:#fff; --af-on-primary:#171717; --af-selected:#414141; --af-selected-text:#fff;
+  }
+  html[data-saig-tone], html[data-saig-tone] body {
+    font-family:var(--af-font-body); font-kerning:normal; color:var(--af-text); background-color:var(--af-canvas);
+  }
+  :where(html[data-saig-tone]) :where(input,textarea,select,option,dialog){background-color:var(--af-surface); color:var(--af-text)}
+  :where(html[data-saig-tone]) :where(button,a){color:inherit}
+  html[data-saig-tone] :where(input,textarea)::placeholder{color:var(--af-text-secondary);opacity:1}
+  html[data-saig-tone] :where(button,a,input,textarea,select,summary,[tabindex]):focus-visible,
+  html[data-saig-tone] summary:focus-visible{outline:2px solid var(--af-text);outline-offset:3px}
+  html[data-saig-tone] :where(button,select,input,textarea){accent-color:var(--af-primary)}
+  html[data-saig-tone] :where(time,td,output,.amount,.price,.number){font-variant-numeric:tabular-nums}
+  html[data-saig-tone] :where(h1,h2,h3,h4){letter-spacing:normal;text-wrap:pretty}
+  html[data-saig-tone] :where(button,select,textarea,input:not([type=radio],[type=checkbox],[type=range]),saig-appearance){border-radius:6px}
+  html[data-saig-tone] :where(hr){height:5px;background:var(--af-rule) center / 100% 5px no-repeat;border:0}
+  .saig-guide-switch{display:flex;justify-content:flex-end;margin-bottom:10px}
+  @media(forced-colors:active) {
+    html[data-saig-tone] :is(button,select,input,textarea,dialog,saig-appearance,section,article,aside,[role=tab]){border-image:none!important;border-color:CanvasText!important}
+    html[data-saig-tone] :focus-visible{outline:2px solid Highlight!important}
+  }
+}
+@media print{.saig-guide-switch{display:none!important}}
+
+@media screen {
+:root:where([data-saig-tone]){color:var(--af-text);background:var(--af-canvas);font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) input,:where(html[data-saig-tone]) select,:where(html[data-saig-tone]) button{color:inherit}
+:where(html[data-saig-tone]) button{background:none}
+:where(html[data-saig-tone]) :focus-visible{outline:3px solid var(--af-border-control)}
+:where(html[data-saig-tone]) p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) header{background:var(--af-surface);border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .brand{color:var(--af-text)}
+:where(html[data-saig-tone]) nav button{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) nav [aria-current=page]{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) nav [aria-current=page]:after{background:var(--af-primary)}
+:where(html[data-saig-tone]) .guide,:where(html[data-saig-tone]) .soft{border:1px solid var(--af-border);background:var(--af-surface)}
+:where(html[data-saig-tone]) .guide:before{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .roles>span{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .roles button{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .dot{background:var(--af-selected);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .dot.helper{background:var(--af-selected);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .dot.reviewer{background:var(--af-selected);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .roles .picked{color:var(--af-text-secondary);border-color:var(--af-border-control);box-shadow:none;background:var(--af-surface)}
+:where(html[data-saig-tone]) .roles .picked small{color:var(--af-text)}
+:where(html[data-saig-tone]) .sandbox{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .sandbox i,:where(html[data-saig-tone]) .ticketMeta i{background:var(--af-primary)}
+:where(html[data-saig-tone]) .offline{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .wallet,:where(html[data-saig-tone]) .panel{box-shadow:none}
+:where(html[data-saig-tone]) .wallet{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .wallet p{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .wallet strong,:where(html[data-saig-tone]) .summary strong,:where(html[data-saig-tone]) .big{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .pair{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .pair>div+div{border-left:1px solid color-mix(in srgb,var(--af-border) 30.98%,transparent)}
+:where(html[data-saig-tone]) .pair b{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .panel{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .count{background:var(--af-surface-subtle);color:var(--af-text-secondary);font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .text{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .empty{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .empty svg{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .order{border:1px solid transparent}
+:where(html[data-saig-tone]) .order.active{border-color:var(--af-border);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .tile{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .active .tile{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .tag,:where(html[data-saig-tone]) .safe,:where(html[data-saig-tone]) .timer{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .waiting.tag,:where(html[data-saig-tone]) .sent.tag,:where(html[data-saig-tone]) .timer{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .review.tag{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .expired.tag,:where(html[data-saig-tone]) .refunded.tag{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .doing.tag{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .choices button{border:1px solid var(--af-border);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .choices button.picked{background:var(--af-surface-subtle);color:var(--af-text-secondary);border-color:var(--af-border-control);box-shadow:none}
+:where(html[data-saig-tone]) .caption span{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .fee{border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .fee:focus-within{border-color:var(--af-border-control)}
+:where(html[data-saig-tone]) .fee input{border:none;background:transparent;font-family:var(--af-font-body);outline:none}
+:where(html[data-saig-tone]) .fee button,:where(html[data-saig-tone]) .close{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .fee b{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .err,:where(html[data-saig-tone]) #ruleHint{color:var(--af-text-secondary)!important}
+:where(html[data-saig-tone]) .primary{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .soft{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .ticketMeta{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .ticketMeta i{background:var(--af-selected)}
+:where(html[data-saig-tone]) .ticketMeta b{color:var(--af-text)}
+:where(html[data-saig-tone]) .steps li{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .steps li:not(:first-child):before{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .steps b{background:var(--af-surface-subtle);color:var(--af-text-secondary);box-shadow:none}
+:where(html[data-saig-tone]) .steps li.done{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .steps li.done:before,:where(html[data-saig-tone]) .steps li.done b{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .next{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .next.review{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .next p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .log>div{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .log time{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .log strong{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) footer{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .big{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .fields input,:where(html[data-saig-tone]) select{border:1px solid var(--af-border);background:var(--af-surface)}
+:where(html[data-saig-tone]) hr{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .summary>div{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .summary div.result{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]) .in{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .out{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .zero{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .entry{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .labels,:where(html[data-saig-tone]) .subtotal{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) dialog{border:none;color:var(--af-text);box-shadow:none}
+:where(html[data-saig-tone]) dialog::backdrop{background:rgba(15,15,15,0.420)}
+:where(html[data-saig-tone]) dialog .identity{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]) .help h3{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #notice{background:var(--af-primary);color:var(--af-on-primary);box-shadow:none}
+:where(html[data-saig-tone]) #notice.bad{background:var(--af-primary)}
+@media (hover:hover){
+:where(html[data-saig-tone]) .primary:not(:disabled):hover{background:var(--af-primary)}
+:where(html[data-saig-tone]) .soft:hover,:where(html[data-saig-tone]) .guide:hover,:where(html[data-saig-tone]) .order:hover,:where(html[data-saig-tone]) .roles button:hover,:where(html[data-saig-tone]) .choices button:hover,:where(html[data-saig-tone]) .fee button:hover,:where(html[data-saig-tone]) .close:hover{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) nav button:hover,:where(html[data-saig-tone]) .text:hover{color:var(--af-text)}
+}
+@media (max-width:760px){
+:where(html[data-saig-tone]) .entry em{color:var(--af-text-secondary)}
+}
+:where(html[data-saig-tone]) .conflict{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #number{border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) #numberHint{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .personCard{border:1px solid var(--af-border);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .personTitle small,:where(html[data-saig-tone]) .personBalances{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .personAmount{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .personAmount small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .personCard.selected,:where(html[data-saig-tone]) .personCard:hover{border-color:var(--af-border-control);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .lockTools button[data-cmd=reviews]{border:1px solid var(--af-border);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .lockTools button.reviewOn{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .order.lockRow{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .order.lockRow:hover,:where(html[data-saig-tone]) .order.lockRow.active{background:var(--af-surface-subtle);border-color:var(--af-border)}
+:where(html[data-saig-tone]) .lockAmount{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .lockFooter{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .consoleDetail{border-top:3px solid var(--af-border-control)}
+}
+@media screen {
+:where(html[data-saig-tone]):has([data-journal-guide="g13-0"]) body{background:var(--af-canvas);color:var(--af-text);font-family:var(--af-font-body)}
+:where(html[data-saig-tone]):has([data-journal-guide="g13-0"]) main{background:var(--af-surface)}
+:where(html[data-saig-tone]):has([data-journal-guide="g13-0"]) header{border-bottom:2px solid var(--af-border-control)}
+:where(html[data-saig-tone]):has([data-journal-guide="g13-0"]) h2{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has([data-journal-guide="g13-0"]) header p,:where(html[data-saig-tone]):has([data-journal-guide="g13-0"]) footer{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]):has([data-journal-guide="g13-0"]) .people p{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]):has([data-journal-guide="g13-0"]) th,:where(html[data-saig-tone]):has([data-journal-guide="g13-0"]) td{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]):has([data-journal-guide="g13-0"]) th{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]):has([data-journal-guide="g13-0"]) footer{border-top:1px solid var(--af-border)}
+}

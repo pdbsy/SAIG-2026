@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>豚豚互助单 · 一页使用说明</title>
+<style>
+  @page{size:A4;margin:14mm}
+  *{box-sizing:border-box}
+  body{background:#edf4f0;color:#153632;font:15px/1.65 'PingFang SC','Microsoft YaHei',sans-serif;margin:0}
+  main{max-width:780px;margin:24px auto;padding:32px 42px;background:white;border-radius:22px}
+  header{display:flex;align-items:center;gap:18px;border-bottom:2px solid #086c61;padding-bottom:19px}
+  img{width:58px}
+  h1,h2,p{margin:0}
+  h1{font-size:26px}
+  h2{font-size:18px;color:#006d60;margin:20px 0 7px}
+  p+p{margin-top:6px}
+  header p,footer{font-size:13px;color:#426a61}
+  .people{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:10px 0 14px}
+  .people p{margin:0;padding:10px;background:#e8f7ef;border-radius:9px}
+  .people b{display:block}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th,td{padding:7px;text-align:left;border-bottom:1px solid #cadad4}
+  th{background:#eaf4ef}
+  td:first-child{white-space:nowrap;font-weight:bold}
+  footer{margin-top:20px;padding-top:10px;border-top:1px solid #cadad4}
+  code{word-break:break-all}
+  @media(max-width:620px){main{margin:0;padding:20px 16px}h1{font-size:20px}header{gap:10px}.people{grid-template-columns:1fr}.people b{display:inline;margin-right:10px}td,th{padding:5px}table{font-size:13px}}
+  @media print{body{background:white;font-size:10.5pt;print-color-adjust:exact}main{margin:0;padding:0}h2{margin-top:13px}}
+</style>
+<script src="./static/appearance.js"></script><link rel="stylesheet" href="./static/appearance.css">
+
+<main><div class="saig-guide-switch" data-journal-guide="g13-0"><saig-appearance data-saig-switch></saig-appearance></div>
+<header><img src="static/mark.svg" alt=""><div><h1>豚豚互助单 · 一页使用说明</h1><p>武汉市青年卡　/　担保结算沙盒　/　虚构同学与积分，不接入真实支付</p></div></header>
+<h2>先选身份，再看积分去哪了</h2>
+<div class="people"><p><b>00 · 控制台</b>核对锁定、裁定与调额</p><p><b>01 · 小禾</b>200 分，可发单和接单</p><p><b>02 · 阿泽</b>100 分，可发单和接单</p></div>
+<p>在本题目录运行 <code>python3 -B server.py --port 8713</code>，打开 <code>http://127.0.0.1:8713/</code>。顶部可切换编号。01 至 99 都能发单和接别人的单，03 起首次进入各有 100 分。不同标签页共用账本。</p>
+<p>同一人可同时冻结多单。打开 <code>/00</code> 点选编号，按单号核对冻结金额。00 由小岚审核。以下示例用全新账本。</p>
+<h2>三张互助单，体验四种情况</h2>
+<table>
+<thead><tr><th>场景</th><th>按顺序操作</th><th>看这里</th></tr></thead>
+<tbody>
+<tr><td>下单冻结</td><td>小禾选取快递，填 12 分，选 3 分钟，核对并确认。</td><td>小禾可用 188，冻结 12。</td></tr>
+<tr><td>确认放款</td><td>阿泽接单并标记送达，切回小禾确认收到。</td><td>阿泽变为 112，冻结归零。</td></tr>
+<tr><td>超时退回</td><td>再发一单还图书，8 分，等 30 秒无人接单。也可让小禾快进。</td><td>小禾可用恢复为 188，今日剩余 80。</td></tr>
+<tr><td>转人工</td><td>发一单带午餐，15 分。送达后小禾提出“收到的物品与约定不符”，小岚裁定“退给小禾”。</td><td>审核中保持冻结。也可裁定“放给阿泽”。争议与裁定分别入账。</td></tr>
+</tbody>
+</table>
+<h2>我怎么知道账是平的？</h2>
+<p>打开“流水对账”，按单号筛选。每笔列出对应编号的可用和冻结变动。上述退款路径完成后，两位同学合计 <b>188 + 0 + 112 = 300 分</b>。总账差额为零，冻结额等于未结单金额。</p>
+<h2>下不了单，先看这三点</h2>
+<p>跑腿费填正整数，最多取可用余额、今日剩余额度和单笔上限中的最小值。小岚可在“限额设置”调整单笔上限（默认及最高 50 分）和每日上限（默认 100，最高 500 分）。每日上限不得低于单笔上限。</p>
+<p>每人独立累计，北京时间 0 点重算额度，跨日不解除冻结，退款不改变当日额度。快进会影响所有窗口的待接单。重新演练可停止并重启服务，旧账本将清空。</p>
+<footer>所有结算均由本机规则完成。可选云端 AI 只解释预置虚构样例，不参与任何交易和裁决。</footer>
+</main>
+</html>
