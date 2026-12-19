@@ -37,7 +37,7 @@ const fields=$$('#builder textarea'), modal=$('#modal'), body=$('#dialogBody');
 const esc = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const customerView = document.body.dataset.view==='customer';
 const address = id => '/s/'+id;
-let shop, samples=[], cloud=false, chatAPI=false, buildAPI=false, busy=false, dirty=false, timer, selected, chatPending=false;
+let shop, samples=[], cloud=false, busy=false, dirty=false, timer, selected, chatPending=false;
 const assistantName='Qwen 3.8 Flash';
 const chats = new Map();
 const access=connectAccess({customerView,current:()=>shop,api,notify,paused,apply(open){
@@ -69,30 +69,21 @@ function paused(expired=false){
 const lines = () => fields.map(t=>t.value.trim());
 const same = (a,b) => a.every((v,i)=>v===b[i]);
 
-function modeData(enabled){
-  return enabled?{mode:'api',fictional:true}:{mode:'local'};
+function modelConsent() {
+  if (!cloud) return false;
+  return window.confirm('确认店铺资料和本次输入仅为虚构、非敏感内容，允许比赛模型处理（可能计费）。');
 }
 function modeDialog(){
-  show('生成与问答模式',`
-    <p class="sub">${chatAPI?'小店助手使用 API':'智能问答未启用，可直接预订'}${customerView?'':buildAPI?'，建店使用 API':'，建店使用本机规则'}。打开页面不会请求模型。</p>
-    <div class="check-block"><h3>小店助手 · ${assistantName}</h3>
-    <p>仅可读取当前店铺。提问时发送本次问题、店铺介绍、商品和标价、出摊安排及已确认的店铺画像。助手不能改价、改店或读取其他店铺。</p>
-    <p>追问时会带上刚刚讨论的话题、商品和已举例次数，不发送聊天原文、问卷草稿或店面图。助手可以举例和推荐，标价按本店登记回答。</p>
-    ${customerView?'':'<h3>建店 · Qwen4 Max</h3><p>生成店铺时仅发送三句话。</p>'}
-    </div>
-    <p class="hint">${cloud?'调用可能消耗比赛额度。请确认店铺资料和问题均为虚构内容。选择仅在本页有效。':'请重新双击启动，输入自己的 API Key 后再试。'}</p>
-    <div class="actions"><button class="btn" data-action="offline">关闭云端问答</button><button class="btn primary" data-action="online" ${cloud?'':'disabled'}>${customerView?'使用 API':'建店和问答用 API'}</button></div>`);
+  show('模型服务',`
+    <p class="sub">${cloud?'建店与智能问答默认使用比赛模型。':'模型授权尚未配置；生成店铺与智能问答暂不可用。'}</p>
+    <p><b>小店助手 · ${assistantName}</b> 仅可读取本店公开信息，商品标价和订单保持本机核对。</p>
+    ${customerView?'':'<p><b>建店 · Qwen4 Max</b> 仅发送生成店铺所需的虚构三句话。</p>'}
+    <p>请使用虚构资料。打开页面不会请求模型。生成失败时草稿保留，可重试。</p>
+    <div class="actions"><button class="btn" data-action="close">知道了</button></div>`);
 }
-function setMode(assistant, builder=assistant) {
-  chatAPI=Boolean(assistant&&cloud);
-  buildAPI=Boolean(builder&&cloud&&!customerView);
-  $('#mode').innerHTML=(chatAPI?(customerView||buildAPI?'API 模式':'助手 API'):cloud?'启用助手':'AI 待配置')+icon('down');
-  if(hosted){
-    $('#mode').innerHTML='受邀试用'+icon('down');
-    $('#mode').setAttribute('aria-label','查看受邀试用说明');
-    $('footer span').textContent='虚构资料 · 仅限本商户授权账号';
-  }
-  modal.close();
+function updateModelStatus() {
+  $('#mode').innerHTML=(cloud?'AI 模型':'AI 待配置')+icon('down');
+  if(hosted) $('footer span').textContent='虚构资料 · 仅限本商户授权账号';
 }
 function sourceLabel(data) {
   if(data.engine==='api')return (data.model==='qwen3.8-flash'?assistantName:data.model==='qwen4-max'?'Qwen4 Max':'SAIG API')+' · 本机已核对';
@@ -139,7 +130,7 @@ const price = p=>p.price?`<strong><small>¥</small>${esc(p.price)}</strong>${p.u
 function renderStore(s, target) {
   target.innerHTML = `${(s.engine==='api'&&customerView)?'<p class="engine-info">'+esc(sourceLabel(s))+'</p>':''}<div class="store-banner">${banner(s)}
     <div class="banner-tools">
-     ${s.cover?'<span class="ai-label">AI 生成</span>':''}
+     ${s.cover?'<span class="ai-label">AI 生成</span>':'<span class="ai-label">预设插画</span>'}
      ${customerView?'':`<button class="change-cover" data-action="coverDialog" aria-label="换店面图" title="换店面图">${icon('photo')}<span>换店面图</span></button>`}
     </div></div>
     <div class="details">
@@ -242,7 +233,7 @@ function update() {
     t.style.height=Math.min(t.scrollHeight+2,156)+'px';
   });
   dirty=!same(lines(),shop.lines);
-  $('#sync').textContent=dirty?'待重新生成':shop.id.startsWith('sample-')?'虚构样例':shop.engine==='api'?'Qwen4 Max':'本机已生成';
+  $('#sync').textContent=dirty?'待重新生成':shop.id.startsWith('sample-')?'已有虚构样例 · 新店需生成':shop.engine==='api'?'Qwen4 Max':'本机已生成';
   $('#sync').title=sourceLabel(shop);
   $('#mode').disabled=busy;
   $('#sync').classList.toggle('dirty',dirty);
@@ -252,7 +243,7 @@ function update() {
   $('#preview').classList.toggle('stale',dirty);
   interview.button(shop,lines(),busy);
   $('.generate').disabled=busy;
-  $('.generate').innerHTML=icon('spark')+(busy?(buildAPI?'Qwen4 Max 正在生成…':'正在生成…'):'生成店铺页');
+  $('.generate').innerHTML=icon('spark')+(busy?'Qwen4 Max 正在生成…':'用 Qwen 生成店铺页');
 }
 function load(s,keepDraft=false) {
   if(!keepDraft)interview.reset();
@@ -308,11 +299,14 @@ async function generate(confirmed){
   if(!confirmed&&(interview.changed(draft)||(sameStore&&dirty&&shop.topics?.length))){
     return startInterview(true);
   }
+  if(!cloud){fail('模型授权尚未配置，请配置服务端 API Key 后重试。');return;}
+  if(!modelConsent())return;
   busy=true;update();
   try{
     const coverData=sameStore?{cover:shop.cover,focus:shop.focus}:{};
     const profile=confirmed??(sameStore?shop.profile:{});
-    const result=await api('shops',{lines:draft,profile,source:shop.id,...modeData(buildAPI),...coverData});
+    const result=await api('shops',{lines:draft,profile,source:shop.id,mode:'api',fictional:true,...coverData});
+    if(result.engine!=='api'||result.model!=='qwen4-max')throw Error('模型未返回有效店铺，请重试。');
     if(!same(draft,lines()))return;
     load(result);
     history.replaceState(null,'','/?edit='+result.id);
@@ -343,7 +337,7 @@ function guide(){
     <h3>01　用三句话介绍小店</h3>
     <p>第一句写“我是小满，我的店叫半日咖啡，卖咖啡和面包”。第二句写“冰美式 16 元/杯，黄油可颂 12 元/个”。第三句写“我在市集 07 号摊，周末 10:00–18:00 出摊”。</p>
     <h3>02　生成并核对商品</h3>
-    <p>支持 1 至 8 件商品，逗号分隔。没有报价只写品名。“各种高达模型”会先拆成模型1、模型2两张占位卡，点“填写款式”可修改。点击“生成店铺页”，再点“核对信息”。修改后请重新生成。信息来自原文，插画为 AI 生成示意图。</p>
+    <p>支持 1 至 8 件商品，逗号分隔。没有报价只写品名。“各种高达模型”会先拆成模型1、模型2两张占位卡，点“填写款式”可修改。点击“用 Qwen 生成店铺页”，模型核对通过后再点“核对信息”。修改后重新生成。默认图为预设模板插画；另行请求图片模型生成新图。</p>
     ${productModel?'<p>开启“实时配图”后，第二句停顿时用 qwen-image-3.0-pro 为缺图的虚构商品逐件配图，每张可能消耗比赛额度。点开“新图待确认”的商品核对后应用。改价、调序复用已生成的图。</p>':localArt?'<p>当前为离线演示，点击商品可手动在本机绘图。Qwen 实时配图需启动时输入授权。</p>':''}
     <p>点横幅的“换店面图”可以用图片 API 生成一张示意图，确认应用后顾客页会同步更新。仅适用于虚构场景，单独消耗图片额度。</p>
     <h3>03　深度了解（选填）</h3>
@@ -356,7 +350,7 @@ function guide(){
     <h3>06　顾客访问与分享</h3>
     <p>在“店铺预览”上方切换“顾客访问”。关闭后，当前链接及二维码暂停访问，已打开的店铺会自动显示暂停页。重新开放可继续用原链接。休息时间只限制取货，不影响逛店。</p>
     <p>${hosted?'二维码和链接仅供本商户授权顾客访问。店铺保留最多 200 个版本，满额后停止新建。':'二维码和链接仅限本机访问，手机扫码无法访问这台电脑。自建店铺保存在服务内存中，只保留最近 200 份，重启失效。'}请使用虚构资料，不填写真实隐私。</p>
-    <p class="hint">${hosted?'当前仅开放离线规则，试用资料按商户保存。':cloud?'默认按原文建店。确认资料为虚构后，可在右上角开启云端问答。请只使用虚构资料和问题。':'可直接建店、预订。云端问答请先配置授权。'}</p>
+    <p class="hint">${cloud?'建店、智能问答使用比赛模型，请只使用虚构资料。':'模型授权未配置，建店与问答暂不可用。'}</p>
   </div>`);
 }
 function share() {
@@ -424,17 +418,19 @@ function chat(){
 async function ask(question) {
   if(!question || chatPending)return;
   if(!modal.open||!$('#messages'))chat();
-  chatPending=true;
   const form=$('#askForm');
+  if(!cloud){$('#chatNotice').textContent='模型授权尚未配置，请配置服务端 API Key 后重试。';return;}
+  if(!modelConsent())return;
+  chatPending=true;
   form.querySelector('button').disabled=true;
   $('#chatNotice').textContent='';
-  form.querySelector('input').placeholder=chatAPI?'正在想怎么回答…':'正在查询…';
+  form.querySelector('input').placeholder='正在想怎么回答…';
   const id=shop.id, log=chatLog();
   const previous=log[log.length-1]?.choices?log[log.length-2]?.text:undefined;
   const focus=log[log.length-1]?.focus;
   $('#question').value=''; log.push({text:question,user:true});messages();
   try{
-    const result=await api(!customerView&&!shop.open?'studio/ask':'ask',{id,question,previous,focus,...modeData(chatAPI),readShop:chatAPI});
+    const result=await api(!customerView&&!shop.open?'studio/ask':'ask',{id,question,previous,focus,mode:'api',fictional:true,readShop:true});
     if(!customerView&&(result.orderDraft||result.orders)){
       log.push({text:'顾客可在店铺页提交或查看自己的预订。你可以在后台的“预订订单”中处理订单。'});
     }else log.push(result);
@@ -463,7 +459,7 @@ function coverDialog(){
   const candidate=draft.cover||shop.cover;
   show('更换店面图',`
     <div id="coverSample">${banner({...shop,cover:candidate,focus:draft.focus})}</div>
-    <p class="row caption"><span>${draft.cover?'新图预览 · 尚未应用':shop.cover?'当前店面图 · AI 生成':'当前店面图 · 本机插画'}</span>
+    <p class="row caption"><span>${draft.cover?'新图预览 · 尚未应用':shop.cover?'当前店面图 · AI 生成':'当前店面图 · 预设插画'}</span>
     ${candidate?`<a href="/api/images/${candidate}" download="AI生成-店面图" class="text-btn">${icon('download')}下载原图</a>`:''}</p>
     ${candidate?`<label class="slider">上下取景<input type="range" min="0" max="100" value="${draft.focus}" id="crop"></label>`:''}
     <label class="cover-label">画面描述<textarea id="subject" maxlength="100" rows="2" ${draft.pending?'disabled':''}>${esc(draft.subject)}</textarea></label>
@@ -520,7 +516,7 @@ async function applyImage(reset=false){
     if(shop.id!==id||dirty||!modal.open||!$('#coverSample'))return;
     modal.close();imageDrafts.delete(id);
     load(result,true);history.replaceState(null,'','/?edit='+result.id);
-    notify(reset?'已恢复本机插画':'已换图，请使用新的分享码');
+    notify(reset?'已恢复预设插画':'已换图，请使用新的分享码');
   } catch(e){if($('.image-note'))$('.image-note').textContent=e.message}
 }
 function editVariants(){
@@ -530,7 +526,7 @@ function editVariants(){
     ${rows}<p class="sub">不需要的款式可清空名称。更多款式可以在第二句话里用逗号分开。</p>
     <p class="image-note" role="alert"></p>
     <div class="actions"><button class="btn" data-action="close">取消</button>
-    <button class="btn primary" data-action="saveVariants">${buildAPI?'确认并用 API 生成':'确认并生成'}</button></div>`);
+    <button class="btn primary" data-action="saveVariants">确认并用模型生成</button></div>`);
 }
 function saveVariants(){
   const entries=[];
@@ -784,7 +780,7 @@ function productDetail(i){
     const draft=editable&&productDrafts.get(shop.id+':'+i);
     const preview=draft?{...shop,productPictures:{[i]:draft.image}}:shop;
     show(p.name,`<div class="detail-view" data-product="${i}">${picture(preview,i)}<div class="price">${price(p)}</div>
-    <p class="sub">${draft?'预览中，顾客页尚未更新':p.placeholder?'占位编号，具体款式待确认':'本店登记的商品'} · AI 插画仅作示意</p>
+    <p class="sub">${draft?'预览中，顾客页尚未更新':p.placeholder?'占位编号，具体款式待确认':'本店登记的商品'} · ${draft||shop.productPictures?.[i]?'AI 生成示意图':'预设商品插画'}</p>
     ${customerView?'':`<p>摊主原文</p><p class="sub">${esc(shop.lines[1])}</p>`}
     ${editable?drawingTools(i,draft):''}
     ${p.placeholder&&!customerView&&!busy&&!dirty?'<button class="btn" data-action="editVariants">填写款式和价格</button>':''}
@@ -813,7 +809,7 @@ const actions = {
   empty(){modal.close();interview.reset();resetSketches();fields.forEach(t=>t.value='');$('#error').hidden=true;update();fields[0].focus()},
   correct(){modal.close();fields[0].focus()},
   load(btn){choose(btn.dataset.id)},replace,
-  mode:modeDialog, offline(){setMode(false)}, online(){setMode(true)},
+  mode:modeDialog,
   async copy(btn){
     const input=$('.copy-line input');
     try{await navigator.clipboard.writeText(input.value);btn.textContent='已复制'}
@@ -829,7 +825,7 @@ document.addEventListener('click',e=>{
 async function init(){
   if(customerView){
     shop=await api('shops/'+location.pathname.split('/').pop());
-    hosted=!!shop.hosted;cloud=shop.cloud;setMode(false,false);
+    hosted=!!shop.hosted;cloud=shop.cloud;updateModelStatus();
     document.title=shop.name+' · 街角市集';
     $('#customer').hidden=false;
     renderStore(shop,$('#customerStore'));
@@ -841,7 +837,7 @@ async function init(){
     const data=await api('samples');
     hosted=!!data.hosted;samples=data.shops; cloud=data.cloud;imageConfigured=data.images;localArt=Boolean(data.localArt);liveArt=Boolean(data.liveArt);
     productModel=data.productModel==='qwen-image-3.0-pro'?data.productModel:'';
-    setMode(false,false);
+    updateModelStatus();
     $('#nav').hidden=false;
     page();load(samples[0]);
     const id=new URLSearchParams(location.search).get('edit');

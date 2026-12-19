@@ -28,7 +28,7 @@ def key():
 
 
 def enabled():
-    flag = os.getenv("SAIG_ENABLE_CLOUD", os.getenv("SAIG_CLOUD_ENABLED", "0"))
+    flag = os.getenv("SAIG_ENABLE_CLOUD", os.getenv("SAIG_CLOUD_ENABLED", "1"))
     return flag == "1" and bool(key())
 
 
@@ -181,21 +181,22 @@ def resolve(shop, body, question=None):
     if OUT_OF_SCOPE.search(re.sub(r"\s", "", unicodedata.normalize("NFKC", question))):
         return dict(engine="local", known=False, source="只读本店",
                     text="我能帮你了解本店、选商品和想搭配，不能修改内容或访问其他店铺。")
-    if body.get("mode") != "api" or not enabled():
-        raise ValueError("智能问答需要云端授权。请重启并输入 API Key，再启用助手。仍可直接预订商品。")
-    if body.get("readShop") is not True or body.get("fictional") is not True:
+    if not enabled():
+        raise ValueError("智能问答需要模型授权，请配置服务端 API Key 后重试。")
+    if body.get("mode", "api") != "api" or body.get("readShop") is not True or body.get("fictional") is not True:
         raise ValueError("请确认仅发送虚构的店铺资料和问题。")
     context = public_shop(shop)
-    turn = Turn(shop, body, question, followup(shop, body.get("previous"), question) or local)
-    direct = turn.price()
+    continued = followup(shop, body.get("previous"), question)
+    turn = Turn(shop, body, question, continued or local)
+    direct = continued or turn.price() or (local if local.get("choices") else None)
     if direct:
         return turn.finish({**direct, "engine": "local"})
     return turn.finish(resolve_request(shop, body, question, local, context, turn))
 
 
 def resolve_request(shop, body, question, local, context, turn):
-    if body.get("mode") != "api":
-        return {**local, "engine": "local"}
+    if body.get("mode", "api") != "api":
+        raise ValueError("生成店铺需要模型，不能使用本机规则替代。")
     reason = None
     data = "\n".join(shop["lines"]) + "\n" + (question or "")
     if context is not None:

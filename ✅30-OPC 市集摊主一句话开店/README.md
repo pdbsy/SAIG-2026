@@ -4,7 +4,7 @@
 
 [快速启动](#start) · [操作示例](#walk) · [依赖与模型](#deps) · [API 配置](#cloud) · [架构与接口](#design) · [数据与边界](#privacy) · [验收与排错](#test) · [停止与清理](#stop)
 
-> 无需密钥即可建店、预订、导出备货表和二维码。智能问答与云端作图需要下载者自己的相应授权。
+> 打开店铺页展示已有虚构样例；点击「用 Qwen 生成店铺页」创建新店必须成功调用比赛 Qwen4-Max。智能问答需模型授权。静态样例、预订、备货表、二维码为已有资料和确定性操作。预设模板插画仅作占位；点击生成新图才调用图片模型。
 
 ## 使用场景与设计
 
@@ -18,7 +18,7 @@
 ## Quick Start 快速启动
 
 1. 完整解压 `✅30-Market-Shop-Builder.zip` 到可写目录。在 GitHub 整仓下载中，进入 `30-OPC 市集摊主一句话开店` 或完成标记版 `✅30-OPC 市集摊主一句话开店`，以包含 [launcher.py](launcher.py) 的目录为准。不要直接双击 HTML。
-2. 安装 [Python 3.11 或更高版本](https://www.python.org/downloads/)，打开下列对应脚本。如需云端，在终端的隐藏提示中输入自己的 API Key。直接回车跳过，输入时没有字符回显。
+2. 安装 [Python 3.11 或更高版本](https://www.python.org/downloads/)，打开下列对应脚本。云端操作使用服务端环境中的 `SAIG30_API_KEY`，未设置时使用 `SAIG_API_KEY`。缺少授权时仍可进入页面，模型操作会提示配置后重试。
 3. 保持终端打开。服务只监听本机，逐页检查成功后打开浏览器。端口冲突会自动改用空闲端口，以终端实际地址为准。
 
 | 页面 | 默认地址 |
@@ -50,7 +50,7 @@ chmod +x Start.command
 
 ```sh
 python3 -B -X utf8 launcher.py --check
-python3 -B -X utf8 launcher.py --offline --no-browser --port 8730
+python3 -B -X utf8 launcher.py --no-browser --port 8730
 ```
 
 <a id="walk"></a>
@@ -91,7 +91,7 @@ python3 -B -X utf8 launcher.py --offline --no-browser --port 8730
 | AF Crayon Hand | 0.5 | 是 | 界面手写字体 | [随包提供](static/AF-Crayon-NOTICE.txt) | 否 | OFL | 否 | 缺文件时请重新解压 |
 | Python 第三方库、JS 第三方包 | 基础版无 | 否 | 标准库与原生 JS | 无需 pip 或前端构建 | 否 | 否 | 否 | 无影响 |
 | Node.js、npm、Playwright | 仅开发测试 | 否 | 可选浏览器自动化 | [Node.js LTS](https://nodejs.org/) 自带 npm，另装 [Playwright](https://playwright.dev/) | 安装时 | 否 | 否 | 不影响网页 |
-| 云端文本模型 | 见下表 | 否 | 按需推理 | [比赛网关](https://llm.markyin.com/v1) 自备授权 | 是 | 是 | 可能 | 仅限本地功能 |
+| 云端文本模型 | 见下表 | 建店与自由问答必需 | 生成与核对 | [比赛网关](https://llm.markyin.com/v1) 自备授权 | 是 | 是 | 可能 | 仅限本地功能 |
 | 图片生成 API | 见下表 | 否 | 成品配图 | 同上 | 是 | 是 | 可能 | 仍可用预设图 |
 | 视觉识别、图片编辑 API | 不适用 | 否 | 未使用 | 无需配置 | 否 | 否 | 否 | 无影响 |
 | 地图 API、定位、摄像头 | 不适用 | 否 | 未使用 | 无需授权 | 否 | 否 | 否 | 无影响 |
@@ -101,9 +101,9 @@ python3 -B -X utf8 launcher.py --offline --no-browser --port 8730
 | Z-Image Turbo 4-bit | MFLUX 0.24.0 | 否 | 本机绘图 | [模型](https://huggingface.co/filipstrand/Z-Image-Turbo-mflux-4bit) 与 [MFLUX](https://pypi.org/project/mflux/0.24.0/) | 下载时 | 见许可 | 本机资源 | 可选预设图 |
 | CUDA、MPS | 不适用 | 否 | 无需单独后端 | 无需配置 | 否 | 否 | 否 | 无影响 |
 
-### 可选本地模型
+### 本地模型与运行环境
 
-基础包不包含权重和虚拟环境。来源、版本、SHA-256 与许可见 [公共模型库](https://github.com/pdbsy/SAIG-2026/tree/main/model)。下载后按清单核验。若用整仓恢复工具，可在单独副本中使用普通的 `30-OPC 市集摊主一句话开店` 目录名完成恢复，再复制已核验的文件到以下路径。不要只复制指向其他电脑的符号链接。启动检查仅判断资源就绪条件，速度和内存占用随设备而变。
+基础包不包含权重和虚拟环境。来源、版本、SHA-256 与许可见 [公共模型库](https://github.com/pdbsy/SAIG-2026/tree/main/model)。下载后按清单核验。在完整仓库根目录运行 `python3 model/restore.py 30` 即可按题关联权重，保留带 ✅ 的原目录名。不要只复制指向其他电脑的符号链接。启动检查仅判断资源就绪条件，速度和内存占用随设备而变。
 
 绘图使用 Python 3.12 独立环境。权重约 5.91 GB，另留运行库、临时空间与统一内存。将已核验的模型目录放在 `.image-models/z-image-turbo/`，包括恢复工具产生的 `.verified`。
 
@@ -115,9 +115,9 @@ python3.12 -m venv .image-env
 <a id="cloud"></a>
 ## API 配置与第三方服务
 
-文本优先使用 `SAIG_TEXT_API_KEY`，图片优先使用 `SAIG_IMAGE_API_KEY`，各自未提供时使用 `SAIG_API_KEY`。启动器设置 `SAIG_ENABLE_CLOUD`。在右上角查看发送内容，仅在确认店铺及问题均为虚构时开启 API 模式。单独的图片操作也需核对提示。
+文本优先使用 `SAIG_TEXT_API_KEY`，图片优先使用 `SAIG30_IMAGE_API_KEY` 或 `SAIG_IMAGE_API_KEY`，各自未提供时使用 `SAIG30_API_KEY` 或通用 `SAIG_API_KEY`。无需切换模式。建店、问答发送前确认内容均为虚构，模型失败保留草稿。单独的图片操作也需核对提示。
 
-云端只连接固定比赛网关，密钥只从服务端环境或隐藏输入获得。启动器不写入文件。不要把密钥放到网页、命令参数、脚本或截图。自定义供应商地址不受支持。启动成功只表示本地服务就绪，具体模型权限和收费以服务方为准。
+云端只连接固定比赛网关，密钥只从服务端环境获得。启动器不写入文件。不要把密钥放到网页、命令参数、脚本或截图。自定义供应商地址不受支持。启动成功只表示本地服务就绪，具体模型权限和收费以服务方为准。
 
 | 用途 | 接口 | 条件与调用量 |
 |---|---|---|

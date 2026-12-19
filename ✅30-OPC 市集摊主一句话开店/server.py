@@ -212,6 +212,11 @@ def product_image(body, apply=False):
     return candidate
 
 
+class ShopServer(ThreadingHTTPServer):
+    # A desktop and phone page can request scripts and artwork together.
+    request_queue_size = 32
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "Market/1"
 
@@ -450,7 +455,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="街角开店 · 本机演示")
     parser.add_argument("--port", type=int, default=8730)
     args = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
+    with ShopServer(("127.0.0.1", args.port), Handler) as server:
         print(f"街角开店  http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()
