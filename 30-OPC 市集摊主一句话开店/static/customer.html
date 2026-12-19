@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f4">
+  <title>街角市集 · 顾客店铺</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body data-view="customer">
+  <header class="top">
+    <div class="wrap top-inner">
+      <span class="brand"><img src="/icon.svg" width="39" height="39" alt="">街角市集</span>
+      <div class="top-end">
+        <button class="status" id="mode" data-action="mode" aria-label="切换本机或 API 模式">本机模拟<i data-i="down"></i></button>
+        <button data-action="guide" class="text-btn" aria-label="逛店指南"><i data-i="help"></i><span>逛店指南</span></button>
+      <saig-appearance data-saig-switch></saig-appearance></div>
+    </div>
+  </header>
+  <main class="wrap" id="content">
+    <div id="loading" role="status">正在打开店铺…</div>
+    <section id="paused" hidden aria-live="polite">
+      <div class="paused-icon"><i data-i="stall"></i></div>
+      <h1>店铺暂未开放</h1>
+      <p>摊主暂停了顾客访问。重新开放后，你可以用原链接继续逛店。</p>
+      <button class="btn primary" id="retryAccess"><i data-i="switch"></i>重新查看</button>
+      <small role="status">页面会自动更新</small>
+    </section>
+    <div id="customer" hidden>
+      <div class="row customer-head">
+        <button class="text-btn" data-order="mine"><i data-i="list"></i>我的预订</button>
+        <button class="btn primary" data-action="share"><i data-i="qr"></i>扫码分享</button>
+      </div>
+      <div id="customerStore" class="panel"></div>
+    </div>
+  </main>
+  <footer class="wrap" hidden>
+    <span><i data-i="shield"></i>本机演示 · 仅当前电脑可访问</span>
+    <span>虚构样例 · AI 生成插画仅作示意 · 问答基于本店资料</span>
+  </footer>
+  <dialog id="modal" aria-labelledby="modalTitle">
+    <div class="row modal-head">
+      <h2 id="modalTitle"></h2>
+      <button class="icon-btn" data-action="close" aria-label="关闭"><i data-i="close"></i></button>
+    </div>
+    <div id="dialogBody"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

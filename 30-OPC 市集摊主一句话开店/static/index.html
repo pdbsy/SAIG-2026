@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f4">
+  <title>街角开店 · 摊主后台</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <a class="brand" href="/" aria-label="街角开店首页"><img src="/icon.svg" width="39" height="39" alt="">街角开店</a>
+      <nav id="nav" hidden>
+        <button data-action="edit" aria-current="page"><i data-i="grid"></i>摊主后台</button>
+        <button data-action="shops"><i data-i="list"></i>我的店铺</button>
+        <button data-action="market"><i data-i="stall"></i>样例市集</button>
+      </nav>
+      <div class="top-end">
+        <button class="status" id="mode" data-action="mode" aria-label="切换本机或 API 模式">本机模拟<i data-i="down"></i></button>
+        <button data-action="guide" class="text-btn" aria-label="使用指南"><i data-i="help"></i><span>使用指南</span></button>
+      <saig-appearance data-saig-switch></saig-appearance></div>
+    </div>
+  </header>
+  <main class="wrap" id="content">
+    <div id="loading" role="status">正在打开店铺…</div>
+    <div id="studio" hidden>
+      <div class="intro row">
+        <div>
+          <h1>三句话，开家小店</h1>
+          <p>写下店名、商品和出摊安排，生成店铺页与问答助手。</p>
+        </div>
+        <div class="actions">
+          <button class="btn" data-action="open"><i data-i="external"></i>顾客视角</button>
+          <button class="btn primary" data-action="share"><i data-i="qr"></i>扫码分享</button>
+        </div>
+      </div>
+      <div class="panels">
+        <form id="builder" class="panel" aria-label="开店信息" aria-describedby="error" novalidate>
+          <div class="row panel-head">
+            <h2><i data-i="edit"></i>开店信息</h2>
+            <div class="row field-actions">
+              <button class="text-btn" type="button" data-action="clear">清空</button>
+              <button class="chip" type="button" data-action="choose"><i data-i="switch"></i>换个样例<i data-i="down"></i></button>
+            </div>
+          </div>
+          <div class="fields">
+            <label><span class="row"><b><em>01</em>你的店叫什么？</b><small></small></span>
+              <textarea rows="2" maxlength="80" placeholder="例如：我是小满，我的店叫半日咖啡，卖咖啡和面包。" required></textarea></label>
+            <label><span class="row"><b><em>02</em>卖些什么，多少钱？</b><small></small></span>
+              <textarea rows="2" maxlength="180" placeholder="例如：冰美式 16 元/杯，黄油可颂 12 元/个。多件商品请用逗号分隔。" required></textarea></label>
+            <label><span class="row"><b><em>03</em>在哪儿、什么时候出摊？</b><small></small></span>
+              <textarea rows="2" maxlength="100" placeholder="例如：我在黎黄陂路市集 07 号摊，周末 10:00–18:00 出摊。" required></textarea></label>
+          </div>
+          <div class="form-end">
+            <p id="error" role="alert" hidden></p>
+            <div class="build-choices">
+              <button type="button" class="btn" id="deepen" data-action="interview"><i data-i="chat"></i>深度了解<small>10 问</small></button>
+              <button type="submit" class="btn generate"><i data-i="spark"></i>生成店铺页</button>
+            </div>
+          </div>
+        </form>
+        <section class="panel preview" id="preview" tabindex="-1" aria-label="店铺预览">
+          <div class="row panel-head">
+            <h2><i data-i="screen"></i>店铺预览</h2>
+            <div class="row preview-actions">
+              <span id="sync" role="status">虚构样例</span>
+              <button class="text-btn" data-action="check"><i data-i="list"></i>核对信息</button>
+            </div>
+          </div>
+          <div class="access-control" id="accessControl">
+            <div><b>顾客访问</b><p id="accessHint">顾客可以通过链接或二维码逛店</p></div>
+            <button type="button" id="accessSwitch" role="switch" aria-label="顾客访问" aria-describedby="accessHint" aria-checked="true">
+              <span>已开放</span><i aria-hidden="true"></i>
+            </button>
+          </div>
+          <div id="store"></div>
+        </section>
+      </div>
+    </div>
+    <div id="market" hidden>
+      <div class="intro">
+        <h1>样例市集<span class="count">5 家</span></h1>
+        <p>五位虚构摊主，五种开店方式。可以先逛店，也可以选一份样例改写。</p>
+      </div>
+      <div class="sample-grid" id="cards"></div>
+    </div>
+  </main>
+  <footer class="wrap" hidden>
+    <span><i data-i="shield"></i>本机演示 · 仅当前电脑可访问</span>
+    <span>虚构样例 · AI 生成插画仅作示意 · 问答基于本店资料</span>
+  </footer>
+  <dialog id="modal" aria-labelledby="modalTitle">
+    <div class="row modal-head">
+      <h2 id="modalTitle"></h2>
+      <button class="icon-btn" data-action="close" aria-label="关闭"><i data-i="close"></i></button>
+    </div>
+    <div id="dialogBody"></div>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
