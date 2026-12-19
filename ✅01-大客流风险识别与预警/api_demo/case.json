@@ -1,0 +1,19 @@
+{
+  "prompt": "逐张清点整幅画面中的行人。遮挡但仍能分辨的人也算在内。按图片顺序每张只填一个人数，不要累计。",
+  "expected": [
+    5,
+    8,
+    11,
+    8,
+    5,
+    11
+  ],
+  "sha256": [
+    "ec4efe14a3b6eb2840150b8119c3a6e9299e8e9c695cf3d051bf1d6bd27b8c66",
+    "17243a25fa5176ff3dc037736ed62d9386cbbb481656b90d137f28d10a07079b",
+    "0e75110a8ffc0ee57fbc2f3c4322ec898fc01a9ee27725c80cba327dba81bc7e",
+    "b90ce05ff9839769a304203283774cce3d17df4cbb60f3e05fad8bcb61e30367",
+    "f44084a16f994572976855af07de514f17b1d56fe86e2a21e8a7ac2fb3e71f6d",
+    "a7858e1d4aa0586c7de2535b3106bb147e2cef50562bd7c2f28e47f987690c05"
+  ]
+}
