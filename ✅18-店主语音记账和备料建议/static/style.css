@@ -515,3 +515,75 @@ dialog::backdrop{background:#182e28a6}
   html[data-saig-tone] .scores button.soft{padding:8px 6px;max-width:122px;text-wrap:balance}
   html[data-saig-tone] #more{font-size:14px}
 }
+
+@media screen {
+  html[data-saig-tone] :is(.sync,.tools,.trial,.row-actions,.tick,#check-tools label){
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap
+  }
+  html[data-saig-tone] .sync{margin:-12px 0 8px;justify-content:space-between}
+  html[data-saig-tone] #revision{overflow-wrap:anywhere;flex:1}
+  html[data-saig-tone] :is(.trial,.tick,#check-tools label){
+    min-height:44px;cursor:pointer;line-height:20px;font-size:14px;gap:6px
+  }
+  html[data-saig-tone] :is(.trial,.tick,#check-tools) input[type="checkbox"]{
+    width:18px;height:18px;margin:0;accent-color:var(--af-primary)
+  }
+  html[data-saig-tone] .record-filters{
+    display:grid;grid-template-columns:minmax(125px,1fr) auto auto auto;gap:8px;margin:12px 0
+  }
+  html[data-saig-tone] .record-filters :is(input,select){
+    min-width:0;min-height:44px;max-width:100%;border-radius:6px;padding:8px;
+    color:var(--af-text);background:var(--af-surface);border:1px solid var(--af-border-control)
+  }
+  html[data-saig-tone] #report-total{
+    font-size:16px;line-height:26px;margin:12px 0;padding:10px 12px;
+    color:var(--af-text);background:var(--af-surface-subtle);overflow-wrap:anywhere
+  }
+  html[data-saig-tone] #check-tools{
+    margin-top:12px;justify-content:space-between;border-top:1px solid var(--af-border);padding:12px 0
+  }
+  html[data-saig-tone] #selected{overflow-wrap:anywhere}
+  html[data-saig-tone] #pages{justify-content:center;margin-top:12px}
+  html[data-saig-tone] .record .name{overflow-wrap:anywhere}
+  html[data-saig-tone] .record time small{display:block;font-size:14px;overflow-wrap:anywhere;white-space:normal}
+  html[data-saig-tone] #duplicate-note{white-space:pre-line;overflow-wrap:anywhere}
+  html[data-saig-tone] .record:has(:checked){background:var(--af-selected)}
+  html[data-saig-tone] .row-actions{justify-content:flex-end;gap:4px}
+  html[data-saig-tone] .tick{margin-right:8px}
+  html[data-saig-tone] #report-tools:not([hidden])~#rows .row-actions{min-width:190px}
+  #report-sheet{display:none}
+}
+@media screen and (max-width:790px) {
+  html[data-saig-tone] .sync{margin:0 0 8px}
+  html[data-saig-tone] .record-filters{grid-template-columns:1fr 1fr}
+  html[data-saig-tone] #search{grid-column:1/-1}
+  html[data-saig-tone] #clear-filter{grid-column:1/-1;justify-self:end}
+  html[data-saig-tone] #check-tools #selected:not(:empty){order:1;width:100%}
+}
+@media screen and (max-width:640px){
+  html[data-saig-tone] .bars time{white-space:nowrap}
+  html[data-saig-tone] .record .row-actions{grid-row:2;grid-column:3/5}
+  html[data-saig-tone] .record:has(time small) time{grid-column:1/-1;white-space:normal}
+  html[data-saig-tone] .record:has(time small) .row-actions{grid-area:3/1/4/-1}
+  html[data-saig-tone] .record time small{display:inline;margin-left:8px}
+  html[data-saig-tone] #report-tools:not([hidden])~#rows .record .row-actions{
+    grid-area:3/1/4/-1;justify-content:flex-end;min-width:0
+  }
+  html[data-saig-tone] #report-tools:not([hidden])~#rows .record .row-actions>:first-child{margin-right:auto}
+  html[data-saig-tone] .record .detail{overflow-wrap:anywhere}
+}
+@media screen and (max-width:400px){
+  html[data-saig-tone] .bars time span{display:none}
+}
+@media print {
+  body.printing-ledger{margin:0;background:white;color:black;font:10pt/1.4 sans-serif}
+  body.printing-ledger > :not(#report-sheet),#report-sheet:empty{display:none!important}
+  #report-sheet h1{font-size:16pt}
+  #report-sheet p{margin:6pt 0;overflow-wrap:anywhere}
+  #report-sheet table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt}
+  #report-sheet th,#report-sheet td{padding:5pt 2pt;text-align:right;border-bottom:1px solid #999;overflow-wrap:anywhere}
+  #report-sheet tr{break-inside:avoid}
+  #report-sheet tr>:is(:first-child,:nth-child(3)){text-align:left;width:14%}
+  #report-sheet tr>:is(:nth-child(2),:nth-child(5)){width:6%}
+  #report-sheet tr>:last-child{width:14%;font-size:8pt}
+}

@@ -353,38 +353,53 @@ def totals(entries):
             "cups": sold["豆浆"], "bowls": sold["鱼籽炸酱面"], "count": len(entries)}
 
 
-def forecast(days, field, weather):
+def forecast(days, field, weather, scenario=None):
     covered = [d[field] for d in days if d[field] > 0]
+    # Trial only. A missing day may be a closure, so never infer zero from silence.
+    status = scenario.get(field) if scenario else None
+    if status == "zero" and days[-1][field] == 0:
+        covered.append(0)
+    elif status != "sold_out" or not days[-1][field]:
+        status = None
     sold = sum(covered)
     avg = Decimal(sold) / len(covered) if covered else Decimal(0)
     factor = Decimal("0.8") if weather == "rain" else Decimal(1)
     portions = int((avg * factor).to_integral_value(rounding=ROUND_CEILING))
     return {"average": round(float(avg), 2), "sold": sold, "covered": len(covered),
             "factor": float(factor), "portions": portions, field: portions, "grams": portions * (40 if field == "cups" else 150),
-            "sauce": portions * 25 if field == "bowls" else 0, "weather": weather}
+            "sauce": portions * 25 if field == "bowls" else 0, "weather": weather,
+            "scenario": status}
 
 
-def summarize(book, day, weather):
+def summarize(book, day, weather, scenario=None):
     day = date_value(day)
     if weather not in ("sunny", "rain", "unknown"):
         raise EntryError("请选择有效的天气。")
+    if scenario is not None and (not isinstance(scenario, dict) or
+            any(k not in ("cups", "bowls") or v not in ("zero", "sold_out") for k, v in scenario.items())):
+        raise EntryError("请选择所选日期的实际销售情况。")
     week_start = day - timedelta(days=day.weekday())
     start30 = day - timedelta(days=29)
+    first, last = start30.isoformat(), day.isoformat()
     groups = {}
     for entry in book:
-        groups.setdefault(entry["day"], []).append(entry)
+        if first <= entry["day"] <= last:
+            groups.setdefault(entry["day"], []).append(entry)
     days = []
     for i in range(30):
         key = (start30 + timedelta(days=i)).isoformat()
         days.append(dict(totals(groups.get(key, [])), day=key))
 
     def period(start):
-        entries = [e for e in book if start.isoformat() <= e["day"] <= day.isoformat()]
-        return dict(totals(entries), start=start.isoformat(), end=day.isoformat())
+        # Fold the already checked daily totals. Older history is irrelevant to both periods.
+        daily = days[(start - start30).days:]
+        sums = {key: sum(d[key] for d in daily) for key in ("income", "expense", "net", "cups", "bowls", "count")}
+        return dict(sums, start=start.isoformat(), end=last)
 
     return {"day": days[-1], "week": period(week_start), "month": period(start30),
             "days": days, "recent": days[-7:], "tomorrow": (day + timedelta(days=1)).isoformat(),
-            "prep": forecast(days[-7:], "cups", weather), "noodles": forecast(days[-7:], "bowls", weather)}
+            "prep": forecast(days[-7:], "cups", weather, scenario),
+            "noodles": forecast(days[-7:], "bowls", weather, scenario)}
 
 
 def judge(case, transcript):

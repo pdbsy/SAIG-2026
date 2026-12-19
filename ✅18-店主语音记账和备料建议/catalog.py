@@ -18,7 +18,7 @@ def item(name, kind, unit, price):
 
 def seeds():
     rows = []
-    for kind, filename in (("menu", "菜单.csv"), ("stock", "备货单.csv")):
+    for kind, filename in (("menu", "menu.csv"), ("stock", "stock.csv")):
         with (Path(__file__).parent / "00" / filename).open(encoding="utf-8-sig", newline="") as f:
             for r in csv.DictReader(f):
                 row = item(r["品名"], kind, r["单位"], cents(Decimal(r["参考单价（元）"])))

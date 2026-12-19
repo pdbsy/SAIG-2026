@@ -25,10 +25,10 @@
    <button data-tab="home"><svg><use href="#mic"/></svg>记一笔</button>
    <button data-tab="catalog"><svg><use href="#book"/></svg>菜单与备货</button>
    <button data-tab="reports"><svg><use href="#book"/></svg>账本报表</button>
-   <button data-tab="tests"><svg><use href="#audio"/></svg>十句试读</button>
+   <button data-tab="tests" data-local><svg><use href="#audio"/></svg>十句试读</button>
   </nav>
   <a class="guide" href="/guide" target="_blank" rel="noopener">使用说明</a>
-  <button id="account-button" aria-label="切换或退出账本"><svg><use href="#user"/></svg><span id="account-name">我的账本</span>⌄</button>
+  <button id="account-button" data-local aria-label="切换或退出账本"><svg><use href="#user"/></svg><span id="account-name">我的账本</span>⌄</button>
  <saig-appearance data-saig-switch></saig-appearance></div>
 </header>
 <main id="workspace" hidden>
@@ -41,12 +41,14 @@
    <button id="next" aria-label="后一天">›</button>
   </div>
  </div>
+ <div class="sync"><span class="hint" id="revision"></span><button id="reload" class="plain">刷新账本</button></div>
+ <p class="feedback" id="sync-note" role="status"></p>
  <section id="home" hidden>
   <div class="stats" id="stats"></div>
   <div class="grid">
    <article id="capture" class="card">
-    <div class="row"><h2><span class="folio" aria-hidden="true">01</span>语音记账</h2><span class="hint" id="voice-state">本机处理</span></div>
-    <div class="voice-area">
+    <div class="row"><h2><span class="folio" aria-hidden="true">01</span><span id="entry-title">语音记账</span></h2><span class="hint" id="voice-state">本机处理</span></div>
+    <div class="voice-area" data-local>
       <button id="speech" class="microphone" aria-label="开始语音记账"><svg><use href="#mic"/></svg></button>
       <div><b id="mic-text">点一下，说出今天的买卖</b><p id="mic-help">再点结束，单次最长 20 秒</p></div>
       <button id="file-btn" class="plain">选录音</button>
@@ -54,8 +56,8 @@
     </div>
     <p id="voice-tip" role="status" class="feedback"></p>
     <div id="editing" class="edit" hidden>正在更正原流水<button id="cancel-edit" class="plain">取消更正</button></div>
-    <label class="input-wrap"><span>口述转写或手动输入</span><textarea aria-label="口述转写或手动输入" id="text" maxlength="220" rows="3" placeholder="例如，卖了三碗炸酱面，每碗十五块，又进了两斤面条，每斤四块。"></textarea></label>
-    <div class="examples">
+    <label class="input-wrap"><span id="entry-label">口述转写或手动输入</span><textarea aria-labelledby="entry-label" id="text" autocomplete="off" maxlength="220" rows="3" placeholder="例如，卖了三碗炸酱面，每碗十五块，又进了两斤面条，每斤四块。"></textarea></label>
+    <div class="examples" data-local>
      <span>试一试</span>
      <button id="multi">一销一进</button><button id="correction">说错改口</button><button id="boundary">金额不清</button><button id="novel">遇到新品</button>
     </div>
@@ -85,6 +87,7 @@
      <p id="model-source" class="source"></p>
      <p id="chosen"></p>
      <div id="pending"></div>
+     <p class="feedback error" role="alert" id="duplicate-note"></p>
      <button id="commit" class="primary wide">确认入账</button>
     </div>
    </article>
@@ -121,8 +124,9 @@
     </div>
     <div class="row"><h3>近 7 天销量</h3><span id="coverage" class="hint"></span></div>
     <div id="bars" class="bars"></div>
+    <label class="trial"><input type="checkbox" id="scenario"><span id="scenario-label"></span></label>
     <p class="why" id="reason"></p>
-    <p class="note">按规则估算 · 手选模拟天气 · 缺少销量的日期不计入均值</p>
+    <p class="note">手选模拟天气，未记录日不计入均值。勾选仅用于当日试算，切换营业日后重置。</p>
     <div id="prep-model" class="model-tools" hidden>
      <button id="calc-prep" class="soft">用大模型算备料</button>
      <p id="prep-answer" class="feedback" role="status"></p>
@@ -167,8 +171,30 @@
   <div class="row"><h2 id="ledger-title" tabindex="-1">当天流水</h2><button id="more" class="plain">查看全部报表 →</button>
    <select id="filter" hidden aria-label="流水范围"><option value="day">日报明细</option><option value="week">周报明细</option><option value="month" selected>近 30 天</option><option value="all">全部流水</option></select>
   </div>
+  <div id="report-tools" hidden>
+   <div class="record-filters">
+    <input type="search" id="search" placeholder="搜索品名" aria-label="搜索流水品名" maxlength="20" autocomplete="off">
+    <select id="side" aria-label="收支方向"><option value="">全部收支</option><option value="income">销售收入</option><option value="expense">进货支出</option></select>
+    <select id="status" aria-label="核对状态"><option value="">全部状态</option><option value="open">待核对</option><option value="cleared">已核对</option></select>
+    <button class="plain" id="clear-filter">重置筛选</button>
+   </div>
+   <p class="report-total" id="report-total" aria-live="polite"></p>
+   <div class="tools">
+    <button class="soft" id="download">导出筛选结果 CSV</button><button class="plain" id="print">打印明细</button>
+   </div>
+   <div class="tools" id="check-tools">
+    <label><input type="checkbox" id="select-all">本页待核对</label>
+    <span id="selected" role="status"></span>
+    <button id="reconcile" class="primary" disabled>确认核对</button>
+   </div>
+   <p class="hint">可逐笔勾选，对照收据后确认。已核对的流水需先解除核对才能更正或撤销。</p>
+   <p class="feedback" role="status" id="check-note"></p>
+  </div>
   <p class="sub" id="record-count"></p>
   <div id="rows"></div>
+  <div id="pages" class="tools" hidden>
+   <button class="soft" id="prev-page">上一页</button><span id="page-index"></span><button class="soft" id="next-page">下一页</button>
+  </div>
  </article>
  <section id="tests" hidden>
   <article class="card">
@@ -185,7 +211,7 @@
    <div id="checks"></div>
   </article>
   <details id="cloud" class="card"><summary>可选云端样例对照</summary>
-   <p class="sub">仅用于固定的虚构样例。需要从演示中心启动云端模式，手动请求会消耗额度。结果不入账。</p>
+   <p class="sub">仅用于固定的虚构样例。需运行 launcher.py --cloud，手动请求会消耗额度。结果不入账。</p>
    <select id="cloud-case" aria-label="云端样例"></select>
    <label><input type="checkbox" id="consent"> 同意发送上方这一条内置虚构文本</label>
    <button id="cloud-run" class="soft" disabled>请求云端对照</button><p id="cloud-result" class="feedback"></p>
@@ -193,6 +219,7 @@
  </section>
  <footer><span id="privacy"></span><a href="/guide" target="_blank" rel="noopener">一页使用说明 ↗</a></footer>
 </main>
+<section id="report-sheet" aria-hidden="true"></section>
 <p id="fatal" role="alert"></p>
 <dialog id="catalog-editor" aria-labelledby="new-title">
  <form id="new-product">
