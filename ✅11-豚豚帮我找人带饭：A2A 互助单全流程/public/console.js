@@ -3,10 +3,9 @@ import {canReply,number} from './campus.js'
 const $=sel=>document.querySelector(sel)
 const tabs={
   11:['互助单','people'],12:['隐私与授权','shield'],13:['冻结与账本','log'],
-  14:['信用与刷分','shield'],15:['匹配进度','pin'],16:['豚豚日记','pen'],
-  auto:['自主接单','bolt'],todo:['待我授权','clock'],dispute:['订单争议','log'],staff:['模拟人工复核','swap']
+  14:['我的信用','shield'],15:['匹配进度','pin'],16:['豚豚日记','pen'],
+  auto:['自主接单','bolt'],todo:['待我授权','clock'],dispute:['订单争议','log']
 }
-const pending=c=>['待复核','申诉中'].includes(c.status)
 const fmt=t=>new Date(t).toLocaleString('zh-CN',{hour12:false})
 const phase={invited:'等接单',confirm:'待双确认',agreed:'待取餐',picked:'配送中',delivered:'待收货',dispute:'争议中',review:'待互评',done:'已完成',unmatched:'已解冻',refunded:'已退款',draft:'待授权',compose:'编辑中'}
 const toggle=(id,label,on)=>`<label class="tick"><input name="${id}" type="checkbox" ${on?'checked':''}>${label}</label>`
@@ -24,9 +23,9 @@ const post=async(path,headers,body)=>{
   if(!res.ok)throw Error(data.error)
   return data
 }
-export function consoleUI({account,endpoint,send,select,notify,icon,esc,avatar,refresh}){
+export function consoleUI({account,endpoint,send,select,notify,icon,esc,avatar}){
   const rail=$('#rail'),panel=$('#console'),drawer=$('#drawer')
-  let state,desk,main,orders,me,staff,token,tab,opened=new Set()
+  let state,desk,main,orders,me,tab,opened=new Set()
   const setExpanded=on=>{
     drawer.setAttribute('aria-expanded',String(on))
     rail.classList.toggle('expanded',on)
@@ -64,19 +63,19 @@ export function consoleUI({account,endpoint,send,select,notify,icon,esc,avatar,r
       o.phase==='confirm'&&!o.confirmed.includes(account))
   }
   function nav(){
-    const counts={13:desk.wallet.frozen+' 分',14:desk.cases.filter(pending).length,auto:desk.auto.enabled?'已开启':'手动',
+    const counts={13:desk.wallet.frozen+' 分',auto:desk.auto.enabled?'已开启':'手动',
       todo:pendingOrders().length,dispute:desk.disputes.filter(d=>!d.decision).length,16:desk.diaries.length,
       15:orders.filter(o=>o.requester===account&&o.phase==='invited').length}
     const path=location.pathname==='/'?'/':'/'+number(account)
     const focused=Array.from(rail.querySelectorAll('a')).indexOf(document.activeElement)
     const current=location.pathname==='/map'?null:tab
-    const item=k=>`<a href="${path}#${k}" ${current===k?'aria-current="page"':''}>${icon(tabs[k][1])}${tabs[k][0]}${counts[k]!=null?`<b class="${counts[k]&&['14','todo','dispute'].includes(k)?'urgent':''}">${k==='14'?'待处理 '+counts[k]:counts[k]}</b>`:''}</a>`
+    const item=k=>`<a href="${path}#${k}" ${current===k?'aria-current="page"':''}>${icon(tabs[k][1])}${tabs[k][0]}${counts[k]!=null?`<b class="${counts[k]&&['todo','dispute'].includes(k)?'urgent':''}">${counts[k]}</b>`:''}</a>`
     rail.innerHTML=`<div class="rail-title">${avatar(account)}<div>${me.name}的控制台<small>虚拟账号 /${number(account)}</small></div></div>
       <a class="rail-total" href="${path}#13">正在冻结<span><b>${desk.wallet.frozen}</b> 积分</span>${icon('next')}</a>
       ${['11','auto','todo','dispute'].map(item).join('')}<h4>我的互助</h4>
-      ${['12','13','14','15','16'].map(item).join('')}<h4>演示身份</h4>${item('staff')}`
+      ${['12','13','14','15','16'].map(item).join('')}`
     if(focused>=0)rail.querySelectorAll('a')[focused]?.focus({preventScroll:true})
-    drawer.innerHTML=`<span>☰　${current?tabs[tab][0]:'地图与课表'}</span><small>冻结 ${desk.wallet.frozen}　刷分待办 ${counts[14]}</small>`
+    drawer.innerHTML=`<span>☰　${current?tabs[tab][0]:'地图与课表'}</span><small>冻结 ${desk.wallet.frozen}　待授权 ${counts.todo}</small>`
     drawer.setAttribute('aria-label','控制台 · '+drawer.textContent)
   }
   function accounts(){
@@ -143,26 +142,26 @@ export function consoleUI({account,endpoint,send,select,notify,icon,esc,avatar,r
   }
   function personalRecord(r){
     return `<div class="line record"><div><b>${r.task} · ${r.role}</b><small>${fmt(r.at)} · ${r.task.startsWith('H')?'虚构历史':'本次演示'} · ${r.ok?'履约完成':'未履约'}</small></div>
-      <div>${r.ok?`收到 ${r.stars} 星 · 给出 ${r.gave} 星<small>${r.held?'涉复核，评价未计入':'评价已计入'}</small>`:'未计星'}</div></div>`
+      <div>${r.ok?`收到 ${r.stars} 星 · 给出 ${r.gave} 星<small>${r.held?'评价暂未计入':'评价已计入'}</small>`:'未计星'}</div></div>`
   }
-  function cases(rows,admin){
-    return rows.map(c=>`<details data-keep="${c.id}" ${opened.has(c.id)?'open':''}>
-      <summary>${c.rule} · <span class="case-status">${c.status}</span> <small>${c.id} · ${c.tasks.length} 单</small></summary>
-      <p>证据来自双向五星记录。参与者编号仅在本案内有效。</p>
-      ${c.rows.map(r=>`<div class="line"><div>${r.requester} → ${r.candidate} · ${r.given} / ${r.received} 星<small>${fmt(r.at)} · ${r.ok?'履约完成':'未履约'}</small></div>${!admin?recordButton(r):`<b>${r.task}</b>`}</div>`).join('')}
-      ${c.log.map(r=>`<p>${fmt(r.at)} · ${r.status} · ${r.reason}</p>`).join('')}
+  function creditResults(){
+    if(!desk.notices?.length)return ''
+    const messages={'已确认':'评价异常，本次扣除 12 分。','申诉中':'申诉已提交，处理期间暂停扣分。','已排除':'申诉已通过，本次扣分已撤销。'}
+    const notices=desk.notices.map(n=>`<details data-keep="${n.id}" ${opened.has(n.id)?'open':''}>
+      <summary>${messages[n.status]}<small>${fmt(n.at)}</small></summary>
+      <p>涉及我的订单</p><div class="buttons">${n.tasks.map(task=>recordButton({task})).join('')}</div>
       <div class="case-order" aria-live="polite"></div>
-      <div class="buttons" data-case="${c.id}" data-rev="${c.revision}">
-      ${admin&&pending(c)?'<button class="primary" data-verdict="已确认">证据相符，确认刷分</button><button class="secondary" data-verdict="已排除">核实独立履约，排除</button>':
-        !admin&&c.status==='已确认'&&!c.log.some(l=>l.status==='申诉中')?'<button class="primary" data-appeal>确有多次互助，提出申诉</button>':''}
-      </div></details>`).join('')||empty('没有相关案件。')
+      ${n.canAppeal?`<p>如果这些订单均为本人实际完成的互助，可提交一次申诉。</p>
+        <button class="primary" data-appeal="${n.id}">确有多次互助，提出申诉</button>`:''}
+      </details>`).join('')
+    return card('我的信用变动',notices)
   }
   function trust(){
     const t=desk.trust
     return sumBox([['我的信用',t.points],['履约率',(100*t.rate).toFixed(1)+'%'],['有效均星',t.average.toFixed(2)],['确认扣分',t.penalty]])+
-      `<p>仅本人可见 · 共 ${t.total} 笔互助记录，含 210 笔虚构历史单。我完成 ${t.completed} / ${t.mine} 单，其中 ${t.counted} 单评价计分。</p>
+      `<p>仅本人可见 · 我参与了 ${t.mine} 笔互助，完成 ${t.completed} 笔，其中 ${t.counted} 笔评价已计分。</p>
       <a href="/credit.html" target="_blank" rel="noopener">查看一页信用规则 ↗</a>`+
-      card('疑似刷分 · 证据与申诉',cases(desk.cases,false))+link('staff','切换模拟复核员')+
+      creditResults()+
       `<details data-keep="records" ${opened.has('records')?'open':''}><summary>我的履约记录 · ${desk.records.length} 笔</summary>${desk.records.map(personalRecord).join('')}</details>`
   }
   function matching(){
@@ -174,16 +173,9 @@ export function consoleUI({account,endpoint,send,select,notify,icon,esc,avatar,r
         r.ids.map((id,i)=>`<p>${name(id)} · ${esc(reason(o,r,id,i))}</p>`).join('')).join('')+jump(o.task,'打开本单'))).join('')||
       empty('发布互助单后，逐轮查看实际联系的人选和排序理由。'))+link(11,'去发单')+'<tuntun-rounds></tuntun-rounds>'
   }
-  function disputes(rows,admin){
-    return rows.map(d=>card(d.task+' · '+(d.decision||'待人工'),`<p>${d.reason} · 提交时${phase[d.previous]}</p>${admin?
-      `<p>合计 ${d.total} 分，冻结 ${d.fee} 分 · ${d.steps.map(k=>({confirm:'本人确认',pickup:'取餐',deliver:'报告送达',dispute:'争议',resolve:'已裁定'})[k]).join(' → ')}</p>
-        ${!d.decision?`<div class="buttons" data-order="${d.task}" data-rev="${d.rev}"><button class="primary" data-verdict="退款">裁定退款</button><button class="secondary" data-verdict="放款">裁定放款</button></div>`:''}`:
-      orders.some(o=>o.task===d.task)?jump(d.task):''}`)).join('')||empty('暂无争议。')
-  }
-  function reviewer(){
-    if(!staff)return `<p>仅用于本机虚拟演示。切换后可核对匿名案件和订单履约节点，不能读取私密资料、原话、课表或代替主人确认。</p><button class="primary" data-staff>进入模拟人工复核</button>`
-    return `<div class="lead"><b>当前角色 · 模拟人工复核员</b>${link('14','退出复核')}</div>
-      <button class="link" data-staff>刷新案件</button>`+card('争议裁定',disputes(staff.disputes,true))+card('刷分复核与申诉',cases(staff.cases,true))
+  function disputes(){
+    return desk.disputes.map(d=>card(d.task+' · '+(d.decision||'待处理'),`<p>${esc(d.reason)} · 提交时${phase[d.previous]}</p>
+      ${orders.some(o=>o.task===d.task)?jump(d.task):''}`)).join('')||empty('暂无争议。')
   }
   function diaries(){
     const entry=(d,i)=>`<article class="journal style-${desk.styles.indexOf(d.style)}"><small>${d.task} · ${d.role} · ${d.style}</small>
@@ -194,13 +186,13 @@ export function consoleUI({account,endpoint,send,select,notify,icon,esc,avatar,r
       <h3>我的日记</h3>${desk.diaries.map(entry).join('')||empty('还没有日记，发布或接下一笔互助再来看吧。')}
       <h3>三种性格 · 虚构样例</h3><div class="samples">${desk.examples.map((d,i)=>entry(d,i+desk.diaries.length)).join('')}</div>`
   }
-  const pages={12:privacy,13:wallet,14:trust,15:matching,16:diaries,staff:reviewer,auto:autonomy,todo,
-    dispute:()=>`<p>取餐后双方可从订单发起争议。裁定前冻结保留、停止收货放款。</p>${disputes(desk.disputes,false)}${link('staff','切换模拟复核员')}`}
+  const pages={12:privacy,13:wallet,14:trust,15:matching,16:diaries,auto:autonomy,todo,
+    dispute:()=>`<p>取餐后双方可从订单发起争议。裁定前冻结保留、停止收货放款。</p>${disputes()}`}
   function render(view,force=false){
     const key=location.hash.slice(1)
     const next=location.pathname!=='/map'&&Object.hasOwn(pages,key)?key:'11'
     const same=next===tab
-    if(!same){staff=null;token=null;opened.clear()}
+    if(!same)opened.clear()
     tab=next
     state=view
     desk=view.desk
@@ -263,21 +255,7 @@ export function consoleUI({account,endpoint,send,select,notify,icon,esc,avatar,r
         $('#probe-result').textContent=checks.filter(t=>t.includes('拦截')).length+' / '+checks.length+' 条已拦截 · 未回传原文'
       }
       if('png' in d)saveCard([...desk.diaries,...desk.examples][Number(d.png)])
-      const box=b.parentElement.dataset
-      if('appeal' in d)await apply('appeal',{caseId:box.case,revision:Number(box.rev),reason:'确有多次互助'},'已提交申诉，等待复查')
-      if('staff' in d||d.verdict){
-        const enter='staff' in d
-        const decision=d.verdict
-        if(!enter&&!window.confirm('确认模拟裁定「'+decision+'」？这将更新实际演示记录。'))return
-        const result=await post('/api/demo/reviewer',enter?{'X-Demo-Owner':state.actor}:{'X-Reviewer':token},
-          enter?{enter:true}:box.case?{caseId:box.case,revision:Number(box.rev),decision,reason:decision==='已确认'?'证据相符':'独立履约已核实'}:
-            {task:box.order,rev:Number(box.rev),decision})
-        if(tab!=='staff')return
-        token=result.token||token
-        staff=result
-        render(state,true)
-        await refresh()
-      }
+      if(d.appeal)await apply('appeal',{noticeId:d.appeal,reason:'确有多次互助'},'已提交申诉，等待复查')
     }catch(e){notify(e.message)}
   })
   return render

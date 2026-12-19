@@ -216,14 +216,29 @@ export function createDemo(model,{now=Date.now}={}) {
       version++
     }
   }
+  // Pending investigations and operator IDs never enter a user's view. A
+  // notice is private to one participant even when several share an outcome.
+  const noticeIds=new Map()
+  function noticesFor(id,records){
+    const ownTasks=new Set(records.map(r=>r.task))
+    return book.cases.filter(c=>c.members.includes(id)&&c.status!=='待复核'&&
+      c.log.some(entry=>entry.status==='已确认')).map(c=>{
+      const key=id+':'+c.id
+      if(!noticeIds.has(key))noticeIds.set(key,randomUUID())
+      return {id:noticeIds.get(key),status:c.status,at:c.log.at(-1).at,
+        tasks:c.tasks.filter(task=>ownTasks.has(task)),
+        canAppeal:c.status==='已确认'&&!c.log.some(entry=>entry.status==='申诉中')}
+    })
+  }
   function desk(id){
     const p=who(id)
     const {blocked,dorm,auto,audit}=p.policy
     const mine=orders.filter(o=>belongs(o,id))
+    const records=personalRecords(book,id)
     const diaries=[...mine,...archive.filter(o=>belongs(o,id))].map(o=>diary(o,id)).filter(Boolean)
     diaries.push(...withdrawnDiaries.filter(row=>row.id===id).map(row=>row.entry))
     return {wallet:wallet(id,orders,journal),limits:p.limits,auto,blocked,dorm,audit,comments,
-      trust:metrics(book,id),records:personalRecords(book,id),cases:book.cases.filter(c=>c.members.includes(id)).map(c=>evidence(book,c,id)),
+      trust:metrics(book,id),records,notices:noticesFor(id,records),
       styles,diaries,examples,disputes:[...mine,...archive.filter(o=>belongs(o,id))].filter(o=>o.dispute).map(o=>({task:o.task,...o.dispute}))}
   }
   function reviews(){
@@ -387,9 +402,11 @@ export function createDemo(model,{now=Date.now}={}) {
       check(styles.includes(data.trait))
       me.trait=data.trait
     }else if(cmd.type==='appeal'){
-      reviewCase(book,data,actor)
+      const target=book.cases.find(c=>typeof data.noticeId==='string'&&noticeIds.get(actor+':'+c.id)===data.noticeId)
+      check(target&&Object.keys(data).length===2,'请从本人的信用结果提交申诉。')
+      reviewCase(book,{caseId:target.id,revision:target.revision,reason:data.reason},actor)
       rescore()
-    }else if(cmd.type==='resolve')throw Error('仅限模拟人工复核员。')
+    }else if(cmd.type==='resolve')throw Error('普通账号不能裁定。')
     if(['auto','privacy','limits','voice','appeal'].includes(cmd.type))
       return remember(cmd,key,orders.find(o=>o.task===order.task))
     if(cmd.type==='profile_preview'){

@@ -27,7 +27,7 @@ const sample = [
   '麻烦从一食堂买一份炒饭，12:05 前送到 一教大厅，餐费 10 积分。'
 ]
 let sampleIndex=0, view, s, busy=false, timer, polling=false, generation=0
-const dashboard=consoleUI({account,endpoint,send,notify,icon,esc,avatar,refresh,select(task){
+const dashboard=consoleUI({account,endpoint,send,notify,icon,esc,avatar,select(task){
   history.pushState({number},'','/'+number)
   render(selectTask(view,task))
   $('#work').scrollIntoView({block:'start'})
@@ -736,7 +736,7 @@ function render(result,phase=result.order.phase) {
       const heading=result?.cause==='withdrawn'?'接单人已取消订单':result?.cause==='revoked'?'授权已撤回':'暂时无人接单'
       return title(heading,edit())+'<p class="sub">'+esc(result?.reason)+'</p>'+terms()+agentSummary()
     },
-    dispute:()=>title('已转模拟人工复核')+terms()+'<p>冻结保留，裁定前不能收货或结算。</p><a href="#dispute">查看争议进度 →</a>',
+    dispute:()=>title('争议已提交，等待处理')+terms()+'<p>冻结保留，裁定前不能收货或结算。</p><a href="#dispute">查看争议进度 →</a>',
     refunded:()=>title('复核完成 · 已退款')+terms()+primary('next','继续处理订单'),
     review,done:review}
   const involved=s.phase!=='idle'&&(!s.requester||mine()||account===s.candidate||pendingInvite())

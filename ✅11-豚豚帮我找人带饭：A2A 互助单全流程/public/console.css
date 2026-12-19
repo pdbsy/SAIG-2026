@@ -105,7 +105,6 @@ select {display:block;font:inherit;border:1px solid #cfe2d9;background:white;col
 }
 #rail a {white-space:nowrap;gap:7px;padding-inline:8px}
 #rail .urgent {font-size:11px;padding:2px 5px}
-#rail a[href$="#14"] {font-size:13px}
 #console .grid-form label {display:flex;flex-direction:column;justify-content:space-between}
 .case-order:not(:empty) {background:var(--mint);padding:0 12px;border-radius:11px;margin:10px 0}
 #console .case-order b {font-size:14px}

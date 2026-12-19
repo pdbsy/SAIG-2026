@@ -71,14 +71,15 @@ export function metrics(book,id){
   return {total:book.rows.length,mine:mine.length,completed:valid.length,rate,average,counted:counted.length,
     penalty,points:Math.max(0,Math.round(70*rate+6*average-penalty))}
 }
-export function evidence(book,c,id){
-  const {key,members,...safe}=c
-  const rows=c.tasks.map((task,index)=>{
+// Only the operator endpoint consumes these anonymised, case-local aliases.
+export function evidence(book,c){
+  const {id,rule,status,revision,log,members,tasks}=c
+  const alias=x=>'参与者'+(members.indexOf(x)+1)
+  const rows=tasks.map(task=>{
     const {requester,candidate,ok,at,given,received}=book.rows.find(r=>r.task===task)
-    const alias=x=>x===id?'本人':'参与者'+(members.indexOf(x)+1)
-    return {task:!id||id===requester||id===candidate?task:'关联单 '+(index+1),requester:alias(requester),candidate:alias(candidate),ok,at,given,received}
+    return {task,requester:alias(requester),candidate:alias(candidate),ok,at,given,received}
   })
-  return {...safe,tasks:rows.map(r=>r.task),rows}
+  return {id,rule,status,revision,log,tasks,rows}
 }
 export const reasons=['证据相符','独立履约已核实','记录有误','确有多次互助','请求复查']
 export function reviewCase(book,{caseId,revision,decision,reason},actor){

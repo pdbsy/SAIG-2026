@@ -1,7 +1,7 @@
 import { createServer } from 'node:http'
 import {explainMatch} from './schedules.mjs'
 import { readFile } from 'node:fs/promises'
-import { randomUUID } from 'node:crypto'
+import { randomBytes,randomUUID } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { createModel } from './model.mjs'
 import { createDemo } from './demo.mjs'
@@ -10,7 +10,7 @@ import { canReply,number } from './public/campus.js'
 import { scheduleFor } from './schedules.mjs'
 
 const assets=new Map([
-  ['/rounds.js','text/javascript'],
+  ['/rounds.js','text/javascript'],['/00','text/html'],['/reviewer.js','text/javascript'],
   ['/af-crayon-hand.woff2','font/woff2'], ['/af-frame.svg','image/svg+xml'], ['/af-rule.svg','image/svg+xml'],
   ['/appearance.js','text/javascript'], ['/appearance.css','text/css'],
   ['/console.js','text/javascript'],['/console.css','text/css'],['/credit.html','text/html'],
@@ -69,7 +69,10 @@ function accountView({actors,orders,order,people,version,mode,history,desk},acco
   }
   const profiles=people.map(({id,name,online,gender,building,rules,preferences,trait,bio})=>id===account?
     {id,name,online,gender,building,rules,bio,preferences,trait}:{id,name,online})
-  return {people:profiles,mode,version,account,actor:actors[account],canReadTimetable:isOwner,order:project(main),desk:desk(account),
+  const personal=desk(account)
+  // Aggregate order volume is for internal scoring checks, not an account attribute.
+  delete personal.trust.total
+  return {people:profiles,mode,version,account,actor:actors[account],canReadTimetable:isOwner,order:project(main),desk:personal,
     others:visible.filter(o=>o!==main).map(project),
     canStart:!!main.requester&&!orders.some(o=>o.requester===account&&['compose','draft'].includes(o.phase)),
     multiple:orders.length>1,historyCount:history.filter(involved).length,hasHistory:history.some(involved)}
@@ -86,7 +89,10 @@ async function readBody(req) {
   catch {throw Error('消息需要使用 JSON。')}
 }
 
-export function makeServer(model) {
+const newReviewCode=()=>randomBytes(9).toString('base64url')
+export function makeServer(model,{reviewCode=newReviewCode()}={}) {
+  if(typeof reviewCode!=='string'||!reviewCode)throw Error('后台访问码不可为空。')
+  let failedLogins=[]
   const sessions=new Map()
   // Only explicit extraction requests use the cloud. Dialogue and policy decisions stay local.
   const local=createModel()
@@ -108,7 +114,7 @@ export function makeServer(model) {
     if(req.method==='GET'&&path==='/.well-known/agent-card.json')return json(200,agentCard('http://'+host))
     const pageRoute=routes.includes(path.slice(1))||path==='/map'||path==='/map/'?'/':path
     if(req.method==='GET' && assets.has(pageRoute)) {
-      const file=pageRoute==='/'?'/index.html':pageRoute
+      const file=pageRoute==='/'?'/index.html':pageRoute==='/00'?'/reviewer.html':pageRoute
       try{
         const content=await readFile(new URL('./public'+file,import.meta.url))
         res.writeHead(200,{'Content-Type':assets.get(pageRoute)+';charset=utf-8'}).end(content)
@@ -121,16 +127,48 @@ export function makeServer(model) {
     const id=(req.headers.cookie??'').split('; ').find(c=>c.startsWith(cookie+'='))?.split('=')[1]
     let session=sessions.get(id)
     session?.demo.tick()
+    function openSession(account){
+      const sid=randomUUID()
+      if(sessions.size>=64) {
+        // Never evict a pending order, including a parse still awaiting its response.
+        const available=[...sessions].find(([,entry])=>!entry.writing &&
+          entry.demo.read().orders.every(o=>['compose','done'].includes(o.phase)))
+        if(!available)return false
+        sessions.delete(available[0])
+      }
+      // The session's first role owns the private calendar. Opening an inbox,
+      // switching roles or resetting an order must never transfer that right.
+      session={demo:createDemo(webModel),writing:0,calendarOwner:account}
+      sessions.set(sid,session)
+      res.setHeader('Set-Cookie',cookie+'='+sid+'; SameSite=Strict; HttpOnly; Path=/api/demo')
+      return true
+    }
     if(req.url==='/api/demo/reviewer'){
       if(req.method!=='POST'||req.headers.origin!=='http://'+host||
-        req.headers['content-type']?.split(';')[0]!=='application/json'||!session)return json(403,{error:'请从模拟复核台进入。'})
+         req.headers['content-type']?.split(';')[0]!=='application/json'||req.headers['x-demo-owner']!==undefined)
+        return json(403,{error:'普通账号无权访问。'})
       try{
         const data=await readBody(req)
-        if(data.enter===true&&Object.values(session.demo.read().actors).includes(req.headers['x-demo-owner'])){
-          session.reviewer??=randomUUID()
-          return json(200,{token:session.reviewer,...session.demo.reviews()})
+        if(data?.action==='login'){
+          const now=Date.now()
+          failedLogins=failedLogins.filter(t=>now-t<60000)
+          if(failedLogins.length>=6)return json(429,{error:'尝试过于频繁，请稍后重试。'})
+          if(data.code!==reviewCode){
+            failedLogins.push(now)
+            return json(403,{error:'访问码有误，请核对本次启动窗口。'})
+          }
+          if(!session&&!openSession(null))return json(503,{error:'演示会话已满，请稍后重试。'})
+          session.reviewer={token:randomUUID(),until:now+30*60000}
+          return json(200,{token:session.reviewer.token,...session.demo.reviews()})
         }
-        if(!session.reviewer||req.headers['x-reviewer']!==session.reviewer)return json(403,{error:'请切换至模拟复核员身份。'})
+        const access=session?.reviewer
+        if(!access||Date.now()>=access.until||req.headers['x-reviewer']!==access.token)
+          return json(403,{error:'后台登录已失效，请重新验证。'})
+        if(data?.action==='logout'){
+          delete session.reviewer
+          return json(200,{ok:true})
+        }
+        if(data?.action==='list')return json(200,session.demo.reviews())
         return json(200,session.demo.resolve(data))
       }catch(e){return json(400,{error:e.message})}
     }
@@ -163,21 +201,9 @@ export function makeServer(model) {
         events:o.events.map(e=>e.type==='receive'&&o.requester!==account?{...e,id:undefined}:e)})))
     }
     if(req.method==='GET') {
-      if(!session) {
-        const sid=randomUUID()
-        if(sessions.size>=64) {
-          // Never evict a pending order, including a parse still awaiting its response.
-          const available=[...sessions].find(([,entry])=>!entry.writing &&
-            entry.demo.read().orders.every(o=>['compose','done'].includes(o.phase)))
-          if(!available) return json(503,{error:'当前 64 个演示会话均在处理订单，请稍后重试。'})
-          sessions.delete(available[0])
-        }
-        // The session's first role owns the private calendar. Opening an inbox,
-        // switching roles or resetting an order must never transfer that right.
-        session={demo:createDemo(webModel),writing:0,calendarOwner:account}
-        sessions.set(sid,session)
-        res.setHeader('Set-Cookie',cookie+'='+sid+'; SameSite=Strict; HttpOnly; Path=/api/demo')
-      }
+      if(!session&&!openSession(account))return json(503,{error:'当前 64 个演示会话均在处理订单，请稍后重试。'})
+      // Opening the operator page first must not claim anyone's timetable.
+      session.calendarOwner??=account
       const state=session.demo.openAccount(account)
       if(req.headers['x-demo-owner']!==undefined&&req.headers['x-demo-owner']!==state.actors[account])
         return json(403,{error:'账号与当前页面不符。'})
@@ -202,7 +228,11 @@ export function makeServer(model) {
     finally {session.writing--}
   })
   let timer
-  server.on('listening',()=>{timer=setInterval(()=>{for(const entry of sessions.values())entry.demo.tick()},1000).unref()})
+  server.on('listening',()=>{
+    if(process.stdout.isTTY&&!process.argv.includes('--launcher'))
+      console.log('本机模拟后台  http://127.0.0.1:'+server.address().port+'/00  本次访问码  '+reviewCode)
+    timer=setInterval(()=>{for(const entry of sessions.values())entry.demo.tick()},1000).unref()
+  })
   server.on('close',()=>clearInterval(timer))
   return server
 }
@@ -212,14 +242,15 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const model=cloud ? createModel({cloud,key:process.env.SAIG_API_KEY,name:process.env.SAIG_MODEL}) : createModel()
   const port=Number(process.env.PORT || 8711)
   const launched=process.argv.includes('--launcher')
-  const server=makeServer(model)
+  const reviewCode=newReviewCode()
+  const server=makeServer(model,{reviewCode})
   server.once('error',err=>{
     if(launched&&port&&err.code==='EADDRINUSE')server.listen(0,'127.0.0.1')
     else {console.error('服务未能启动，请检查端口或使用 launcher.py 自动选择空闲端口。');process.exitCode=1}
   })
   server.once('listening',()=>{
     const actual=server.address().port
-    console.log(launched?'READY '+actual:'豚豚互助 · '+(cloud?'已启用可选云端解析':'本地规则，不调用云端')+'  http://127.0.0.1:'+actual+'/')
+    console.log(launched?'READY '+actual+' '+reviewCode:'豚豚互助 · '+(cloud?'已启用可选云端解析':'本地规则，不调用云端')+'  http://127.0.0.1:'+actual+'/')
   })
   server.listen(port,'127.0.0.1')
 }

@@ -295,7 +295,7 @@ test('争议暂停收货，两种裁定均只记一次账，当事人无复核�
     await assert.rejects(act('C','rate',{stars:5}))
     const {task,rev}=get()
     const payload={task,rev,decision}
-    await assert.rejects(act('A','resolve',payload),/复核员/)
+    await assert.rejects(act('A','resolve',payload),/不能裁定/)
     assert.equal(desk().wallet.frozen,5)
     demo.resolve(payload)
     assert.throws(()=>demo.resolve(payload))
@@ -313,17 +313,27 @@ test('三类证据按记录识别，信用按公式更新，复核影响下一�
   const before=rank(),person=desk('I').trust
   assert.equal(person.total,210)
   assert.equal(person.points,Math.round(70*person.completed/person.mine+6*person.average))
-  assert.equal(desk().cases.length,3)
-  assert.deepEqual(desk('B').cases,[])
-  const c=desk('I').cases[0]
+  assert.equal(demo.reviews().cases.length,3)
+  assert.equal(desk().cases,undefined)
+  assert.deepEqual(desk().notices,[])
+  const c=demo.reviews().cases.find(c=>c.rule==='10 分钟集中五星')
   const payload={caseId:c.id,revision:c.revision,decision:'已确认',reason:'证据相符'}
   demo.resolve(payload)
   assert.throws(()=>demo.resolve(payload))
   assert.equal(desk('I').trust.points,person.points-12)
   assert.ok(rank()<before)
-  const appeal={caseId:c.id,revision:2,reason:'确有多次互助'}
+  const notice=desk('I').notices[0]
+  assert.deepEqual(desk('A').notices[0].tasks,['H1207'])
+  assert.deepEqual(desk('B').notices,[])
+  assert.notEqual(desk('A').notices[0].id,notice.id)
+  assert.deepEqual(Object.keys(notice).sort(),['at','canAppeal','id','status','tasks'])
+  const appeal={noticeId:notice.id,reason:'确有多次互助'}
   await assert.rejects(act('B','appeal',appeal))
+  await assert.rejects(act('A','appeal',appeal))
+  await assert.rejects(act('I','appeal',{caseId:c.id,revision:2,reason:'确有多次互助'}))
   await act('I','appeal',appeal)
+  await assert.rejects(act('I','appeal',appeal))
+  assert.equal(desk('I').notices[0].status,'申诉中')
   assert.equal(desk('I').trust.penalty,0)
   demo.resolve({...payload,revision:3,decision:'已排除',reason:'独立履约已核实'})
   assert.ok(desk('I').trust.counted>person.counted)
@@ -360,7 +370,8 @@ test('三种性格按单锁定，双向协商到日记不串角色，只有互�
 })
 
 test('HTTP 复核身份独立且只返回最小证据，非参与人拿不到私有字段',async t=>{
-  const server=makeServer(createModel())
+  const reviewCode=randomUUID()
+  const server=makeServer(createModel(),{reviewCode})
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   t.after(()=>server.close())
@@ -371,7 +382,7 @@ test('HTTP 复核身份独立且只返回最小证据，非参与人拿不到私
   const {actor,order}=await first.json()
   const post=(route,body,headers={})=>fetch(url+route,{method:'POST',headers:{cookie,origin,'content-type':'application/json',
     'x-demo-owner':actor,...headers},body:JSON.stringify(body)})
-  const send=(type,data)=>post('01',{type,data,task:order.task,rev:order.rev,id:randomUUID()})
+  const send=(type,data,o=order)=>post('01',{type,data,task:o.task,rev:o.rev,id:randomUUID()})
   const secret='额外暗记'
   await send('parse',{text:text+secret})
   await send('match',publication)
@@ -384,11 +395,40 @@ test('HTTP 复核身份独立且只返回最小证据，非参与人拿不到私
   assert.ok(!JSON.stringify([invitee,stranger]).includes(secret))
   const verdict={caseId:'R001',revision:1,decision:'已确认',reason:'证据相符'}
   assert.equal((await post('reviewer',verdict)).status,403)
-  const {token,...evidence}=await (await post('reviewer',{enter:true})).json()
+  const staff=(body,token,c=cookie)=>fetch(url+'reviewer',{method:'POST',headers:{cookie:c,origin,'content-type':'application/json',
+    ...(token?{'x-reviewer':token}:{})},body:JSON.stringify(body)})
+  const owner=async()=>await (await fetch(url+'01',{headers:{cookie}})).json()
+  const safe=value=>{
+    assert.equal(value.desk.cases,undefined)
+    assert.equal(value.desk.trust.total,undefined)
+    assert.doesNotMatch(JSON.stringify(value),/R00[123]|待复核|互刷|集中五星|三人闭环|参与者|证据相符|reviewer/i)
+  }
+  safe(await owner())
+  assert.equal((await post('reviewer',{enter:true})).status,403)
+  assert.equal((await post('reviewer',{action:'login',code:reviewCode})).status,403)
+  assert.equal((await staff({action:'login',code:actor})).status,403)
+  assert.equal((await staff({action:'list'},actor)).status,403)
+  assert.equal((await staff({action:'list'})).status,403)
+  const {token,...evidence}=await (await staff({action:'login',code:reviewCode})).json()
+  assert.equal(evidence.cases.length,3)
   assert.doesNotMatch(JSON.stringify(evidence),/小禾|黄焖鸡|building|preferences|bio|course|wallet|points|额外暗记/)
-  assert.equal((await post('reviewer',verdict,{'x-reviewer':actor})).status,403)
-  assert.equal((await post('reviewer',verdict,{'x-reviewer':token})).status,200)
-  assert.equal((await post('reviewer',verdict,{'x-reviewer':token})).status,400)
+  assert.ok(!JSON.stringify(evidence).includes(reviewCode))
+  assert.equal((await staff(verdict,actor)).status,403)
+  assert.equal((await staff(verdict,token,'')).status,403)
+  assert.equal((await post('reviewer',verdict,{'x-reviewer':token})).status,403)
+  assert.equal((await staff(verdict,token)).status,200)
+  assert.equal((await staff(verdict,token)).status,400)
+  const updated=await owner()
+  safe(updated)
+  assert.equal(updated.desk.notices.length,1)
+  const noticeId=updated.desk.notices[0].id
+  const appealed=await send('appeal',{noticeId,reason:'确有多次互助'},updated.order)
+  assert.equal(appealed.status,200)
+  safe(await appealed.json())
+  assert.equal((await staff({action:'logout'},token)).status,200)
+  assert.equal((await staff({action:'list'},token)).status,403)
+  assert.equal((await staff({...verdict,revision:3},token)).status,403)
+  assert.equal((await owner()).desk.notices[0].status,'申诉中')
 })
 
 test('邀请收到后修改喜好，开启代接必须以最新意愿为准',async()=>{
@@ -430,4 +470,33 @@ test('同一评分记录只入账一次，已裁定证据不能因新增一单�
   assert.equal(metrics(book,'A').penalty,12)
   for(let i=2;i<=4;i++)addRecord(book,{...fresh,task:'N'+i})
   assert.deepEqual(book.cases.at(-1).tasks,['N1','N2','N3','N4'])
+})
+
+
+test('先开后台也不会接管课表，重新登录收回旧权限，后台与普通令牌不能通用',async t=>{
+  const reviewCode=randomUUID()
+  const server=makeServer(createModel(),{reviewCode})
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(()=>server.close())
+  const origin='http://127.0.0.1:'+server.address().port
+  const url=origin+'/api/demo/'
+  let cookie=''
+  const post=(body,headers={})=>fetch(url+'reviewer',{method:'POST',headers:{origin,cookie,'content-type':'application/json',...headers},
+    body:JSON.stringify(body)})
+  const login=()=>post({action:'login',code:reviewCode})
+  const first=await login()
+  cookie=first.headers.get('set-cookie').split(';')[0]
+  const {token}=await first.json()
+  const account=await (await fetch(url+'03',{headers:{cookie}})).json()
+  assert.equal(account.canReadTimetable,true)
+  assert.equal((await fetch(url+'03/timetable',{headers:{cookie,'x-demo-owner':token}})).status,403)
+  const next=await (await login()).json()
+  assert.notEqual(next.token,token)
+  assert.equal((await post({action:'list'},{'x-reviewer':token})).status,403)
+  assert.equal((await post({action:'list'},{'x-reviewer':next.token})).status,200)
+  assert.equal((await post({action:'list'},{'x-reviewer':next.token,origin:'https://example.org'})).status,403)
+  for(let i=0;i<6;i++)assert.equal((await post({action:'login',code:'wrong'})).status,403)
+  assert.equal((await post({action:'login',code:'wrong'})).status,429)
+  assert.equal((await post({action:'logout'},{'x-reviewer':next.token})).status,200)
 })

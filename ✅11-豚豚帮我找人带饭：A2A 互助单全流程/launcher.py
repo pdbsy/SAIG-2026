@@ -48,6 +48,8 @@ REQUIRED = (
     'public/credit.html',
     'public/index.html',
     'public/map.js',
+    'public/reviewer.html',
+    'public/reviewer.js',
     'public/roads.js',
     'public/rounds.js',
     'public/style.css',
@@ -183,7 +185,10 @@ def serve(port, show, cloud):
             raise SetupError("Node.js 未按时启动，请检查环境后重试。") from None
         if not response.startswith(b"READY "):
             raise SetupError("网页服务未启动，请检查 Node.js 版本和端口。")
-        actual = int(response.split()[1])
+        _, port_text, access = response.strip().split()
+        actual = int(port_text)
+        if sys.stdout.isatty():
+            print(f"本机模拟后台  http://{HOST}:{actual}/00  本次访问码  {access.decode('ascii')}")
         if port and port != actual:
             print(f"端口 {port} 已占用，自动选择空闲端口。")
         ready(actual, [path for label, path in PAGES], show)

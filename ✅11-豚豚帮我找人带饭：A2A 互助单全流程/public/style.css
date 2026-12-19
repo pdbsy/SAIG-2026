@@ -1112,3 +1112,22 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#f1f7f4; padding:
     background:var(--honey);color:var(--umber);border-color:#bc854e
   }
 }
+
+@media screen {
+  html[data-saig-tone] main.review-desk.wrap {width:min(920px,calc(100% - 28px));padding:22px 0 36px}
+  html[data-saig-tone] .review-desk :is(.review-top,.heading) {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+  html[data-saig-tone] .review-desk .logo {display:flex;align-items:center;gap:6px}
+  html[data-saig-tone] .review-desk .logo svg {width:36px;height:36px}
+  html[data-saig-tone] .review-desk #console {margin-top:14px}
+  html[data-saig-tone] .review-desk #console h1 {font-size:32px;line-height:42px;margin:4px 0 0}
+  html[data-saig-tone] .review-desk #console h2 {font-size:22px;line-height:32px}
+  html[data-saig-tone] .review-desk #console #tools {margin:0}
+  html[data-saig-tone] .review-desk #access {max-width:480px}
+  html[data-saig-tone] .review-desk #code {width:100%;padding:10px;border:1px solid var(--af-border-control);border-radius:6px;background:var(--af-surface);color:var(--af-text);font-size:18px}
+  html[data-saig-tone] .review-desk #console #result {color:var(--af-text);font-weight:600}
+  html[data-saig-tone] .review-desk #queue .summary {padding:12px;background:var(--af-selected);border-radius:6px}
+  html[data-saig-tone] .review-desk #queue .line>div:last-child {text-align:right;margin-left:auto}
+  html[data-saig-tone] .review-desk #queue .review-order {border-top:1px solid var(--af-border);padding:8px 0}
+  html[data-saig-tone] .review-desk #console .block:last-child {margin-bottom:0}
+  html[data-saig-tone] .review-desk #console .buttons button {white-space:normal}
+}

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>复核后台 · 豚豚互助</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/console.css">
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+  <script type="module" src="/reviewer.js"></script>
+</head>
+<body>
+  <main class="wrap review-desk">
+    <div class="review-top">
+      <div class="logo"><svg aria-hidden="true"><use href="/avatars.svg#mark"/></svg>豚豚互助</div>
+      <saig-appearance data-saig-switch></saig-appearance>
+    </div>
+    <article id="console" class="panel">
+      <div class="heading row">
+        <div><small>本机演示 · 仅限模拟复核员</small><h1>复核后台</h1></div>
+        <div id="tools" class="buttons" hidden>
+          <button id="refresh" class="secondary">刷新</button>
+          <button id="logout" class="link">退出后台</button>
+        </div>
+      </div>
+      <form id="access" autocomplete="off">
+        <label for="code">后台访问码</label>
+        <p id="help">从本次启动窗口获取访问码。请使用与订单页相同的浏览器、主机名和端口。</p>
+        <input id="code" type="password" required maxlength="64" aria-describedby="help" autocomplete="off" autocapitalize="none" spellcheck="false">
+        <button class="primary">验证并进入</button>
+      </form>
+      <p role="status" id="result"></p>
+      <section id="queue" aria-label="复核工作台" hidden></section>
+    </article>
+  </main>
+</body>
+</html>

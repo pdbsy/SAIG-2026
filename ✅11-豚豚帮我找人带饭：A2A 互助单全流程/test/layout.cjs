@@ -33,12 +33,16 @@ async function run(){
       }).map(el=>el.outerHTML.slice(0,75))])
       if(info[0]<info[1]||info.length>2)issues.push([label,info.slice(0,6)])
     }
-    for(const k of [11,12,13,14,15,16,'staff','auto','todo','dispute']){
+    for(const k of [11,12,13,14,15,16,'auto','todo','dispute']){
       await a.goto(base+'/01#'+k)
       await a.locator('#account .who').waitFor({state:'attached'})
       await a.locator(k===11?'#order-view':'#console').waitFor()
       await fit(a,'320#'+k)
     }
+    await a.goto(base+'/01#staff')
+    await a.locator('#stage [data-do=parse]').waitFor()
+    assert.doesNotMatch(await a.locator('body').textContent(),/复核员|刷分|模拟人工复核/)
+    assert.equal(await a.locator('[href$="#staff"],[data-staff],[data-verdict]').count(),0)
     await panel(a,11)
     await a.evaluate(()=>document.fonts.ready)
     assert.ok(await a.locator('#stage [data-do=parse]').evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight))
