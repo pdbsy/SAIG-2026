@@ -92,40 +92,37 @@ function willingness(person) {
 function comparison(ranked) {
   const last = ranked[2], next = ranked[3];
   if (!next) return "只有名单中的人能全程参加、愿意接单，且满足距离和积分要求。";
-  const left = last.name, right = next.name;
-  if (last.score === next.score) {
-    return left + " 与 " + right + " 同分，" +
-      (last.distance === next.distance ? "距离相同，按编号排序。" : "前者距离更近，优先邀请。");
+  const facts = [];
+  if (last.willingness !== next.willingness) {
+    facts.push(`前者接单意愿为${willingness(last)}，后者为${willingness(next)}`);
   }
-  const factors = {distance:"距离",time:"时间",willingness:"意愿",credit:"信用"};
-  const gains = Object.keys(factors).map(key => ({
-    name:factors[key], delta:last.parts[key]-next.parts[key]
-  })).sort((a,b)=>b.delta-a.delta);
-  const best = gains[0];
-  return `三人都能全程参加，匹配分排在前三。${left} 的${best.name}项比 ${right} 高 ${best.delta.toFixed(2)} 分，综合领先 ${(last.score-next.score).toFixed(2)} 分，排在第 3 位。`;
+  if (last.distance !== next.distance) {
+    facts.push(`两人距离分别为 ${last.distance} 米和 ${next.distance} 米`);
+  }
+  if (last.end !== next.end) {
+    facts.push(`空闲至 ${last.end} 和 ${next.end}`);
+  }
+  const detail = facts.length ? facts.join("，") + "。" : "";
+  return `前三位都符合本单条件，系统按距离、空闲余量、意愿和信用综合排序。第 3 名 ${last.name} 与第 4 名 ${next.name}：${detail}个人信用与综合分值仅用于服务端匹配。`;
 }
 
-function fact(label, content, points) {
-  const score = points === undefined ? "" : `<small>${points.toFixed(2)} 分</small>`;
-  return `<div class="fact"><dt>${label}</dt><dd>${content}${score}</dd></div>`;
+function fact(label, content) {
+  return `<div class="fact"><dt>${label}</dt><dd>${content}</dd></div>`;
 }
 
 function candidateList(people, preview = false) {
-  const headers = ["候选人","距离","空闲至","意愿","信用","期望积分","匹配分"];
+  const headers = ["候选人","距离","空闲至","意愿","期望积分"];
   const rows = people.map((person,index)=>{
-    const parts = preview ? {} : person.parts;
     return `<li class="${preview ? "suggestion" : "rank"}">
       <div class="person"><span class="number" aria-label="第 ${index+1} 名">${orderNumber(index)}</span>
         <div><strong>${person.name}</strong><small>${data.places[person.zone]}</small></div>
       </div>
       <dl class="facts">
-        ${fact("距离", person.distance+" 米", parts.distance)}
-        ${fact("空闲至", person.end, parts.time)}
-        ${fact("意愿", willingness(person), parts.willingness)}
-        ${fact("信用", person.credit ?? "暂无记录", parts.credit)}
+        ${fact("距离", person.distance+" 米")}
+        ${fact("空闲至", person.end)}
+        ${fact("意愿", willingness(person))}
         ${fact("期望积分", person.ask.toFixed(2)+" 积分")}
       </dl>
-      <b class="score">${person.score.toFixed(2)}<small> 分</small></b>
     </li>`;
   }).join("");
   return `<div class="people-head" aria-hidden="true">${headers.map(label=>`<span>${label}</span>`).join("")}</div>
@@ -151,7 +148,7 @@ function showPreview(result) {
       `<div class="rationale"><b>${count===3 && ranked.length>3 ? "为什么先问这三位？" : "入选理由"}</b>
       <p>${comparison(ranked)}</p></div>` :
       "<p>可检查排除原因，或修改时间与范围。记录未接单时，邀请人数为 0。</p>") +
-    `<a class="rank-jump" href="#ranking-title">${count ? "核对全部排名与分项" : "查看排除原因"} ↓</a>`;
+    `<a class="rank-jump" href="#ranking-title">${count ? "核对全部排名与依据" : "查看排除原因"} ↓</a>`;
   renderRanking(result);
   $("publish").innerHTML = count ? "确认并派单 <span>→</span>" : "记录未接单 · 0 人受邀";
   $("to-preview").textContent = count ? `查看首轮 ${count} 人及理由 ↓` : "查看未匹配原因 ↓";
@@ -258,10 +255,9 @@ function roundHTML(state, round, interactive) {
       <div class="line">
         <span class="number">${orderNumber(state.ranked.indexOf(c))}</span>
         <strong>${c.name}</strong><span class="tag ${invite.response}">${labels[invite.response]}</span>
-        <b class="score">${c.score.toFixed(2)} 分</b>
       </div>
       <div class="detail-line"><span>距任务 ${c.distance} 米 · 空闲至 ${c.end}</span>
-        <span>${willingness(c)}意愿 · 信用 ${c.credit ?? "暂无记录"}</span>
+        <span>${willingness(c)}意愿</span>
         <span>${c.ask.toFixed(2)} 积分</span></div>
       ${invite.reason ? `<p class="decision">模拟理由 · ${html(invite.reason)}</p>` : ""}
       ${controls ? `<div class="reply" role="group" aria-label="模拟 ${c.name} 应答">
@@ -390,7 +386,6 @@ function renderPool() {
     <div class="line"><h3>${c.name}</h3><small>${data.places[c.zone]}</small></div>
     <dl class="profile">
       ${fact("空闲",c.start+"–"+c.end)}
-      ${fact("信用",c.credit ?? "暂无记录")}
       ${fact("步行上限",c.walk_limit+" 米")}
       ${fact("需预留",c.reserve+" 分钟")}
       ${fact("期望积分",c.ask.toFixed(2)+" 积分")}

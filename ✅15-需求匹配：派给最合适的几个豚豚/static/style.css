@@ -267,13 +267,13 @@ footer { padding:12px 0 30px; color:var(--muted); font-size:12px }
   html[data-saig-tone] .check input {width:20px;height:20px;flex:none}
   html[data-saig-tone] .footnote {margin-bottom:0}
 
-  /* 预览与完整排序共用列宽，分项分数放在对应依据下。 */
+  /* 预览与完整排序共用列宽。 */
   html[data-saig-tone] :is(#preview,#ranking) {container:people / inline-size;padding:0;min-width:0}
   html[data-saig-tone] :is(.task-line,.request-copy) {margin:0 0 12px;overflow-wrap:anywhere}
   html[data-saig-tone] :is(.people,.facts,.fact dd,.profile,.confirmed) {margin:0;padding:0}
   html[data-saig-tone] .people {list-style:none}
   html[data-saig-tone] :is(.people-head,.people>li) {
-    display:grid;grid-template-columns:minmax(104px,1.7fr) repeat(4,minmax(70px,1fr)) minmax(84px,1.2fr) minmax(80px,1fr);
+    display:grid;grid-template-columns:minmax(104px,1.7fr) repeat(3,minmax(70px,1fr)) minmax(84px,1.2fr);
     gap:8px;align-items:center;text-align:right;
   }
   html[data-saig-tone] .people-head {
@@ -365,14 +365,12 @@ footer { padding:12px 0 30px; color:var(--muted); font-size:12px }
     }
     html[data-saig-tone] .person {gap:6px}
     html[data-saig-tone] .person small {display:inline;margin-left:8px}
-    html[data-saig-tone] .facts {grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(4,1fr) 1.25fr;gap:8px}
+    html[data-saig-tone] .facts {grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(3,1fr) 1.25fr;gap:8px}
     html[data-saig-tone] .facts dt {position:static;width:auto;height:auto;overflow:visible;clip-path:none}
   }
   @container people (max-width:412px) {
-    html[data-saig-tone] .facts {grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 4px}
-    html[data-saig-tone] .facts .fact:last-child {grid-column:3}
-    html[data-saig-tone] .facts .fact:nth-child(4) {grid-column:1/3;justify-self:start;text-align:left}
-    html[data-saig-tone] .facts .fact:nth-child(4) dd {text-align:left}
+    html[data-saig-tone] .facts {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 4px}
+    html[data-saig-tone] .facts .fact:nth-child(3),html[data-saig-tone] .facts .fact:nth-child(3) dd {text-align:left}
     html[data-saig-tone] .facts .fact:first-child,html[data-saig-tone] .facts .fact:first-child dd {text-align:left}
   }
   @media (max-width:1080px) {

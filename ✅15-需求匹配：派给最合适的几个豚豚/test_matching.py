@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from matching import CANDIDATES, Dispatch, EXAMPLES, parse_text, rank_candidates, replay, simulate
+from matching import CANDIDATES, Dispatch, EXAMPLES, parse_text, public_candidates, public_ranking, rank_candidates, replay, simulate
 from server import checked_request, parse_request
 
 
@@ -26,6 +26,25 @@ class MatchingTest(unittest.TestCase):
             self.assertTrue(0 <= c["score"] <= 100)
             self.assertLessEqual(c["start"], "14:00")
             self.assertGreaterEqual(c["end"], "14:20")
+
+    def test_public_matching_does_not_expose_private_scores(self):
+        ranked, _ = rank_candidates(self.request)
+        public = public_ranking(ranked)
+        self.assertEqual([c["id"] for c in public], [c["id"] for c in ranked])
+        dispatch = Dispatch(self.request)
+        simulate(dispatch)
+        for item in [public, public_candidates(), dispatch.snapshot(), replay()]:
+            def check(value):
+                if isinstance(value, dict):
+                    self.assertFalse({"credit", "parts", "score", "valid_count", "rule_version"} & value.keys())
+                    for child in value.values():
+                        check(child)
+                elif isinstance(value, list):
+                    for child in value:
+                        check(child)
+                elif isinstance(value, str):
+                    self.assertNotRegex(value, r"信用[ ]*\d")
+            check(item)
 
     def test_spoken_minute_ranges(self):
         for words, start, end in [

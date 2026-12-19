@@ -36,8 +36,15 @@ CANDIDATES = make_candidates()
 
 
 def public_candidates():
-    return [{**c, "start": time_label(c["start"]), "end": time_label(c["end"])}
+    return [{**{key: c[key] for key in ("id", "name", "zone", "x", "y", "willingness", "ask", "walk_limit", "reserve")},
+             "start": time_label(c["start"]), "end": time_label(c["end"])}
             for c in CANDIDATES]
+
+
+def public_ranking(ranking):
+    """Expose ordered candidates and task-relevant facts without private scoring inputs."""
+    fields = ("id", "name", "zone", "distance", "start", "end", "willingness", "ask", "reason")
+    return [{key: candidate[key] for key in fields} for candidate in ranking]
 
 
 def rank_candidates(request):
@@ -70,14 +77,13 @@ def rank_candidates(request):
             "credit": round(0.15 * c["credit"], 2) if c["credit"] is not None else 7.5,
         }
         willingness_label = "优先" if willingness == 2 else "一般"
-        credit_label = f"信用 {c['credit']}" if c["credit"] is not None else "信用暂无记录（中性）"
         ranked.append({
             "id": c["id"], "name": c["name"], "zone": c["zone"], "distance": distance,
             "start": time_label(c["start"]), "end": time_label(c["end"]),
             "spare": spare, "willingness": willingness_label, "credit": c["credit"],
             "ask": c["ask"], "walk_limit": c["walk_limit"], "reserve": c["reserve"],
             "parts": parts, "score": round(sum(parts.values()), 2),
-            "reason": f"距任务 {distance} 米 · 空闲至 {time_label(c['end'])} · {willingness_label}接单 · {credit_label} · {c['ask']} 积分",
+            "reason": f"距任务 {distance} 米 · 空闲至 {time_label(c['end'])} · {willingness_label}接单 · {c['ask']} 积分",
         })
     ranked.sort(key=lambda c: (-c["score"], c["distance"], c["id"]))
     return ranked, excluded
@@ -128,7 +134,7 @@ class Dispatch:
             self._advance()
 
     def snapshot(self):
-        return {"request": self.request, "ranked": self.ranked, "excluded": self.excluded,
+        return {"request": self.request, "ranked": public_ranking(self.ranked), "excluded": self.excluded,
                 "rounds": self.rounds, "status": self.status, "accepted": self.accepted}
 
 

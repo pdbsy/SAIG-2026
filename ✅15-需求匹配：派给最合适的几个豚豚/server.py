@@ -13,7 +13,7 @@ from urllib.error import URLError
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 
 from constraints import CATEGORIES, PLACES, normalize_parse, parse_text, validate_request
-from matching import EXAMPLES, Dispatch, public_candidates, rank_candidates, replay, simulate
+from matching import EXAMPLES, Dispatch, public_candidates, public_ranking, rank_candidates, replay, simulate
 
 STATIC = Path(__file__).resolve().parent / "static"
 CLOUD_URL = "https://llm.markyin.com/v1/chat/completions"
@@ -166,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/preview":
                 request = checked_request(value)
                 ranked, excluded = rank_candidates(request)
-                self.send_json({"request": request, "ranked": ranked, "excluded": excluded})
+                self.send_json({"request": request, "ranked": public_ranking(ranked), "excluded": excluded})
             elif self.path == "/api/start":
                 dispatch = Dispatch(checked_request(value))
                 session = secrets.token_urlsafe(18)
