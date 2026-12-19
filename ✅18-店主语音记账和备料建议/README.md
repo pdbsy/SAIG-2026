@@ -1,10 +1,13 @@
 # 小店账本 · 店主语音记账和备料建议
 
+> 本机录入模型使用 Qwen2.5-Coder 7B Instruct，需按模型恢复清单安装运行时与 GGUF。录入默认调用本机模型，不提供规则替代选项。缺失或结果与按分复核不符时拒绝入账、保留输入。托管账本提供人工录入和确定性金额核算；云端仅用于固定虚构测试句，不发送真实账本。
+
+
 收摊后，店主还要把零散的销售和进货变成明天的备料单。用一句话记多笔流水，先核对数量、单价和方向，再按营业日入账。报表中的收支差只扣进货款，不能用作利润。
 
 [快速启动](#start) · [操作图解](#tour) · [依赖](#requirements) · [API 配置](#cloud) · [架构与接口](#design) · [隐私与数据](#data) · [验收与排障](#checks) · [许可](LICENSES/THIRD_PARTY.md)
 
-> 默认在本机使用示例运行，无需密钥。页面中的样例、规则计算和云端响应分别标明。请勿输入真实受限数据。
+> 本机录入核算需恢复 Qwen2.5-Coder 7B 及 llama.cpp；查看既有账本和确定性报表无需比赛 API 密钥。页面中的样例、规则计算和云端响应分别标明。请勿输入真实受限数据。
 
 每笔用整数分核算，无法确定的金额保留待确认。疑似重复会提醒，已核对记录需先解除核对才能更正。每页最多核对 50 笔，筛选导出和打印覆盖全部匹配页。备料按已有销售记录日求均值，允许标注零销量或提前售罄，模拟天气可调。
 
@@ -33,7 +36,7 @@ python3 -B launcher.py --port 0 --no-browser
 
 输入「卖了三杯豆浆，每杯五元」。核对收入 ¥15.00，再确认入账。用收据逐笔比对后点「确认核对」。另试一条没有金额的口述，检查系统是否要求补充。语音条件不足时，可用设备听写或文字。
 
-以下画面由 Chrome 打开本版网页实拍，使用演练数据和本地功能，未调用付费模型。
+以下为此前 Chrome 实拍的虚构样例截屏，用于操作示意，未调用付费模型。当前涉及模型的步骤以本页说明为准。
 
 **1　在手机确认营业日和本日收支**
 
@@ -61,13 +64,13 @@ python3 -B launcher.py --port 0 --no-browser
 | 组件与必要性 | 版本、用途和安装 | 联网、授权与费用 | 缺失影响 |
 |---|---|---|---|
 | Python，必需 | [3.11+ 完整版](https://www.python.org/downloads/)，提供回环 HTTP 服务。[SQLite](https://sqlite.org/) 随 Python 提供，需可写项目目录 | 下载安装需网络，运行本地，免费 | 无法启动 |
-| 浏览器，必需 | 近期 [Chrome](https://www.google.com/chrome/) 或 [Edge](https://www.microsoft.com/edge/download)，启用 JS。 | 基本流程本地运行，无接口费 | 页面交互不可用 |
+| 浏览器，必需 | 近期 [Chrome](https://www.google.com/chrome/) 或 [Edge](https://www.microsoft.com/edge/download)，启用 JS。 | 本机 Qwen 核算在本机运行，固定云端对照可能按用量计费 | 页面交互不可用 |
 | 界面字体，随包 | [AF Crayon Hand 0.5](static/AF-Crayon-NOTICE.txt)，WOFF2 | 本地加载，OFL，无费用 | 校验失败需重新解压 |
 | 开发与自动化，仅开发者 | [Node.js 22+ 与 npm](https://nodejs.org/)、[Playwright 1.x](https://playwright.dev/) 与本机 Chrome，在单独测试目录用 `npm install -D playwright@1` | 安装需网络，无推理费用 | 影响自动化复测，不影响运行 |
 | 本机语音，可选 | [SenseVoiceSmall](https://huggingface.co/FunAudioLLM/SenseVoiceSmall) 的 sherpa-onnx 量化版。见下方准备方法 | 下载需网络，遵守模型许可。启用麦克风需授权 | 改用文字或系统听写 |
-| 离线金额复核，可选 | [llama.cpp](https://github.com/ggml-org/llama.cpp) 的 llama-completion 和 [Qwen2.5-Coder 7B](https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct) 兼容 GGUF，分别放在 `.local-llm/llama-completion` 和 `.local-llm/qwen.gguf` | 另行下载并核对许可。速度和内存取决于量化版本，建议先用单笔试算 | 规则核算仍可用 |
+| 本机录入金额核算，必需 | [llama.cpp](https://github.com/ggml-org/llama.cpp) 的 llama-completion 和 [Qwen2.5-Coder 7B](https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct) 兼容 GGUF，分别放在 `.local-llm/llama-completion` 和 `.local-llm/qwen.gguf` | 另行下载并核对许可。速度和内存取决于量化版本，建议先用单笔试算 | 需安装模型后才能执行本机录入核对 |
 
-基础流程无须安装 pip 包、npm 运行库、独立数据库、GPU 驱动套件、CUDA、Apple Silicon 或 MPS。无需摄像头、定位权限、地图 API 或外部 CDN。桌面建议预留浏览器、解压及导出空间，未标定最低内存或每秒处理量。
+网页和确定性报表无须安装 pip 包、npm 运行库、独立数据库、GPU 驱动套件、CUDA、Apple Silicon 或 MPS。无需摄像头、定位权限、地图 API 或外部 CDN。桌面建议预留浏览器、解压及导出空间，未标定最低内存或每秒处理量。
 
 ### 本机听写组件
 
@@ -76,7 +79,7 @@ python3 -B launcher.py --port 0 --no-browser
 <a id="cloud"></a>
 ## API 配置与费用
 
-如需可选功能，先停止原进程，再在本题目录执行以下命令。用本人获准的比赛授权在终端隐藏输入。也可由服务端进程环境注入。应用推理使用 `SAIG_API_KEY`。不写入配置文件，不向前端返回。未配置时可以直接使用默认本机流程。
+比赛 API 仅用于独立的固定虚构句子对照，不参与本机核价。普通启动读取 `SAIG18_API_KEY` 或 `SAIG_API_KEY`。如需在终端隐藏输入授权，可停止原进程后执行以下命令。密钥不写入文件或前端；本机核算需要已安装的 Qwen，无需比赛 API 密钥。
 
 ```sh
 python3 -B launcher.py --cloud

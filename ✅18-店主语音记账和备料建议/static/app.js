@@ -109,7 +109,7 @@ function sessionReset() {
   state.page=0;
   state.matches=[];
   for(const id of ['search','side','status'])$(id).value='';
-  $('engine').value=state.config.calculator?'model':'rules';
+  $('engine').value=hosted()?'rules':'model';
   selectEngine();
   clearAnalyses();
   setCalculating(false);
@@ -472,7 +472,7 @@ window.addEventListener('afterprint',()=>{
 function selectEngine(){
   clearPending();
   const name=state.config.calculator;
-  say('engine-note',hosted()?'按分核算。核对后再确认入账。':!name?'本机未配置大模型，当前使用规则核算。':
+  say('engine-note',hosted()?'按分核算。核对后再确认入账。':!name?'本机未配置大模型，请按说明安装后重新启动。':
     $('engine').value==='model'?name+' 离线计算 · 按分复核后再确认':'由本机按数量和价格核算，未调用大模型。');
 }
 function setCalculating(active){
@@ -556,7 +556,7 @@ async function preview(choices={},prices={}) {
     say('chosen',stagedText(result.choices));
     if(result.engine==='model'){
       const basis=result.calculated.map(k=>k==='unit_cents'?'单价':'总价');
-      say('model-source',modelLabel(result)+' · 计算'+[...new Set(basis)].join('和'));
+      say('model-source',modelLabel(result)+' · 计算'+[...new Set(basis)].join('和')+' · 模型返回 '+result.values.map(n=>n+' 分').join('、')+' · 已独立复核');
     }else say('model-source','规则核算 · 已按分检查');
     const previewDay=result.entries[0].day;
     const action=state.edit?'更正原流水':'核对 '+result.entries.length+' 笔';
@@ -969,7 +969,7 @@ async function init() {
   const response=await fetch('/api/config',{cache:'no-store'});
   if(!response.ok)throw Error('无权访问，请重新登录。');
   state.config=await response.json();
-  for(const id of ['engine','prep-model','reports-model'])visible(id,!!state.config.calculator);
+  for(const id of ['prep-model','reports-model'])visible(id,!hosted());
   if(state.config.temporary){
     $('account-notice').textContent='当前为临时演示。所有账本在演示服务停止后清空。仅使用虚构资料和临时口令。';
     $('personal').querySelector('h3').textContent='本机专属账本 · 临时演示';

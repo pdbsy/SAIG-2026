@@ -38,9 +38,9 @@ def check_revision(data, revision):
 def cloud_fixture(case_id):
     if not isinstance(case_id, int) or isinstance(case_id, bool) or not 1 <= case_id <= len(CHECKS):
         raise EntryError("云端演示仅支持内置虚构样例。")
-    key = os.environ.get("SAIG_API_KEY")
+    key = os.getenv("SAIG18_API_KEY") or os.environ.get("SAIG_API_KEY")
     if not key:
-        raise EntryError("当前是离线演示。请在终端用 launcher.py --cloud 重新启动。")
+        raise EntryError("服务端未配置比赛授权。配置 SAIG18_API_KEY 或 SAIG_API_KEY 后重启再试。")
     case = CHECKS[case_id - 1]
     payload = {"model": "qwen3.8-flash", "temperature": 0,
                "messages": [{"role": "system", "content": "从虚构面馆口述单句提取JSON对象：product, direction(income/expense), quantity, unit, unit_cents, total_cents。金额单位分。仅返回JSON。"},
@@ -148,11 +148,11 @@ class Store:
                 session["draft"] = draft = object()
                 if "revision" in data:
                     check_revision(data, revision)
-                engine = data.get("engine", "rules")
+                engine = data.get("engine", "rules" if self.hosted else "model")
                 if self.hosted and engine != "rules":
                     raise EntryError("共享账本仅支持规则核算。")
-                if engine not in ("model", "rules"):
-                    raise EntryError("请选择本机大模型或规则核算。")
+                if not self.hosted and engine != "model":
+                    raise EntryError("本机记账使用离线大模型，请配置模型后重新核对。")
                 fields = []
                 entries, corrected = parse_batch(data.get("text"), data.get("day"), fields,
                                                   open_items=True, prices=data.get("prices"))

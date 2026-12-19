@@ -1,4 +1,4 @@
-"""Local, standard-library web launcher. Only an explicit --cloud enables paid requests."""
+"""Local, standard-library web launcher. Model requests use server-side authorization and occur on user actions."""
 import argparse
 import errno
 import getpass
@@ -77,14 +77,9 @@ def configure(cloud, check):
     if "SAIG_TENANT" in os.environ:
         raise SetupError("托管部署需独立网关。请用未设置 SAIG_TENANT 的本机终端。")
     os.environ["SAIG_ENABLE_CLOUD"] = "0"
-    if not cloud:
-        for name in ("SAIG_API_KEY", "SAIG_IMAGE_API_KEY"):
-            os.environ.pop(name, None)
-        print("本机模式，不调用付费接口。需要比赛服务时可用 --cloud。")
-        return
     name = "SAIG_API_KEY"
-    key = os.getenv(name, "").strip()
-    if not key and not check and sys.stdin.isatty():
+    key = (os.getenv("SAIG18_API_KEY") or os.getenv(name, "")).strip()
+    if not key and cloud and not check and sys.stdin.isatty():
         print("仅输入比赛网关的个人授权，输入隐藏，仅本次运行有效。按 Ctrl+C 取消。")
         try:
             with warnings.catch_warnings():
@@ -93,7 +88,8 @@ def configure(cloud, check):
         except (EOFError, getpass.GetPassWarning):
             raise SetupError("当前终端不能隐藏输入。请换用系统终端。") from None
     if not key:
-        raise SetupError(f"未配置 {name}。请在交互终端用 --cloud 启动并隐藏输入，或去掉 --cloud。")
+        print("未配置比赛 API；本机账本仍可使用已安装的离线模型。")
+        return
     if not re.fullmatch(r"[!-~]{1,512}", key) or key.lower().startswith(("sk-proj-", "sk-svcacct-", "sk-admin-")):
         raise SetupError("授权格式不适用于比赛网关，请检查后重试。")
     os.environ[name] = key
@@ -163,7 +159,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="在临时端口检查页面和依赖，不调用付费接口")
     parser.add_argument("--no-browser", action="store_true", help="打印网址，不自动打开页面")
     parser.add_argument("--port", type=int, default=8718, help="本机端口，0 表示自动分配")
-    parser.add_argument("--cloud", action="store_true", help="手动启用比赛服务，可能计费")
+    parser.add_argument("--cloud", action="store_true", help="在终端隐藏输入缺少的比赛授权（仅固定虚构云端对照可能计费）")
     args = parser.parse_args()
     if sys.version_info < (3, 11):
         raise SetupError("请安装 Python 3.11 或更新版本。")

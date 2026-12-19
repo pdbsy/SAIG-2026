@@ -31,7 +31,7 @@ def available():
 
 def infer(expressions):
     if not available():
-        raise EntryError("本机未安装大模型，可使用规则核算。")
+        raise EntryError("本机未安装大模型，请安装模型后重试。")
     prompt = (f"<|im_start|>system\n{SYSTEM}<|im_end|>\n<|im_start|>user\n"
               f"{json.dumps(expressions)}<|im_end|>\n<|im_start|>assistant\n")
     # GBNF fixes only the shape and length. No answer or account data is supplied.
@@ -49,9 +49,9 @@ def infer(expressions):
                                 env={"PATH": os.defpath})
         return result.stdout.decode().strip().removesuffix("[end of text]").strip()
     except subprocess.TimeoutExpired:
-        raise EntryError("本机大模型计算超时，请稍后重试或使用规则核算。") from None
+        raise EntryError("本机大模型计算超时，请稍后重试。") from None
     except (OSError, subprocess.CalledProcessError, UnicodeError):
-        raise EntryError("本机大模型未能完成计算，请检查本地组件或使用规则核算。") from None
+        raise EntryError("本机大模型未能完成计算，请检查本地组件后重试。") from None
     finally:
         BUSY.release()
 
@@ -64,7 +64,7 @@ def checked(expressions, expected):
         raise EntryError("大模型没有给出完整数值，未采用本次结果。") from None
     if (not isinstance(values, list) or any(type(v) is not int for v in values)
             or values != expected):
-        raise EntryError("大模型结果与本机复核不一致，未采用本次结果。请核对输入或使用规则核算。")
+        raise EntryError("大模型结果与本机复核不一致，未采用本次结果。请核对输入后重试。")
     return {"values": values, "model": MODEL, "elapsed_ms": round((time.monotonic() - start)*1000)}
 
 
@@ -79,7 +79,7 @@ def amounts(entries, fields):
             yuan = Decimal(item["total_cents"]) / 100
             expressions.append(f"{yuan} / {q} * 100")
     result = checked(expressions, [item[key] for item, key in zip(entries, fields)])
-    for item, field, value in zip(entries, fields, result.pop("values")):
+    for item, field, value in zip(entries, fields, result["values"]):
         item[field] = value
     return dict(result, calculated=fields)
 

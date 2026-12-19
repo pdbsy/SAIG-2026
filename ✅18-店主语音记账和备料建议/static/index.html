@@ -63,7 +63,7 @@
     </div>
     <div class="row actions">
       <div class="engine-choice">
-       <select id="engine" aria-label="金额计算方式"><option value="model">本机大模型</option><option value="rules">规则核算</option></select>
+       <input id="engine" type="hidden" value="model">
        <span class="hint" id="entry-day"></span>
       </div>
       <button class="primary" id="preview">核对金额　→</button>
@@ -210,8 +210,8 @@
    <div class="row test-row"><h3>口述题卡与人工底稿</h3><select id="result-mode" aria-label="查看验证层级"><option value="text">文字解析</option><option value="synthetic">合成音频</option><option value="microphone">现场试读</option></select></div>
    <div id="checks"></div>
   </article>
-  <details id="cloud" class="card"><summary>可选云端样例对照</summary>
-   <p class="sub">仅用于固定的虚构样例。需运行 launcher.py --cloud，手动请求会消耗额度。结果不入账。</p>
+  <details id="cloud" class="card"><summary>云端固定样例对照</summary>
+   <p class="sub">仅用于固定虚构样例。需配置服务端比赛授权，手动请求可能消耗额度。对照结果不入账。</p>
    <select id="cloud-case" aria-label="云端样例"></select>
    <label><input type="checkbox" id="consent"> 同意发送上方这一条内置虚构文本</label>
    <button id="cloud-run" class="soft" disabled>请求云端对照</button><p id="cloud-result" class="feedback"></p>
