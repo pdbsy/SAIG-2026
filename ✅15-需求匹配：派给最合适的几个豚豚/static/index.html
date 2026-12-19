@@ -35,9 +35,9 @@
             <label class="sr" for="text">求助内容</label>
             <p class="time-scope" id="time-scope">仅限虚拟当天 · 可演示任意时段，与现实钟点无关。</p>
             <textarea id="text" aria-describedby="time-scope parse-feedback" maxlength="500" rows="3" placeholder="输入虚构求助，如下午三点前帮我到食堂取餐，约二十分钟"></textarea>
-            <div class="samples" role="group" aria-label="载入虚构样例"><span>样例</span><button id="sample">取书</button><button id="move">搬桌子</button><button id="incomplete">缺条件</button><button id="empty">无人空闲</button></div>
-            <div class="mode"><select id="mode" aria-label="解析模式"><option value="local">本地规则解析</option><option value="cloud">云端解析</option></select><button id="parse" class="outline">提取求助条件</button></div>
-            <label id="cloud-confirm-wrap" class="check hidden"><input type="checkbox" id="cloud-confirm"> 仅含虚构求助，同意发送文本至比赛云端</label>
+            <div class="samples" role="group" aria-label="载入虚构样例"><span>载入虚构样例</span><button id="sample">取书</button><button id="move">搬桌子</button><button id="incomplete">缺条件</button><button id="empty">无人空闲</button></div>
+            <label id="cloud-confirm-wrap" class="check"><input type="checkbox" id="cloud-confirm"> 仅含虚构求助，同意发送文本至比赛云端</label>
+            <div class="mode"><button id="parse" class="outline">模型提取求助条件</button></div>
             <div id="parse-feedback" class="feedback" role="status"></div>
             <a id="to-preview" class="rank-jump hidden" href="#board-title">查看首轮名单 ↓</a>
             <form id="request-form">

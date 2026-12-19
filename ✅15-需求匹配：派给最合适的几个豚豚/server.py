@@ -27,9 +27,9 @@ class NoRedirect(HTTPRedirectHandler):
 
 
 def cloud_parse(text):
-    key = os.environ.get("SAIG_API_KEY")
+    key = (os.environ.get("SAIG15_API_KEY", "").strip() or os.environ.get("SAIG_API_KEY", "").strip())
     if not key:
-        raise ValueError("云端接口未配置，请切换规则模拟或手工补录")
+        raise ValueError("比赛模型未配置。请在服务端设置 SAIG15_API_KEY 或 SAIG_API_KEY，重启后重试")
     model = os.environ.get("SAIG_MODEL", "qwen3.8-flash")
     if model not in ("qwen3.8-flash", "qwen4-max"):
         raise ValueError("云端模型配置不受支持")
@@ -59,7 +59,7 @@ def cloud_parse(text):
             raise ValueError
         return normalize_parse(fields)
     except (URLError, TimeoutError, OSError, ValueError, KeyError, IndexError, TypeError):
-        raise ValueError("云端解析暂不可用，请切换规则模拟或手工补录") from None
+        raise ValueError("比赛模型解析失败，请检查授权、额度和网络后重试") from None
 
 
 def parse_request(value):
@@ -67,10 +67,10 @@ def parse_request(value):
     if not isinstance(text, str) or not 0 < len(text.strip()) <= 500:
         raise ValueError("请输入 1–500 字的虚构求助")
     local = parse_text(text)
-    if value.get("mode", "local") == "local" or local["blocked"]:
-        return {**local, "mode": "local"}
-    if value.get("mode") != "cloud":
-        raise ValueError("未知解析模式")
+    if value.get("mode", "cloud") != "cloud":
+        raise ValueError("求助文本须由比赛模型解析")
+    if local["blocked"]:
+        return {**local, "mode": "blocked"}
     if value.get("synthetic_confirmed") is not True:
         raise ValueError("云端模式须确认文本仅含虚构求助")
     if re.search(r"\d{7,}|@|学号|姓名|电话|微信|身份证", text):
@@ -86,7 +86,7 @@ def parse_request(value):
 
 def checked_request(value):
     if "text" in value:
-        original = parse_request({"text": value["text"]})
+        original = parse_text(value["text"])
         if original["blocked"]:
             raise ValueError("、".join(original["issues"]))
         for name in ("radius", "budget", "deadline", "priority"):
@@ -127,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json({"candidates": public_candidates(), "zones": list(PLACES),
                             "places": {key: names[0] for key, names in PLACES.items()},
                             "categories": list(CATEGORIES), "examples": [e[0] for e in EXAMPLES],
-                            "cloud_optional": True})
+                            "model_required": True})
             return
         assets = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
                   "/af-crayon-hand.woff2": ("af-crayon-hand.woff2", "font/woff2"), "/af-frame.svg": ("af-frame.svg", "image/svg+xml"), "/af-rule.svg": ("af-rule.svg", "image/svg+xml"),

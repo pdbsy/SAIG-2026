@@ -154,7 +154,7 @@ class MatchingTest(unittest.TestCase):
         offers = {c["id"]: c for c in CANDIDATES}
         for text, zone, start, end, radius, budget, high in samples:
             with self.subTest(text=text):
-                result = parse_request({"text": text})
+                result = parse_text(text)
                 self.assertFalse(result["blocked"] or result["missing"])
                 for key, expected in zip(("zone", "start", "end", "radius", "budget", "priority"),
                                          (zone, start, end, radius, budget, high)):
@@ -215,13 +215,16 @@ class MatchingTest(unittest.TestCase):
     def test_cloud_only_after_explicit_consent_using_stub(self):
         with patch("server.cloud_parse") as cloud:
             text = "下午三点前食堂取餐，约二十分钟，最多五元"
-            parse_request({"text": text})
+            with self.assertRaises(ValueError):
+                parse_request({"text": text})
+            with self.assertRaises(ValueError):
+                parse_request({"text": text, "mode": "local", "synthetic_confirmed": True})
             with self.assertRaises(ValueError):
                 parse_request({"text": text, "mode": "cloud"})
             parse_request({"text": text + "，不同意", "mode": "cloud", "synthetic_confirmed": True})
             cloud.assert_not_called()
             cloud.return_value = {"category": "借物", "zone": "C区", "start": "15:00", "end": "15:20"}
-            result = parse_request({"text": text, "mode": "cloud", "synthetic_confirmed": True})
+            result = parse_request({"text": text, "synthetic_confirmed": True})
             self.assertEqual((result["end"], result["zone"], result["budget"]), ("15:00", "B区", 5))
             cloud.assert_called_once_with(text)
 

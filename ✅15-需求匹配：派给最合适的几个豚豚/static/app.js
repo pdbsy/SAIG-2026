@@ -185,8 +185,7 @@ async function preview() {
     if (!result.ranked.length) {
       feedback("无人满足全部条件，已停止派单。可调整条件或记录本次结果。",true);
     } else {
-      feedback(draft.mode === "cloud" ? "云端已返回，结合本地约束生成预览，请核对。" :
-        "本地规则已计算，请核对条件后派单。");
+      feedback("模型已返回，结合确定性约束生成预览，请核对。");
     }
   } catch (err) {
     if (version === previewVersion) {
@@ -207,16 +206,19 @@ function invalidate() {
   $("cloud-confirm").checked = false;
   $("request-form").reset();
   campusMap("",phone.matches);
-  feedback("请点击「提取求助条件」更新匹配预览。");
+  feedback("核对文本仅含虚构求助，确认后点击「模型提取求助条件」。");
 }
 
 async function extract() {
+  if (!$("cloud-confirm").checked) {
+    feedback("请先确认文本仅含虚构求助，并同意提交比赛模型。", true);
+    focusAfterRun = $("cloud-confirm");
+    return;
+  }
   clearPreview();
-  $("request-form").reset();
-  draft = null;
-  feedback("正在解析求助…");
+  feedback("比赛模型正在解析求助…");
   try {
-    draft = await api("parse",{text:$("text").value, mode:$("mode").value,
+    draft = await api("parse",{text:$("text").value,
       synthetic_confirmed:$("cloud-confirm").checked});
   } catch (error) {
     feedback(error.message,true);
@@ -238,12 +240,9 @@ async function extract() {
   await preview();
 }
 
-async function sample(text) {
+function sample(text) {
   $("text").value = text;
-  $("mode").value = "local";
-  $("cloud-confirm-wrap").classList.add("hidden");
   invalidate();
-  await extract();
 }
 
 function roundHTML(state, round, interactive) {
@@ -288,9 +287,9 @@ function renderDispatch(state) {
       ${fact("距离上限",state.request.radius == null ? "不限" : state.request.radius+" 米")}
       ${fact("预算上限",state.request.budget == null ? "不限" : state.request.budget.toFixed(2)+" 积分")}
       ${fact("意愿",state.request.priority ? "只找高意愿" : "一般或高意愿")}
-    </dl><p class="footnote">${draft?.mode === "cloud" ? "云端解析" : "本地规则解析"} · 本机排序 · 模拟应答</p>`;
+    </dl><p class="footnote">比赛模型解析 · 本机排序 · 模拟应答</p>`;
   $("locked-note").append(map);
-  feedback((draft?.mode === "cloud" ? "云端解析" : "本地规则") + " · 本单条件已确认，排序由本机计算。");
+  feedback("比赛模型解析 · 本单条件已确认，排序由本机计算。");
   $("publish").textContent = state.rounds.length ? "本单已发布" : "已记录 · 0 人受邀";
   $("compose-title").textContent = "已确认的求助";
   $("back-to-board").href = "#board-title";
@@ -340,10 +339,7 @@ async function reset() {
   $("publish").innerHTML = "确认并派单 <span>→</span>";
   $("status").textContent = "尚未邀请";
   $("reset").textContent = "重置";
-  $("text").value = "";
-  $("mode").value = "local";
-  $("cloud-confirm-wrap").classList.add("hidden");
-  invalidate();
+  sample(data.examples[0]);
   window.scrollTo(0,0);
 }
 
@@ -405,10 +401,6 @@ async function boot() {
     previewTimer = setTimeout(preview,160);
   });
   $("text").addEventListener("input", invalidate);
-  $("mode").addEventListener("change",()=>{
-    $("cloud-confirm-wrap").classList.toggle("hidden",$("mode").value!=="cloud");
-    invalidate();
-  });
   $("parse").onclick = ()=>run(extract);
   $("reset").onclick = $("next").onclick = ()=>run(()=>reset());
   for (const [id,text] of Object.entries({sample:data.examples[0], move:data.examples[8],
@@ -448,6 +440,6 @@ async function boot() {
   document.querySelectorAll(".nav").forEach(button=>button.onclick = ()=>switchView(button.dataset.view));
   phone.addEventListener("change",()=>campusMap($("zone").value,phone.matches));
   renderPool();
-  await sample(data.examples[0]);
+  sample(data.examples[0]);
 }
 run(boot);
