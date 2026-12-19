@@ -341,7 +341,8 @@ class Handler(BaseHTTPRequestHandler):
                     except ValueError as exc:
                         return self.send({"error":str(exc)},code=404)
                 if action == "qr":
-                    url = f"http://{self.headers['Host']}/s/{shop['id']}"
+                    base = getattr(self.server, "market_origin", "http://" + self.headers['Host'])
+                    url = f"{base}/s/{shop['id']}"
                     return self.send(qr.png(url), "image/png")
                 self.browser()
                 return self.send(dict(customer_view(shop), cloud=cloud.enabled()))

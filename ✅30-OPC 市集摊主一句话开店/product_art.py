@@ -14,17 +14,12 @@ SLOT = threading.Lock()
 
 
 def runtime():
-    # Public checkout and competition workspace have different directory depths.
-    roots = [ROOT]
-    if ROOT.parent.name == "SAIG-60":
-        roots.append(ROOT.parent / "33")
-    python = next((p for p in (r / ".image-env/bin/python" for r in roots) if p.is_file()), None)
-    if not python:
+    python = ROOT / ".image-env/bin/python"
+    if not python.is_file():
         return None
-    repo = ROOT.parent.parent if ROOT.parent.name == "SAIG-60" else ROOT.parent
-    candidates = [repo / "model/z-image/files"]
-    candidates.extend(r / ".image-models/z-image-turbo" for r in roots
-                      if (r / ".image-models/z-image-turbo/.verified").is_file())
+    candidates = [ROOT.parent / "model/z-image/files"]
+    if (ROOT / ".image-models/z-image-turbo/.verified").is_file():
+        candidates.append(ROOT / ".image-models/z-image-turbo")
     for weights in candidates:
         if all((weights / name).is_file() for name in (
                 "tokenizer/tokenizer.json", "transformer/0.safetensors",

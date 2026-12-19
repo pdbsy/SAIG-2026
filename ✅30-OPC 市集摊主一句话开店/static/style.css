@@ -1022,3 +1022,15 @@ dialog.interview,dialog.portrait-modal{width:min(600px,calc(100% - 26px));paddin
   html[data-saig-tone] .order-menu-row .order-name {display:block}
   html[data-saig-tone] .order-name small {text-align:left}
 }
+
+@media screen {
+  .work-filters { display:flex; flex-wrap:wrap; align-items:end; gap:10px; margin:14px 0; color:var(--af-text); font:16px/24px var(--af-font-body) }
+  .work-filters label { display:grid; gap:4px; flex:1 1 130px; min-width:0 }
+  .work-filters :is(input,select,button) { min-width:0; width:100%; max-width:100%; min-height:44px; padding:6px 9px; background:var(--af-surface); color:var(--af-text); border:1px solid var(--af-border-control); border-radius:var(--af-radius-control); font:inherit; box-sizing:border-box }
+  .work-filters button { width:auto; cursor:pointer }
+  .work-filters button:hover { background:var(--af-surface-hover) }
+  .work-filters :focus-visible { outline:2px solid var(--af-text); outline-offset:3px }
+  .work-line { display:flex; flex-wrap:wrap; gap:4px 14px; justify-content:space-between; padding:10px 0; background:var(--af-rule) left bottom/100% 2px no-repeat; color:var(--af-text); font:16px/24px var(--af-font-body); overflow-wrap:anywhere }
+  .work-line b { margin-left:auto; text-align:right; font-variant-numeric:tabular-nums }
+}
+@media print { .work-filters { display:none!important } }

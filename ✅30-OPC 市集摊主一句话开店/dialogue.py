@@ -125,61 +125,6 @@ class Turn:
             return dict(text=f"每样按一个标价单位算，{detail}，合计 {total} 元。", known=True, source="商品标价合计")
         return None
 
-    def payment_help(self):
-        if not self.fact and not self.example:
-            return None
-        if self.fact and not broad(self.fact):
-            if not self.example:
-                return None
-            text = self.fact.rstrip("。") + "。"
-            if "现金" in self.fact and not re.search("不收现金|不支持现金|不用现金|无现金", self.fact):
-                text += "比如付现金时，可以先问问有没有零钱找。"
-            elif "扫码" in self.fact and "不" not in self.fact:
-                text += "比如用手机结账，可以先问：“是我扫您，还是您扫我？”"
-            else:
-                text += "结账前可以问：“我需要提前准备什么？”"
-            return suggestion(text, "pay")
-        if self.payment and not self.example:
-            method = self.payment[0]
-            how = method if method in ("刷卡", "扫码", "转账", "赊账") else "用" + method
-            return suggestion(f"摊主没单独列出{method}。到摊位可以直接问：“能{how}结账吗？”", "pay")
-        if not self.fact:
-            return suggestion("常见的有微信、支付宝扫码和现金。本店还没列出具体方式，选好后可以问问摊主。", "pay")
-        if not self.example:
-            return suggestion("付款方式挺灵活的。常见的有微信、支付宝扫码，还有现金。你平时喜欢怎么付？", "pay")
-        item = self.names[0] if self.names else "东西"
-        examples = [
-            f"比如买{item}时，可以问：“我扫您的微信还是支付宝？”要是带了现金，也可以问：“方便找零吗？”",
-            "如果只带了手机，可以先问：“我用支付宝，您扫我还是我扫您？”这样就知道该打开付款码还是扫一扫了。",
-            "比如想付现金，可以先说：“我只有一张大钞，方便找零吗？”也可以提前备好零钱。",
-        ]
-        return suggestion(examples[self.round % len(examples)], "pay")
-
-    def recommend(self):
-        names = self.names
-        if not names:
-            return None
-        mentioned = [n for n in names if n in self.q]
-        start = mentioned[0] if mentioned else names[0]
-        if self.follow and self.previous:
-            start = next((n for n in names if n not in self.previous), names[(names.index(self.previous[0])+1) % len(names)])
-        if self.shop["theme"] == "coffee":
-            if re.search("奶香|奶咖|拿铁", self.q):
-                start = next((n for n in names if "拿铁" in n), start)
-            if re.search("不喝咖啡|不想喝|想吃", self.q):
-                start = next((n for n in names if re.search("可颂|面包|贝果|吐司|蛋糕", n)), start)
-        rest = [n for n in names if n != start]
-        pair = re.search(r"搭|配什么|一套|组合|一起|下午茶|加点", self.q)
-        if rest and (pair or (self.example and self.shop["theme"] == "coffee" and self.prior != "price")):
-            other = rest[0]
-            if self.shop["theme"] == "coffee":
-                pastry = lambda n: bool(re.search("可颂|面包|贝果|吐司|蛋糕", n))
-                other = next((n for n in rest if pastry(n) != pastry(start)), other)
-            return suggestion(f"我会试试{start}配{other}。想简单一点，也可以先选{start}，逛一圈再决定要不要加{other}。", "pick", [start, other])
-        if not rest:
-            return suggestion(f"可以先看看{start}。你更在意价格，还是想了解它的细节？", "pick", [start])
-        return suggestion(f"要我选的话，先试试{start}。你更在意预算，还是想让我帮你搭一套？", "pick", [start])
-
     def generated(self, raw):
         """Accept creative suggestions separately from the store's factual answers."""
         idea = raw.get("idea")
@@ -230,42 +175,6 @@ class Turn:
 
     def finish(self, result):
         reply = result
-        if not result.get("suggested") and not result.get("choices") and not self.blocked:
-            expanded = None
-            if self.topic == "pay":
-                expanded = self.payment_help()
-            elif self.topic == "reserve" and broad(self.fact) and not self.example:
-                expanded = suggestion("预订时可以先说想要哪一款、要几份，再跟摊主商量取货时间。", "reserve")
-            elif self.topic in QUESTIONS and (self.example or broad(self.fact)):
-                lead = self.fact.rstrip("。") + "。" if self.fact and not broad(self.fact) else ""
-                example = QUESTIONS[self.topic]
-                if self.topic == "reserve" and self.names:
-                    example = "我想预订" + self.names[0] + "，下午来拿方便吗？"
-                expanded = suggestion(lead + "比如，可以这样问摊主：“" + example + "”", self.topic)
-            elif self.topic in ("pick", "menu", "story", "intro") and (self.example or self.advice or broad(self.fact)):
-                if self.topic == "pick" and self.fact and not broad(self.fact) and not self.example:
-                    expanded = None
-                else:
-                    expanded = self.recommend()
-                    if expanded and self.topic == "story" and self.fact and not broad(self.fact):
-                        expanded["text"] = "摊主想表达的是“" + self.fact.rstrip("。") + "”。" + expanded["text"]
-            elif self.example and self.topic == "price" and self.previous:
-                p = next(p for p in self.shop["products"] if p["name"] == self.previous[0])
-                expanded = answer_price(p)
-                if p["price"]:
-                    expanded["text"] += f"比如买两{p['unit'] or '份'}，按标价合计 {Decimal(p['price'])*2} 元。"
-            elif self.example and self.topic in ("hours", "place"):
-                when = self.shop.get("hours")
-                where = self.shop.get("place")
-                if when and where:
-                    expanded = suggestion(f"比如和朋友约好逛店，就可以把这两条信息一起发给对方：“{where}，出摊时间是{when}。”", self.topic)
-            elif self.example and not self.topic:
-                expanded = interview.clarify("想听哪方面的例子？", ["怎么搭配", "怎么付款", "提前预订"])
-            if expanded:
-                engine = "fallback" if result.get("engine") == "fallback" else "local"
-                reply = dict(expanded, engine=engine)
-                if engine == "fallback":
-                    reply["reason"] = result["reason"]
         key = topic_of(reply)
         if key and not reply.get("choices"):
             refs = reply.pop("references", None)

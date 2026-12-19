@@ -13,7 +13,7 @@ from shop import answer, followup
 BASE = "https://llm.markyin.com/v1"
 # The two roles have separate fixed models. Never accept model IDs from clients.
 BUILD_MODEL = "qwen4-max"
-ASSISTANT_MODEL = "deepseek-v4.1-flash-1214"
+ASSISTANT_MODEL = "qwen3.8-flash"
 SLOT = threading.BoundedSemaphore(1)
 PRIVATE = re.compile(
     r"\d{7,}|https?[:：]|www\.|@|微信(?!支付|扫码|付款)|电话|身份证|银行卡|住址|姓名|联系方式|手机号|密钥|"
@@ -181,16 +181,15 @@ def resolve(shop, body, question=None):
     if OUT_OF_SCOPE.search(re.sub(r"\s", "", unicodedata.normalize("NFKC", question))):
         return dict(engine="local", known=False, source="只读本店",
                     text="我能帮你了解本店、选商品和想搭配，不能修改内容或访问其他店铺。")
-    continued = followup(shop, body.get("previous"), question)
-    turn = Turn(shop, body, question, continued or local)
-    direct = continued or turn.price()
+    if body.get("mode") != "api" or not enabled():
+        raise ValueError("智能问答需要云端授权。请重启并输入 API Key，再启用助手。仍可直接预订商品。")
+    if body.get("readShop") is not True or body.get("fictional") is not True:
+        raise ValueError("请确认仅发送虚构的店铺资料和问题。")
+    context = public_shop(shop)
+    turn = Turn(shop, body, question, followup(shop, body.get("previous"), question) or local)
+    direct = turn.price()
     if direct:
         return turn.finish({**direct, "engine": "local"})
-    context = None
-    if body.get("mode") == "api" and body.get("readShop") is True and body.get("fictional") is True:
-        context = public_shop(shop)
-    if local.get("choices") or (local.get("topic") and (context is None or not local["known"] and not turn.open)):
-        return turn.finish({**local, "engine": "local"})
     return turn.finish(resolve_request(shop, body, question, local, context, turn))
 
 
@@ -225,4 +224,4 @@ def resolve_request(shop, body, question, local, context, turn):
             reason = "API 返回格式不符"
         finally:
             SLOT.release()
-    return {**local, "engine": "fallback", "reason": reason}
+    raise ValueError(reason + "。请检查输入、授权或网络后重试。")

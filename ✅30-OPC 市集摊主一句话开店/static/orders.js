@@ -155,7 +155,7 @@ export function makeOrders({api,show,esc,icon,picture,modal,body,current,chat,hi
       <p class="order-location">${icon('pin')}${esc(s.place||'取货地点待确认')}</p>
       <div class="order-receipt">${lines(items)}</div>
       <div class="order-line"><span>共 ${count} 件</span><strong>${fmt(amount)}</strong></div></div>
-      <p class="order-note">本机演示 · 提交后等待摊主接单，不扣款、不锁库存。</p>
+      <p class="order-note">模拟预订 · 提交后等待摊主接单，不扣款、不锁库存。</p>
       <p class="order-error" role="alert"></p>
       <div class="order-bottom"><button class="text-btn" data-order="edit">${icon('back')}修改</button>
         <button class="btn primary" data-order="submit">提交预订</button></div>`,'order-review');
@@ -186,7 +186,7 @@ export function makeOrders({api,show,esc,icon,picture,modal,body,current,chat,hi
         <div class="order-receipt">${lines(r.items)}</div>
         <div class="order-line"><span>合计</span><strong>${fmt(r.total)}</strong></div>
       </div>
-      <p class="order-note">${hints[r.status]} 本机演示，无需付款。</p>
+      <p class="order-note">${hints[r.status]} 模拟预订，无需付款。</p>
       <div class="order-bottom">
         <button class="text-btn" data-order="${fromChat?'chat':'back'}">${icon('back')}${fromChat?'返回对话':'返回店铺'}</button>
         <button class="btn primary" data-order="mine">我的预订${icon('right')}</button></div>`,'order-result');
@@ -202,6 +202,45 @@ export function makeOrders({api,show,esc,icon,picture,modal,body,current,chat,hi
       ${!next.length?'':`<div class="order-buttons">${next.map(key=>`<button class="btn ${['accepted','picked'].includes(key)?'primary':''}" data-order="change" data-status="${key}" ${key==='picked'&&r.pickupBlock?'disabled':''}>${actionNames[key]}</button>`).join('')}</div>`}
       </article>`;
   }
+  // Retain the seller's search across refresh and order transitions, never across shops.
+  let filters={};
+  function bindOrders(orders){
+    const shop=current().id;
+    if(filters.shop!==shop)filters={shop,day:'',state:'',term:''};
+    const controls=one('.work-filters');
+    const [term,day,state]=controls.querySelectorAll('input,select');
+    for(const date of [...new Set(orders.map(r=>r.pickup.slice(0,10)))].sort())day.add(new Option(date,date));
+    for(const [key,label] of Object.entries(status))state.add(new Option(label,key));
+    term.value=filters.term;
+    day.value=filters.day;
+    state.value=filters.state;
+    const download=one('#prepCsv');
+    function apply(){
+      filters={shop,term:term.value,day:day.value,state:state.value};
+      const query=term.value.trim().toLowerCase();
+      const matched=orders.filter(r=>(!day.value||r.pickup.startsWith(day.value))&&
+        (!state.value||state.value===r.status)&&
+        [r.code,...r.items.map(p=>p.name)].some(x=>x.toLowerCase().includes(query)))
+        .sort((a,b)=>a.pickup.localeCompare(b.pickup));
+      const prep=new Map();
+      const accepted=matched.filter(r=>r.status==='accepted');
+      for(const r of accepted)for(const p of r.items){
+        const date=r.pickup.slice(0,10),key=date+':'+p.index;
+        if(!prep.has(key))prep.set(key,[date,p.name,p.unit||'件',0]);
+        prep.get(key)[3]+=p.qty;
+      }
+      const rows=[...prep.values()];
+      one('#prepCount').textContent='匹配 '+matched.length+' 单 · 待取货 '+accepted.length+' 单';
+      one('#prepList').innerHTML=rows.map(([date,name,unit,n])=>
+        '<div class="work-line"><span>'+date+'　'+esc(name)+'</span><b>'+n+' '+esc(unit)+'</b></div>').join('');
+      download.disabled=!rows.length;
+      download.onclick=()=>exportRows('备货-'+shop,[['取货日期','商品','单位','已接单数量'],...rows]);
+      one('#orderResults').innerHTML=matched.map(card).join('')||'<p class="order-empty">没有匹配的预订</p>';
+    }
+    controls.oninput=apply;
+    one('#clearOrders').onclick=()=>{term.value=day.value=state.value='';apply();term.focus()};
+    apply();
+  }
   async function list(asManager=false){
     manager=Boolean(asManager&&!customerView);
     const heading=manager?'预订订单':'我的预订';
@@ -215,16 +254,24 @@ export function makeOrders({api,show,esc,icon,picture,modal,body,current,chat,hi
       body.innerHTML=`
         <div class="order-foot"><b>${esc(current().name)}</b>
           <button class="text-btn" data-order="refresh">${icon('switch')}刷新</button></div>
-        <p class="sub">${manager?'待接单 '+waiting+' · 待取货 '+active+' · 共 '+orders.length+' 单':'本浏览器的预订 · '+esc(current().place||'地点待确认')}</p>
+        <p class="sub">${manager?'待接单 '+waiting+' · 待取货 '+active+' · 共 '+orders.length+' 单':'我的预订 · '+esc(current().place||'地点待确认')}</p>
         ${manager?`<div class="order-foot rest-summary">
           <span>${breaks.length?'休息　'+breaks.map(offLabel).join('、'):esc(current().hours||'出摊时间未填写')}</span>
           <button class="text-btn" data-order="rest">${icon('clock')}设置休息时间</button></div>`:''}
         <p class="order-error" role="alert"></p>
-        ${orders.length?orders.map(card).join(''):`<div class="order-empty">${icon('list')}<p>暂时没有预订</p></div>`}
+        ${manager&&orders.length?`<div class="work-filters">
+          <label>取货号或商品<input type="search" placeholder="如 Q0001" maxlength="60"></label>
+          <label>取货日期<select><option value="">全部日期</option></select></label>
+          <label>进度<select><option value="">全部状态</option></select></label>
+          <button type="button" id="clearOrders">清空筛选</button>
+        </div><p id="prepCount" class="sub" role="status"></p>
+        <div id="prepList"></div><button type="button" class="text-btn" id="prepCsv">导出备货表 CSV</button>
+        <div id="orderResults"></div>`:orders.length?orders.map(card).join(''):`<div class="order-empty">${icon('list')}<p>暂时没有预订</p></div>`}
         <div class="order-bottom">
-          <small>仅本机演示 · 不扣款</small>
+          <small>仅模拟预订 · 不扣款</small>
           ${manager?'<button class="text-btn" data-action="close">返回店铺预览</button>':'<button class="btn primary" data-order="new">预订商品</button>'}
         </div>`;
+      if(manager&&orders.length)bindOrders(orders);
     }catch(e){if(isCurrent(ticket))error(e.message)}
   }
   function breakRow(row={day:-1}){
@@ -309,4 +356,18 @@ export function makeOrders({api,show,esc,icon,picture,modal,body,current,chat,hi
     if(!document.hidden&&showingList&&modal.open&&modal.classList.contains('order-list'))list(manager);
   });
   return {chatCard,list,open};
+}
+
+function exportRows(title, rows) {
+  const cell = value => {
+    const text = String(value ?? '');
+    return '"' + (/^\s*[=+\-@＝＋－＠]/u.test(text) ? "'" : '') + text.replaceAll('"','""') + '"';
+  };
+  const content = rows.map(row => row.map(cell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\ufeff',content],{type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = title + '.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),30000);
 }
