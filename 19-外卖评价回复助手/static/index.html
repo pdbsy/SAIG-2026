@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>回声 · 外卖评价回复助手</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:,">
+<script defer src="/app.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+<svg class="symbols" width="0" height="0" aria-hidden="true">
+  <symbol id="bubble" viewBox="0 0 24 24"><path d="M8 19 3 22l.8-6A9 9 0 1 1 8 19Z"/><path d="M8 11.5h8m-8-4h5"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M9 19q3 5 6 0M12 2v2M4 17h16l-2-4v-3a6 6 0 0 0-12 0v3Z"/></symbol>
+  <symbol id="pen" viewBox="0 0 24 24"><path d="M15 5 19 2l3 4-14 14-5 1 1-5L15 5l4 4M3 6h6M3 10h3"/></symbol>
+  <symbol id="tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M12 16V3L7 8m5-5 5 5M4 15v5h16v-5"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v13l-5-5m5 5 5-5M4 16v5h16v-5"/></symbol>
+  <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12q10-16 20 0Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="bag" viewBox="0 0 24 24"><path d="M5 7h14l2 14H3ZM8 10V6a4 4 0 0 1 8 0v4"/></symbol>
+</svg>
+<header>
+  <div class="bar shell">
+    <a class="logo" href="/" aria-label="回声首页"><span><svg><use href="#bubble"/></svg></span>回声</a>
+    <nav aria-label="主要页面"><button id="nav-work" class="on">评价工作台</button><button id="nav-stats">质量报告</button></nav>
+    <div class="account"><span class="env" id="mode">本地模拟</span><span class="avatar" id="role">店主</span><saig-appearance data-saig-switch></saig-appearance></div>
+  </div>
+</header>
+<main class="shell" id="main">
+  <div class="toolbar">
+    <div class="switch" id="switch" role="group" aria-label="评价来源">
+      <button data-scope="demo" class="on">内置样例</button><button data-scope="local">匿名演练</button>
+    </div>
+    <span id="scope-note"></span>
+    <div class="tools">
+      <a class="plain" id="preview" href="/viewer" target="_blank" rel="noopener noreferrer"><svg><use href="#eye"/></svg>访客预览</a>
+      <button id="reset" class="plain">重置本区</button>
+      <button id="add-open" class="btn"><svg><use href="#up"/></svg>导入匿名文本</button>
+    </div>
+  </div>
+  <div id="message" role="status" aria-live="polite" hidden></div>
+  <div id="announce" class="sr" role="alert"></div>
+  <section id="welcome" hidden>
+    <div class="hero">
+      <div class="hero-text">
+        <div class="overline"><svg><use href="#bag"/></svg>外卖评价回复助手</div>
+        <h1>今天的评价，<br>从差评开始看。</h1>
+        <p id="hero-copy">一次导入 50 条模拟评价，查看分类提醒，逐条审核回复。</p>
+        <button id="load" class="btn dark">导入 50 条样例 <svg><use href="#arrow"/></svg></button>
+      </div>
+      <svg class="hero-art" viewBox="0 0 460 330" aria-hidden="true">
+        <ellipse fill="#ead69e" cx="232" cy="283" rx="165" ry="21"/>
+        <g stroke="#173f37" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+          <path fill="#e7a544" d="m233 97 107-12 42 28 20 143-155 19-34-24Z"/>
+          <path fill="#ffcf62" d="m233 97 123 14 15 161-139-14Z"/>
+          <path fill="none" d="m356 111 26 2m-11 159 11-36 20 20M258 119l2-37q7-62 54-42 28 12 18 88"/>
+          <path fill="#fffcf3" d="M83 137c-30-6-49-27-45-60s37-57 83-54 78 25 79 56c1 31-24 51-58 58l-9 26-29-25Z"/>
+          <path fill="#e87554" d="M116 110C52 65 102 39 118 65c20-23 59 8-2 45Z"/>
+          <path fill="#f9f5eb" d="M77 199q95-42 217-5l-22 67q-79 50-168 3Z"/>
+          <ellipse fill="#f3a95a" cx="185" cy="196" rx="112" ry="36"/>
+          <path fill="#75ac73" d="M114 188q-6-23 18-21 2-26 27-13 14-4 21 19l-39 22Zm92-7q-1-33 22-22 15-20 32 0 24 30-27 31Z"/>
+          <path fill="#fff2cd" d="M143 191q0-18 23-19t41 7q27 25-12 31-50 5-52-19Z"/>
+          <ellipse cx="180" cy="190" rx="13" ry="10" fill="#f5bf3c"/>
+          <path fill="#204f42" d="M72 193q20 27 114 28t110-29l-1 18q-16 27-110 29T74 212Z"/>
+          <path fill="none" d="m233 186 130-151m-115 160L391 59"/>
+          <path stroke-width="8" d="m331 72 32-37m-7 57 35-33"/>
+          <path fill="none" d="M50 166 28 151m22 38-30 4m393-37 17-10m-13 32h22"/>
+        </g>
+      </svg>
+    </div>
+    <div class="notes"><span>网页内差评提醒</span><span>店主逐条确认</span><span>仅生成模拟回执</span></div>
+  </section>
+  <section id="work" hidden>
+    <h1 class="sr">评价工作台</h1>
+    <div class="metrics" id="metrics" role="group" aria-label="按处理进度筛选"></div>
+    <div class="workspace">
+      <aside class="panel inbox" aria-labelledby="inbox-title">
+        <div class="inbox-head"><h2 id="inbox-title" tabindex="-1">评价收件箱</h2><span id="list-count" aria-live="polite"></span></div>
+        <div class="search"><svg><use href="#search-icon"/></svg><input type="search" id="search" placeholder="搜索评价、事由或编号" aria-label="搜索评价、事由或编号"></div>
+        <div id="filters" class="filters" role="group" aria-label="按评价分类筛选"></div>
+        <div id="review-list" role="group" aria-label="评价列表"></div>
+      </aside>
+      <section class="panel review-pane" aria-label="回复审核">
+        <button class="mobile-back plain" id="back">‹ 返回收件箱</button>
+        <div id="detail"></div>
+      </section>
+    </div>
+  </section>
+  <section id="stats" hidden></section>
+  <footer><span>回声 · 外卖评价回复助手</span><span>仅供本地演练，模拟回执不会触达顾客</span></footer>
+</main>
+<dialog id="importer" aria-labelledby="import-title">
+  <form id="add-form">
+    <div class="line"><h2 id="import-title">批量导入匿名文本</h2><button class="close" type="button" data-close aria-label="关闭">×</button></div>
+    <p>每行一条，单条 2–600 字，每批最多 100 条。仅在本机处理，与 50 条内置样例分开统计。</p>
+    <div class="line">
+      <button type="button" class="btn" id="practice">填入 3 条练习文本</button>
+      <label class="plain file">选择 UTF-8 文本<input type="file" id="file" accept=".txt,text/plain"></label>
+    </div>
+    <textarea id="new-text" rows="6" maxlength="65000" required placeholder="粘贴匿名评价，每行一条" aria-label="模拟评价" aria-describedby="line-count import-error"></textarea>
+    <small id="line-count"></small>
+    <label class="check"><input type="checkbox" id="sim-check" required>已移除姓名、联系方式、地址等个人信息</label>
+    <p id="import-error" role="alert" hidden></p>
+    <button class="btn dark full">导入并分类</button>
+  </form>
+</dialog>
+<dialog id="ask" aria-labelledby="question" aria-describedby="description">
+  <form method="dialog">
+    <h2 id="question"></h2>
+    <div id="check-copy" tabindex="0" role="region" aria-label="核对评价与回复" hidden>
+      <div class="line"><b>评价原文</b><small id="check-id"></small></div>
+      <p id="check-source"></p>
+      <div class="line"><b>回复内容</b><small id="check-version"></small></div>
+      <p id="check-reply"></p>
+    </div>
+    <p id="description"></p>
+    <div class="end"><button class="btn" value="cancel">取消</button><button class="btn dark" id="accept" value="yes">确认</button></div>
+  </form>
+</dialog>
+</body>
+</html>
