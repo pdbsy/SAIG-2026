@@ -160,7 +160,7 @@ async function refreshImage() {
   if (!state.diary) return;
   const diary = state.diary;
   const hidden = $("privacy").checked;
-  if (!hidden) $("share-note").textContent = "分享图将显示虚构昵称米粒和青豆。";
+  if (!hidden) $("share-note").textContent = "分享图将保留虚构昵称、日期和碰面细节。";
   try {
     const art = $("meadow");
     await art.decode();
@@ -252,6 +252,7 @@ async function load(mode = "demo") {
   const key = currentKey();
   const previous = state.drafts.get(key);
   $("cloud-panel").hidden = true;
+  $("privacy").checked = true;
   $("privacy").disabled = true;
   $("error").hidden = true;
   $("generate").disabled = $("compare").disabled = $("edit").disabled = true;
@@ -321,7 +322,7 @@ async function compare() {
 function save() {
   if (!state.file) return;
   downloadFile(state.file);
-  const note = $("privacy").checked ? "已请求下载 PNG，昵称已隐藏。" : "已请求下载 PNG，含虚构昵称。";
+  const note = $("privacy").checked ? "已请求下载 PNG，已脱敏。" : "已请求下载 PNG，保留原始细节。";
   $("share-note").textContent = $("image-note").textContent = note;
 }
 
@@ -382,7 +383,7 @@ $("edit").onclick = () => { state.editing = !state.editing; renderEntries(); };
 $("compare").onclick = compare;
 $("privacy").onchange = refreshImage;
 $("preview").onclick = () => {
-  $("image-note").textContent = $("privacy").checked ? "昵称已隐藏" : "图片包含米粒、青豆两个虚构昵称";
+  $("image-note").textContent = $("privacy").checked ? "已隐藏昵称、日期和碰面细节" : "图片保留虚构昵称、日期和碰面细节";
   $("image-dialog").showModal();
 };
 $("download").onclick = $("save-card").onclick = save;

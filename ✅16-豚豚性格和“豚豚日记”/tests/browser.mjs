@@ -296,8 +296,34 @@ async function desktop() {
   assert.equal(await card(), null);
   await page.click("#retry");
   await ready(page);
-  assert.match(await card(), /16:00.*16:30.*尚未取伞/);
-  assert.doesNotMatch(await card(), /贴纸|积分/);
+  const checkMeeting = async () => {
+    assert.equal(await page.locator("#privacy").isChecked(), true);
+    assert.match(await card(), /借.*尚未取伞/);
+    assert.doesNotMatch(await card(), /贴纸|积分|米粒|青豆|图书馆|门口|\d+:\d+/);
+    assert.match((await entries()).join(" "), /16:00.*16:30/);
+  };
+  await checkMeeting();
+  await page.click("#preview");
+  await shot(page, "06-private-meeting");
+  const anonymous = await download(page, "#save-card");
+  await page.keyboard.press("Escape");
+  for (const persona of ["precise", "gentle", "bright"]) {
+    await page.click("[data-persona=" + persona + "]");
+    await ready(page);
+    await checkMeeting();
+    await page.click("#edit");
+    for (const button of await page.locator(".change-btn").all()) await button.click();
+    await ready(page);
+    await page.click("#edit");
+    await checkMeeting();
+    await page.locator("#privacy").uncheck();
+    await ready(page);
+    assert.match(await card(), /米粒.*16:00.*图书馆门口.*16:30.*尚未取伞/);
+    assert.notDeepEqual(await download(page), anonymous);
+  }
+  await choose("declined");
+  assert.equal(await page.locator("#privacy").isChecked(), true);
+  assert.doesNotMatch(await card(), /米粒|青豆|图书馆/);
   await page.click("#reset");
   await ready(page);
   assert.equal(await status(), "已约定");
@@ -375,10 +401,10 @@ try {
   await verifyGraphite(1366);
   await verifyGraphite(320);
   assert.deepEqual(errors, []);
-  assert.equal(results.size, 8);
+  assert.equal(results.size, 9);
   for (const dir of ["samples", "evidence"]) await mkdir(dir, {recursive:true});
   for (const [file, bytes] of results) await writeFile(file, bytes);
-  console.log("PASS: 5 Chrome screenshots, 3 downloaded diary samples.");
+  console.log("PASS: 6 Chrome screenshots, 3 downloaded diary samples.");
 } finally {
   await browser?.close();
   await rm(tmp, {recursive:true, force:true});

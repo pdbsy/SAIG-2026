@@ -5,6 +5,26 @@ export function shareText(text, hideNames) {
   return text.replaceAll("米粒的", "我的").replaceAll("米粒", "我").replaceAll("青豆", "小伙伴");
 }
 
+// Only the personal diary needs the agreed meeting time and place.
+// Keep the same speaker, outcome, tone and edit choice on the public card.
+const privateMeeting = {
+  bright: {
+    borrow: ["我问小伙伴，能借把伞吗？", "我想借一把伞，还提了个见面时间！"],
+    reschedule: ["小伙伴愿意借！问我能不能晚点见？", "小伙伴说能借！同个地方，晚点见行吗？"],
+    confirm: ["好呀！我答应了，就晚点见！", "我说好！新时间说定啦！"]
+  },
+  gentle: {
+    borrow: ["我问小伙伴，能不能借把伞。", "我想借一把伞，便提了个碰面的时间。"],
+    reschedule: ["小伙伴愿意借，问能不能在原处晚些见。", "小伙伴说可以借伞，想把见面时间往后挪一挪。"],
+    confirm: ["我答应了，就约好晚些再见。", "我说好，在原来的地方晚些见吧。"]
+  },
+  precise: {
+    borrow: ["我申请借一把伞，提出见面的时间和地点。", "第一轮，我提出借伞请求和碰面安排。"],
+    reschedule: ["小伙伴同意借伞，提议推迟见面，地点不变。", "第二轮，小伙伴同意借伞，建议稍晚见面。"],
+    confirm: ["我接受调整，确认新的见面时间。", "第三轮，我确认按新时间见面。"]
+  }
+};
+
 function font(size, weight = 500, serif = false) {
   const face = serif ? '"Kaiti SC",STKaiti,KaiTi,"Songti SC",serif' : '"PingFang SC","Microsoft YaHei",sans-serif';
   return weight + " " + size + "px " + face;
@@ -42,8 +62,13 @@ function rect(ctx, x, y, w, h, radius, color) {
 
 export function drawCard(canvas, art, diary, persona, entryText, hidden, origin) {
   const ctx = canvas.getContext("2d");
-  const body = entryText.map(text => shareText(text, hidden));
-  const result = shareText(diary.result, hidden);
+  const meeting = hidden && diary.recordId === "umbrella";
+  const body = entryText.map((text, i) => {
+    const key = diary.entries[i].key;
+    if (meeting && key !== "intro") return privateMeeting[diary.persona][key][diary.selected[i]];
+    return shareText(text, hidden);
+  });
+  const result = meeting ? "已约好新的见面时间，尚未取伞。" : shareText(diary.result, hidden);
   const signed = (hidden ? "我的日记" : "米粒的日记") + "  ·  " + persona;
   ctx.font = font(16, 500, true);
   const groups = body.map(text => lines(ctx, text, 291));
@@ -72,7 +97,7 @@ export function drawCard(canvas, art, diary, persona, entryText, hidden, origin)
   ctx.restore();
   ctx.fillStyle = "#606e51";
   ctx.font = font(11, 600);
-  ctx.fillText("12 月 18 日    星期五", 28, 32);
+  ctx.fillText(hidden ? "校园互助    ·    随手记" : "12 月 18 日    星期五", 28, 32);
   ctx.fillStyle = "#293d30";
   ctx.font = font(20, 800, true);
   ctx.fillText(diary.subject, 28, 57);
