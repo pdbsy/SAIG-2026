@@ -6,6 +6,8 @@
 
 ## 按题恢复
 
+#30 和 #33 共用同一份生图权重。只体验摊主本地配图时运行 `python3 model/restore.py 30`，稍后恢复 #33 时可直接复用。
+
 在仓库根目录用 Python 3.10 或更高版本运行。脚本只依赖标准库。
 
 ```sh
@@ -24,7 +26,7 @@ python3 model/restore.py --check 18 27 29
 | [qwen-coder](qwen-coder/) | #18、#27、#29 | Qwen2.5-Coder-7B-Instruct Q4_K_M | 4.36 GiB |
 | [qwen-asr](qwen-asr/) | #33 | Qwen3-ASR-0.6B，MLX 8 位版 | 964 MiB |
 | [qwen-tts](qwen-tts/) | #33 | Qwen3-TTS-12Hz-1.7B-CustomVoice，含语音分词器 | 2.87 GiB |
-| [z-image](z-image/) | #33 | Z-Image-Turbo，MFLUX 4 位版 | 5.50 GiB |
+| [z-image](z-image/) | #30、#33 | Z-Image-Turbo，MFLUX 4 位版 | 5.50 GiB |
 
 ## 存放与校验
 
@@ -32,7 +34,7 @@ python3 model/restore.py --check 18 27 29
 
 恢复时先在本机核对每个分卷，再逐个核对清单内的模型文件。已校验的模型保存在 `model/模型代号/files/`，每题按需创建相对链接。设备不支持符号链接时，依次尝试硬链接和复制。脚本保留已有的不同版本，发现冲突会停止并提示路径。中断后重复相同的命令可继续使用已下载的完整分卷。模型文件、数据库、密钥、推理程序和运行库均不纳入普通源码提交。
 
-文件校验只说明下载内容与清单相符。llama.cpp、sherpa-onnx、Whisper、MLX 和 MFLUX 等运行环境请按各题说明单独准备。#33 的 MLX 本地推理需要适配设备。未安装时可使用页面提供的键盘输入、规则演示或预置样例。
+文件校验只说明下载内容与清单相符。llama.cpp、sherpa-onnx、Whisper、MLX 和 MFLUX 等运行环境请按各题说明单独准备。#30、#33 的 MLX 本地推理需要适配设备。未安装时可使用页面提供的键盘输入、规则演示或预置样例。
 
 ## 来源与许可
 

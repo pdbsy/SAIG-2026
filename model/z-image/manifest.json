@@ -1,13 +1,14 @@
 {
   "key": "z-image",
   "name": "Z-Image-Turbo · MFLUX 4-bit",
-  "purpose": "本机生成信纸",
+  "purpose": "本机生成商品插画和信纸",
   "source": "https://huggingface.co/filipstrand/Z-Image-Turbo-mflux-4bit/tree/b3a8f31115a11f2f9e2fa0bfbc8d78dcc3e6568b",
   "licenses": [
     "Apache-2.0.txt",
     "Tongyi-Qianwen.txt"
   ],
   "projects": {
+    "30": ".image-models/z-image-turbo",
     "33": ".image-models/z-image-turbo"
   },
   "files": [

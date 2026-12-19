@@ -75,9 +75,10 @@
       "key": "z-image",
       "name": "Z-Image-Turbo · MFLUX 4-bit",
       "projects": [
+        "30",
         "33"
       ],
-      "purpose": "本机生成信纸",
+      "purpose": "本机生成商品插画和信纸",
       "source": "https://huggingface.co/filipstrand/Z-Image-Turbo-mflux-4bit/tree/b3a8f31115a11f2f9e2fa0bfbc8d78dcc3e6568b",
       "bytes": 5907476480,
       "parts": 59
