@@ -10,7 +10,9 @@ from urllib.error import HTTPError
 from urllib.request import ProxyHandler, Request, build_opener
 from urllib.parse import urljoin
 
+import server as application
 from server import Handler, LocalServer, validate_selection
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent
 LOCAL = build_opener(ProxyHandler({}))
@@ -49,7 +51,7 @@ def expect_error(base, data, expected):
 def verify_fact_variants(record, diary):
     status, final_key, speakers = ENDINGS[record]
     entries = diary["entries"]
-    assert diary["status"] == status and diary["mode"] == "demo"
+    assert diary["status"] == status and diary["mode"] == "cloud"
     assert [event["speaker"] for event in diary["dialogue"]] == speakers
     assert [entry["sources"] for entry in entries] == [[], [1], [2], [1, 2] if record == "pending" else [3]]
     assert entries[-1]["key"] == final_key
@@ -82,7 +84,7 @@ def run_http(base):
     for record in ENDINGS:
         variants = []
         for persona in config["personas"]:
-            data = {"recordId": record, "persona": persona, "mode": "demo"}
+            data = {"recordId": record, "persona": persona}
             diary = json_request(base, "/api/diary", data)
             assert (diary["recordId"], diary["persona"]) == (record, persona)
             verify_fact_variants(record, diary)
@@ -96,7 +98,7 @@ def run_http(base):
     expect_error(base, {"recordId": "agreed", "persona": "missing"}, 400)
     expect_error(base, {"recordId": "pending", "persona": "bright", "status": "已约定"}, 400)
     expect_error(base, {"recordId": "agreed", "persona": ["bright"]}, 400)
-    expect_error(base, {"recordId": "agreed", "persona": "bright", "mode": "cloud"}, 503)
+    expect_error(base, {"recordId": "agreed", "persona": "bright", "mode": "demo"}, 400)
     paths = ("/", "/style.css", "/app.js", "/avatar.svg", "/meadow.svg", "/share.js", "/guide",
              "/appearance.css", "/appearance.js", "/af-rule.svg", "/af-frame.svg", "/af-crayon-hand.woff2")
     for path in paths:
@@ -118,17 +120,20 @@ def main():
     parser.add_argument("--browser", action="store_true", help="Run isolated Chrome via Playwright")
     parser.add_argument("--port", type=int, default=0)
     args = parser.parse_args()
-    os.environ["SAIG_CLOUD_ENABLED"] = "0"
+    for name in ("SAIG16_API_KEY", "SAIG_API_KEY"):
+        os.environ.pop(name, None)
     server = LocalServer(("127.0.0.1", args.port), QuietHandler)
     worker = Thread(target=server.serve_forever, daemon=True)
     worker.start()
     base = f"http://127.0.0.1:{server.server_port}/"
     print("Temporary test server", base, flush=True)
     try:
-        run_http(base)
-        if args.browser:
-            safe_env = {key: os.environ[key] for key in ("HOME","PATH","TMPDIR","LANG","NODE_PATH","USER") if key in os.environ}
-            subprocess.run(["node", "tests/browser.mjs", base], check=True, cwd=ROOT, env=safe_env)
+        expect_error(base, {"recordId": "agreed", "persona": "bright"}, 503)
+        with patch.object(application, "choose_cloud_copy", side_effect=lambda diary: {**diary, "mode": "cloud"}):
+            run_http(base)
+            if args.browser:
+                safe_env = {key: os.environ[key] for key in ("HOME","PATH","TMPDIR","LANG","NODE_PATH","USER") if key in os.environ}
+                subprocess.run(["node", "tests/browser.mjs", base], check=True, cwd=ROOT, env=safe_env)
     finally:
         server.shutdown()
         server.server_close()

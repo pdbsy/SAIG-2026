@@ -35,7 +35,7 @@ async function newPage(width, height, mobile = false) {
     }
     if (req.method() === "POST") {
       const data = req.postDataJSON();
-      if (req.url() !== base + "api/diary" || data.mode !== "demo") {
+      if (req.url() !== base + "api/diary" || Object.hasOwn(data, "mode")) {
         errors.push("unexpected API");
         return route.abort();
       }
@@ -47,6 +47,8 @@ async function newPage(width, height, mobile = false) {
     return route.continue();
   });
   await page.goto(base);
+  await page.click("#generate");
+  await page.click("#confirm-cloud");
   await ready(page);
   await page.evaluate(() => document.fonts.ready);
   assert.ok(await page.evaluate(() =>
@@ -78,7 +80,7 @@ async function ready(page) {
   }
   assert.equal(await page.locator(".entry").count(), 4);
   assert.equal(await page.locator("#card").getAttribute("width"), "1080");
-  assert.equal(await page.locator("#generate").isVisible(), false);
+  assert.equal(await page.locator("#generate").isVisible(), true);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.waitForFunction(() => [...document.images].every(image => image.complete && image.naturalWidth));
 }
@@ -164,6 +166,8 @@ async function verifyGraphite(width) {
   assert.match(await page.locator("#signature").innerText(), /严谨/);
   assert.match(await page.locator("#card").getAttribute("aria-label"), /严谨/);
   await page.reload();
+  await page.click("#generate");
+  await page.click("#confirm-cloud");
   await ready(page);
   assert.equal(await theme.getAttribute("data-saig-preference"), "dark");
   await page.emulateMedia({colorScheme: "light"});
@@ -230,7 +234,7 @@ async function desktop() {
     await page.click("[data-persona=" + persona + "]");
     await ready(page);
     texts.push(await entries());
-    assert.match(await card(), /AI 生成文案 · 本地模拟/);
+    assert.match(await card(), /AI 生成文案 · 云端编排/);
     assert.doesNotMatch(await card(), /米粒|青豆/);
     assert.match(await card(), /还没交换/);
     await page.click("#source");
@@ -248,6 +252,8 @@ async function desktop() {
   assert.equal(new Set(original.map(r => r.join(""))).size, 1);
   for (let i = 0; i < 4; i++) assert.equal(new Set(texts.map(r => r[i])).size, 3);
   await page.reload();
+  await page.click("#generate");
+  await page.click("#confirm-cloud");
   await ready(page);
   assert.equal(await page.locator('[data-persona="precise"]').getAttribute("aria-pressed"), "true");
   await choose("pending");
@@ -292,7 +298,7 @@ async function desktop() {
   await page.selectOption("#record-select", "umbrella");
   await page.locator("#error").waitFor();
   assert.ok(await page.locator("#download").isDisabled());
-  assert.equal(await page.locator("#entries").innerText(), "");
+  assert.match(await page.locator("#entries").innerText(), /点击生成日记/);
   assert.equal(await card(), null);
   await page.click("#retry");
   await ready(page);
@@ -325,6 +331,8 @@ async function desktop() {
   assert.equal(await page.locator("#privacy").isChecked(), true);
   assert.doesNotMatch(await card(), /米粒|青豆|图书馆/);
   await page.click("#reset");
+  await page.click("#generate");
+  await page.click("#confirm-cloud");
   await ready(page);
   assert.equal(await status(), "已约定");
   assert.deepEqual(await entries(), texts[0]);

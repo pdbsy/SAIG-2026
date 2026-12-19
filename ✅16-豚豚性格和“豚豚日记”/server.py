@@ -1,4 +1,4 @@
-"""SAIG 16 — local demo and optional, constrained cloud copy selection."""
+"""SAIG 16 — fixed facts and model-backed diary composition."""
 import argparse
 import json
 import os
@@ -12,8 +12,12 @@ from stories import PERSONAS, RECORDS, get_diary
 ROOT = Path(__file__).resolve().parent
 
 
+def api_key():
+    return (os.environ.get("SAIG16_API_KEY", "").strip() or os.environ.get("SAIG_API_KEY", "").strip())
+
+
 def cloud_enabled():
-    return os.environ.get("SAIG_CLOUD_ENABLED") == "1"
+    return bool(api_key())
 
 
 class NoCloudRedirect(HTTPRedirectHandler):
@@ -35,11 +39,9 @@ def validate_selection(answer, expected_length):
 
 
 def choose_cloud_copy(diary):
-    if not cloud_enabled():
-        raise RuntimeError("云端模式尚未启用，可使用模拟演示。")
-    key = os.environ.get("SAIG_API_KEY")
+    key = api_key()
     if not key:
-        raise RuntimeError("服务端尚未配置云端接口，可切换模拟演示。")
+        raise RuntimeError("比赛模型未配置。请在服务端设置 SAIG16_API_KEY 或 SAIG_API_KEY，重启后重试。")
     model = os.environ.get("SAIG_MODEL", "qwen3.8-flash")
     if model not in {"qwen3.8-flash", "qwen4-max"}:
         raise RuntimeError("服务端模型配置无效。")
@@ -56,7 +58,7 @@ def choose_cloud_copy(diary):
             answer = json.loads(response.read(65536))["choices"][0]["message"]["content"]
         selection = validate_selection(answer, len(options))
     except (URLError, OSError, ValueError, KeyError, IndexError, TypeError, RecursionError):
-        raise RuntimeError("云端未返回合规结果，请重试或切换模拟演示。") from None
+        raise RuntimeError("比赛模型未返回合规结果，请检查授权、额度和网络后重试。") from None
     return {**diary, "selected": selection, "mode": "cloud"}
 
 
@@ -112,19 +114,18 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict) or set(data) - {"recordId", "persona", "mode"}:
                 raise ValueError("仅支持已内置的虚拟协商记录。")
-            record, persona, mode = data.get("recordId"), data.get("persona"), data.get("mode", "demo")
-            if not isinstance(record, str) or not isinstance(persona, str) or mode not in ("demo", "cloud"):
-                raise ValueError("请选择有效的记录、性格和模式。")
+            record, persona, mode = data.get("recordId"), data.get("persona"), data.get("mode", "cloud")
+            if not isinstance(record, str) or not isinstance(persona, str) or mode != "cloud":
+                raise ValueError("请选择有效的记录和性格。")
             diary = get_diary(record, persona)
         except (ValueError, UnicodeError, TypeError, RecursionError):
-            self._json(400, {"error": "请求无效，请选择内置样例、性格和生成模式。"})
+            self._json(400, {"error": "请求无效，请选择内置样例和性格，日记使用比赛模型生成。"})
             return
-        if mode == "cloud":
-            try:
-                diary = choose_cloud_copy(diary)
-            except RuntimeError as exc:
-                self._json(503, {"error": str(exc)})
-                return
+        try:
+            diary = choose_cloud_copy(diary)
+        except RuntimeError as exc:
+            self._json(503, {"error": str(exc)})
+            return
         self._json(200, diary)
 
 

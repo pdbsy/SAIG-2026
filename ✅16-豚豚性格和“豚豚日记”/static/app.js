@@ -33,12 +33,14 @@ async function json(url, options) {
   return data;
 }
 
-function fetchDiary(recordId, persona, mode = "demo") {
-  return json("/api/diary", {
+async function fetchDiary(recordId, persona) {
+  const diary = await json("/api/diary", {
     method: "POST",
     headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({recordId, persona, mode}),
+    body: JSON.stringify({recordId, persona}),
   });
+  if(diary.mode!=="cloud"||!Array.isArray(diary.entries)||!Array.isArray(diary.selected))throw new Error("比赛模型未返回合规日记。");
+  return diary;
 }
 
 function message(error) {
@@ -63,8 +65,8 @@ function sentences(diary) {
 }
 
 function origin(diary) {
-  if (diary.edited) return "AI 生成文案 · 已换句" + (diary.mode === "cloud" ? "（云端）" : "（本地）");
-  return diary.mode === "cloud" ? "AI 生成文案 · 云端编排" : "AI 生成文案 · 本地模拟";
+  if (diary.edited) return "比赛模型文案 · 已换句";
+  return "AI 生成文案 · 云端编排";
 }
 
 function selectPersona(id) {
@@ -247,44 +249,54 @@ function render(diary) {
   refreshImage();
 }
 
-async function load(mode = "demo") {
-  const request = ++state.request;
-  const key = currentKey();
-  const previous = state.drafts.get(key);
+function prepare() {
+  ++state.request;
   $("cloud-panel").hidden = true;
-  $("privacy").checked = true;
-  $("privacy").disabled = true;
   $("error").hidden = true;
-  $("generate").disabled = $("compare").disabled = $("edit").disabled = true;
-  $("generate").textContent = mode === "cloud" ? "云端编排中…" : "云端编排";
-  const paper = document.querySelector(".paper");
-  paper.setAttribute("aria-busy", "true");
-  clearImage();
-  if (!previous) {
+  $("privacy").checked = true;
+  const previous = state.drafts.get(currentKey());
+  if (previous) render(previous);
+  else {
     state.diary = null;
-    for (const id of ["entries", "dialogue", "result", "facts", "result-status", "signature", "rounds", "diary-origin"]) {
-      $(id).replaceChildren();
-    }
-    $("subject").textContent = "正在整理…";
+    clearImage();
+    for (const id of ["entries", "dialogue", "result", "facts", "result-status", "signature", "rounds", "diary-origin"]) $(id).replaceChildren();
+    $("subject").textContent = "待生成日记";
+    $("entries").textContent = "选择虚构场景和性格，点击生成日记。";
     $("edit-help").hidden = true;
   }
+  document.querySelector(".paper").setAttribute("aria-busy", "false");
+  $("generate").disabled = false;
+  $("generate").textContent = previous ? "重新生成" : "生成日记";
+  $("compare").disabled = $("edit").disabled = !previous;
+  $("privacy").disabled = false;
+}
+
+async function load(force = false) {
+  const key = currentKey();
+  const previous = state.drafts.get(key);
+  if (previous && !force) { prepare(); return; }
+  prepare();
+  const request = ++state.request;
+  $("generate").disabled = $("compare").disabled = $("edit").disabled = true;
+  $("generate").textContent = "比赛模型编排中…";
+  $("privacy").disabled = true;
+  const paper = document.querySelector(".paper");
+  paper.setAttribute("aria-busy", "true");
   try {
-    const diary = mode === "demo" && previous ? previous :
-      await fetchDiary(state.record, state.persona, mode);
+    const diary = await fetchDiary(state.record, state.persona);
     if (state.request !== request) return;
     state.drafts.set(key, diary);
     render(diary);
   } catch (error) {
     if (state.request !== request) return;
-    if (previous) render(previous);
-    else $("subject").textContent = "记录加载失败";
-    message(mode === "cloud" ? "云端编排失败，已保留当前日记。" : "无法读取这段对话，请重试。");
+    message(error.message + (previous ? " 已保留当前日记。" : " 请重试。"));
   } finally {
     if (state.request === request) {
       paper.setAttribute("aria-busy", "false");
-      $("generate").textContent = "云端编排";
+      $("generate").textContent = state.diary ? "重新生成" : "生成日记";
+      $("generate").disabled = false;
       $("privacy").disabled = false;
-      $("generate").disabled = $("compare").disabled = $("edit").disabled = !state.diary;
+      $("compare").disabled = $("edit").disabled = !state.diary;
     }
   }
 }
@@ -346,10 +358,10 @@ async function init() {
       if (Object.hasOwn(state.config.personas, id)) state.persona = id;
     } catch {}
     setupSelectors();
-    $("generate").hidden = !state.config.cloudEnabled;
+    $("generate").hidden = false;
     $("reset").disabled = false;
     $("source").disabled = false;
-    load();
+    prepare();
   } catch {
     message("无法载入示例。请检查本地服务，再重试。");
   }
@@ -364,9 +376,11 @@ $("reset").onclick = () => {
   $("history").classList.remove("open");
   $("privacy").checked = true;
   $("record-select").value = "agreed";
-  selectPersona("bright");
+  state.persona = "bright";
+  updateSelection();
+  prepare();
 };
-$("retry").onclick = () => state.config ? load() : init();
+$("retry").onclick = () => state.config ? load(true) : init();
 $("source").onclick = () => {
   if (matchMedia("(max-width:860px)").matches) {
     state.mobileReplay = false;
@@ -393,6 +407,6 @@ $("generate").onclick = () => {
   $("cloud-panel").hidden = false;
   $("confirm-cloud").focus();
 };
-$("confirm-cloud").onclick = () => load("cloud");
+$("confirm-cloud").onclick = () => load(true);
 $("cancel-cloud").onclick = () => { $("cloud-panel").hidden = true; $("generate").focus(); };
 init();

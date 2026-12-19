@@ -31,12 +31,17 @@
     </nav>
   </div></header>
   <main class="shell">
-    <div id="error" role="alert" hidden><span></span><button id="retry">重试本地演示</button></div>
+    <div id="error" role="alert" hidden><span></span><button id="retry">重试</button></div>
     <div class="workspace">
       <section class="pick panel">
-        <div class="between"><h2>米粒的性格</h2><button id="compare" class="link" disabled><svg><use href="#copy"/></svg>对比三篇</button></div>
+        <div class="between"><h2>米粒的性格</h2><div class="diary-controls"><button id="generate" class="link" disabled>生成日记</button><button id="compare" class="link" disabled><svg><use href="#copy"/></svg>对比三篇</button></div></div>
         <div id="personas" role="group" aria-label="设定米粒的性格，左右方向键可切换"></div>
         <p id="greeting" aria-live="polite"></p>
+        <div id="cloud-panel" hidden>
+          <p>云端只读取当前虚构记录，在固定句子中选择措辞。确认后将使用比赛接口额度，并替换本篇措辞。</p>
+          <button id="confirm-cloud">提交比赛模型</button>
+          <button id="cancel-cloud">取消</button>
+        </div>
       </section>
       <section class="history panel" id="history">
         <div class="between"><h2>互助记录</h2><button class="link" id="source" aria-expanded="false" aria-controls="dialogue">查看原话</button></div>
@@ -66,7 +71,6 @@
             <div id="result"></div>
             <div class="between origin">
               <span id="diary-origin"></span>
-              <button id="generate" class="link" hidden>云端编排</button>
               <span id="rounds"></span>
             </div>
           </div>
@@ -77,11 +81,6 @@
           <button class="primary" id="download" disabled><svg><use href="#save"/></svg>保存<span class="wide">分享</span>图片</button>
         </div>
         <p class="feedback" role="status" id="share-note"></p>
-        <div id="cloud-panel" hidden>
-          <p>云端只读取当前虚构记录，在固定句子中选择措辞。确认后将使用比赛接口额度，并替换本篇措辞。</p>
-          <button id="confirm-cloud">确认云端编排</button>
-          <button id="cancel-cloud">取消</button>
-        </div>
       </section>
     </div>
   </main>

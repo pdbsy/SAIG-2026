@@ -605,6 +605,13 @@ body:has(dialog[open]) { overflow:hidden }
   html[data-saig-tone] .between { gap: 5px }
   html[data-saig-tone] .between.origin { gap: 4px 12px }
 }
+@media screen {
+  html[data-saig-tone] .diary-controls { display: flex; align-items: center; gap: 8px }
+}
+@media screen and (max-width: 460px) {
+  html[data-saig-tone] .diary-controls { gap: 5px }
+  html[data-saig-tone] .diary-controls svg { display: none }
+}
 @media screen and (forced-colors: active) {
   html[data-saig-tone] #personas, html[data-saig-tone] .paper { border-image: none; border-color: CanvasText }
   html[data-saig-tone] .persona-btn[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px }
