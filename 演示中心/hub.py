@@ -217,7 +217,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, help="演示中心默认 8700，云端单题默认 87NN")
+    parser.add_argument("--port", type=int, help="演示中心默认 8700，云端单题默认 87NN（街角手记为 88NN）")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--open", action="store_true")
     mode.add_argument("--cloud", metavar="NN", help="使用服务端环境变量启动单题云端网页，保持普通演示与云端隔离")
@@ -225,6 +225,12 @@ def main():
     if opts.port is not None and not 1 <= opts.port <= 65535:
         parser.error("端口需在 1 到 65535 之间")
     if opts.cloud is not None:
+        if re.fullmatch(r"0[1-9]|10", opts.cloud):
+            from cloud_service import launch_street_web
+            try:
+                return launch_street_web(opts.port or 8800 + int(opts.cloud), opts.cloud)
+            except (RuntimeError, ValueError, OSError) as exc:
+                parser.error(str(exc))
         from cloud_service import PROJECTS, launch
         if opts.cloud not in PROJECTS or opts.cloud not in NUMBERS:
             parser.error("未启用该题的云端模式")

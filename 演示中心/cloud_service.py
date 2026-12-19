@@ -1,5 +1,6 @@
 """按题启动 SAIG 网页云端模式。凭据只交给选中题目的服务端。"""
 import os
+from pathlib import Path
 import runpy
 import shutil
 import sys
@@ -21,6 +22,55 @@ MODELS = ("SAIG_MODEL", "SAIG_TEXT_MODEL", "SAIG_CHAT_MODEL", "SAIG_VISION_MODEL
 
 def default_key():
     raise RuntimeError("请在启动服务前设置本题的服务端环境变量。")
+
+
+def street_file_key():
+    """Read just one literal assignment. Never load a checkout .env or evaluate shell."""
+    path = Path.home() / ".config" / "saig-2026" / ".env"
+    try:
+        if path.is_symlink() or path.parent.is_symlink():
+            return ""
+        if not path.exists():
+            return None
+        if not path.is_file() or path.stat().st_size > 4096:
+            return ""
+        if os.name == "posix":
+            for item in (path.parent, path):
+                info = item.stat()
+                if info.st_uid != os.getuid() or info.st_mode & (0o022 if item == path.parent else 0o077):
+                    return ""
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+        values = [line.partition("=")[2].strip() for line in lines
+                  if line.startswith("SAIG10_OPENAI_API_KEY=")]
+        return values[0] if len(values) == 1 else ""
+    except (OSError, UnicodeError):
+        return ""
+
+
+def street_web_key():
+    """Dedicated OpenAI access, resolved only on a browser request."""
+    secret = os.environ.get("SAIG10_OPENAI_API_KEY", "").strip()
+    if not secret:
+        configured = street_file_key()
+        if configured is not None:
+            if not configured:
+                return ""
+            secret = configured
+    return secret if secret.isascii() and secret.isprintable() and " " not in secret else ""
+
+
+def launch_street_web(port, task="10"):
+    folder = project_dir("10") / "api_web"
+    entry = folder / "web_server.py"
+    if folder.is_symlink() or entry.is_symlink() or not entry.is_file():
+        raise ValueError("未找到街角手记的独立 API 网页。")
+    env = {k: os.environ[k] for k in BASE_ENV + ("SAIG10_OPENAI_API_KEY", "SAIG10_OPEN_BROWSER")
+           if k in os.environ}
+    os.environ.clear()
+    os.environ.update(env)
+    sys.path.insert(0, str(folder))
+    from web_server import serve
+    return serve(port, street_web_key, os.environ.get("SAIG10_OPEN_BROWSER") == "1", task)
 
 
 def configuration(n, source, read=default_key):
