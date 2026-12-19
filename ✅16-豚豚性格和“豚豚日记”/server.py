@@ -5,7 +5,7 @@ import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import URLError
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from stories import PERSONAS, RECORDS, get_diary
 
@@ -52,7 +52,7 @@ def choose_cloud_copy(diary):
     request = Request("https://llm.markyin.com/v1/chat/completions", data=body,
                       headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"}, method="POST")
     try:
-        with build_opener(NoCloudRedirect()).open(request, timeout=20) as response:
+        with build_opener(ProxyHandler({}), NoCloudRedirect()).open(request, timeout=20) as response:
             answer = json.loads(response.read(65536))["choices"][0]["message"]["content"]
         selection = validate_selection(answer, len(options))
     except (URLError, OSError, ValueError, KeyError, IndexError, TypeError, RecursionError):
@@ -133,7 +133,7 @@ def main():
     parser.add_argument("--port", type=int, default=8716)
     args = parser.parse_args()
     server = LocalServer(("127.0.0.1", args.port), Handler)
-    print(f"豚豚日记 http://127.0.0.1:{args.port}/", flush=True)
+    print(f"豚豚日记 http://127.0.0.1:{server.server_port}/", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
