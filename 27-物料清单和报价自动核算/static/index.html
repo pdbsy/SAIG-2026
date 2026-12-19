@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f5f6f1">
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <title>尺单 · 物料清单和报价自动核算</title>
+  <script defer src="/quote.js"></script>
+  <script defer src="/intake.js"></script>
+  <script defer src="/recognition.js"></script>
+  <script defer src="/app.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+<header><div class="wrap">
+  <div class="brand"><svg viewBox="0 0 36 36" width="36" height="36" fill="none" stroke="currentColor" aria-hidden="true">
+    <path d="M4 4.7 31.8 4 4.1 32ZM9.6 10l9.5-.1-9.6 9.7ZM10.9 4.6l-.1 2M15 4.4v2.9M19 4.3v2M23 4.2v2.9M27 4.2v2M14 29l1.2-4.6L29.6 10l3.1 3.1-14.5 14.5ZM15.2 24.4l3 3.2M26 14l3 3"/>
+  </svg>尺单</div>
+  <span class="subtitle">物料清单和报价自动核算</span>
+  <div class="spacer"></div>
+  <button class="plain" data-act="sources" hidden><span data-icon="undo"></span>原始材料</button>
+  <button class="plain" data-act="reset" hidden><span data-icon="rotate"></span>重置样例</button>
+  <button class="plain" data-act="guide"><span data-icon="help"></span>使用说明</button>
+<saig-appearance data-saig-switch></saig-appearance></div></header>
+<main class="wrap">
+  <section id="intake">
+    <div class="entryTitle">
+      <div><span class="sourceTag" id="origin">虚构样例</span>
+      <h1>核对报价单和价格表</h1>
+      <p>直接核算虚构样例，或选择自己的 XLSX、CSV、TSV 文件。每份最多 2 MB。</p></div>
+      <button class="plain" id="back" data-act="back" hidden>返回当前报价</button>
+    </div>
+    <div class="sourcesDesk">
+    <div class="sourceFiles">
+      <article class="panel inputFile">
+        <span class="fileMark" data-icon="csv"></span>
+        <div><h2 id="quoteName">示例报价单.xlsx</h2><p>物料、规格、数量及可选点位表。</p></div>
+        <div class="fileControls"><a href="/source/quote.xlsx" download="示例报价单.xlsx">下载报价单</a>
+          <label>选择报价单<input type="file" id="quoteFile" accept=".xlsx,.csv,.tsv"></label></div>
+      </article>
+      <article class="panel inputFile">
+        <span class="fileMark" data-icon="csv"></span>
+        <div><h2 id="priceName">物料价格表.xlsx</h2><p>未税单价、计价单位和基准税点。</p></div>
+        <div class="fileControls"><a href="/source/prices.xlsx" download="物料价格表.xlsx">下载价格表</a>
+          <label>选择价格表<input type="file" id="priceFile" accept=".xlsx,.csv,.tsv"></label></div>
+      </article>
+    </div>
+    <section class="panel recognition" id="recognition" hidden>
+      <div class="readerLine">
+        <div><h2>识别表头与字段</h2><p>核对表头行后，仅将所选列名交给本机模型。</p></div>
+        <div class="readerActions"><button class="solid" id="recognize"><span data-icon="spark"></span>本地 AI 识别</button>
+        <button id="manualMap" class="text">手动匹配</button></div>
+      </div>
+      <details id="headerPicker"><summary>选择工作表和表头行</summary><div id="headerChoices"></div></details>
+      <p id="moreSamples">下载样例
+        <a href="/source/alt-quote.xlsx" download="春野布展申请.xlsx">春野布展申请</a>
+        <a href="/source/alt-prices.xlsx" download="春野制作价目.xlsx">春野制作价目</a>
+      </p>
+      <p id="modelStatus" role="status"></p>
+      <div id="mapping"></div>
+    </section>
+    </div>
+    <article class="panel sourcePreview">
+      <div class="toolbar"><nav id="sourceTabs" aria-label="预览原始材料"></nav><span id="sourceMeta"></span></div>
+      <div id="sourceTable" role="region" aria-label="原始材料明细" tabindex="0"></div>
+      <p id="sourceNote" class="note" role="status">正在读取本机样例…</p>
+    </article>
+    <div class="sourceBottom">
+      <button class="text" data-act="defaults">恢复示例文件</button>
+      <span class="spacer"></span><span>浏览器读表 · 原文件不离开本机</span>
+      <button class="solid" data-act="start" disabled>开始核算<span data-icon="go"></span></button>
+    </div>
+  </section>
+  <div id="resultPage" hidden>
+  <section class="mast">
+    <div>
+      <div class="meta"><span id="mode">虚构样例</span><span id="ref">QT-2026-027</span></div>
+      <h1><span id="project"></span><button class="icon" aria-label="修改项目名" data-act="rename"><span data-icon="edit"></span></button></h1>
+    </div>
+    <div class="actions">
+      <button data-act="drill"><span data-icon="scan"></span>载入 5 处错漏</button>
+      <button class="solid" data-act="export"><span data-icon="download"></span>导出报价</button>
+    </div>
+  </section>
+  <div class="workspace">
+    <article class="panel sheet">
+      <div class="toolbar">
+        <nav aria-label="核算工作表" id="tabs"></nav>
+        <button class="add" data-act="add"></button>
+      </div>
+      <div id="triage" hidden>
+        <button id="flagOnly" data-act="filter" aria-pressed="false"></button>
+        <button data-act="missing" class="text" hidden></button>
+        <button data-act="orderIssues" class="text" hidden></button>
+      </div>
+      <section id="table" aria-label="当前核算明细"></section>
+      <div id="sheetNote" class="note"></div>
+    </article>
+    <aside aria-label="金额与复核结果">
+      <section class="panel receipt">
+        <div class="total">
+          <svg class="wire" viewBox="0 0 155 142" aria-hidden="true" fill="none" stroke="currentColor" stroke-width=".9">
+            <path d="M10 134 152 52M26 142l124-72M78 142l77-44M46 142l109-63M105 142l50-29M20 117l128-74M67 142 3 105M99 142 27 101M131 142 48 94M155 138 72 90M155 120 88 82M155 102l-54-31M155 85l-42-24"/>
+            <path d="M37 112V54l76-44 26 15v58l-13 8V34L63 70v58l-26-16zM37 54l26 16 76-45M46 51l27 16m-13-25 27 16m-13-25 27 16M88 25l27 16m-14-25 27 16M63 128l13-8V77l50-28M63 85l13-8m50 14-13-8V57M37 70l26 15M76 120l-13-8M118 88v26l15 9 19-11V87l-15-9-19 10 15 10 19-11m-19 11v25"/>
+            <path stroke-dasharray="2 3" d="M12 57 106 3M30 35v95M59 59v77M113 4v100M21 44v68M2 93l77 44M74 133l78-45"/>
+          </svg>
+          <div class="total-tag">含税合计 <span> CNY </span></div>
+          <div class="amount">¥ <strong id="total"></strong></div>
+          <div id="words"></div>
+        </div>
+        <div class="breakdown" id="breakdown"></div>
+      </section>
+      <section class="panel check" id="check" aria-live="polite"></section>
+    </aside>
+  </div>
+  </div>
+  <footer><span data-icon="shield"></span>本地核算 · 编辑内容仅保留在当前页面，刷新前请导出。<button class="text" data-act="guide">核算规则与示例讲解<span data-icon="arrow"></span></button></footer>
+</main>
+<dialog aria-labelledby="dialogTitle"><div id="modal"></div></dialog>
+<div id="toast" role="status"></div>
+<section id="print"></section>
+</body>
+</html>
