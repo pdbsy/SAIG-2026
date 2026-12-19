@@ -1,0 +1,82 @@
+[
+  {
+    "file": "redcase_query.jpg",
+    "label": "红色硬壳拉杆行李箱",
+    "query": "红色带拉杆和滚轮的旅行箱"
+  },
+  {
+    "file": "bluecase_query.jpg",
+    "label": "蓝色硬壳拉杆行李箱",
+    "query": "一个蓝色带把手的旅行箱"
+  },
+  {
+    "file": "blackpack_query.jpg",
+    "label": "黑色双肩背包",
+    "query": "深黑色有前袋的书包"
+  },
+  {
+    "file": "greenpack_query.jpg",
+    "label": "绿色双肩背包",
+    "query": "绿色弧形双肩书包"
+  },
+  {
+    "file": "yellowhelmet_query.jpg",
+    "label": "黄色骑行头盔",
+    "query": "黄色带下颚带的安全盔"
+  },
+  {
+    "file": "whitehelmet_query.jpg",
+    "label": "白色骑行头盔",
+    "query": "浅白色带透气孔的头盔"
+  },
+  {
+    "file": "redumbrella_query.jpg",
+    "label": "红色长柄雨伞",
+    "query": "打开的红色雨伞和弯钩手柄"
+  },
+  {
+    "file": "purpleumbrella_query.jpg",
+    "label": "紫色长柄雨伞",
+    "query": "一把撑开的紫色伞"
+  },
+  {
+    "file": "thermos_query.jpg",
+    "label": "青色保温水杯",
+    "query": "带黑色杯盖的蓝绿色保温瓶"
+  },
+  {
+    "file": "guitar_query.jpg",
+    "label": "棕色木吉他",
+    "query": "木质棕色六弦吉他"
+  },
+  {
+    "file": "camera_query.jpg",
+    "label": "黑色相机",
+    "query": "黑色带圆形镜头的照相机"
+  },
+  {
+    "file": "laptop_query.jpg",
+    "label": "银色笔记本电脑",
+    "query": "打开的银灰色手提电脑"
+  },
+  {
+    "file": "skate_query.jpg",
+    "label": "橙色滑板",
+    "query": "有四个轮子的橙色滑板"
+  },
+  {
+    "file": "shoe_query.jpg",
+    "label": "白色运动鞋",
+    "query": "一只浅色带鞋带的跑鞋"
+  },
+  {
+    "file": "teapot_query.jpg",
+    "label": "蓝色茶壶",
+    "query": "带弯嘴和大把手的蓝色壶"
+  },
+  {
+    "file": "ball_query.jpg",
+    "label": "橙色篮球",
+    "query": "有黑色纹路的橙色球"
+  }
+]
