@@ -160,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
                     or (request.get("previous") is not None and not isinstance(request["previous"],str))):
                 raise ValueError()
             building_id = request.get("building")
-            mode = request.get("mode", "cloud" if cloud.enabled() else "demo")
+            mode = request.get("mode", "cloud")
             question = request.get("question")
             if not isinstance(building_id, str) or building_id not in BY_ID:
                 self.send_json(400, {"error": "请选择有效的建筑"})
@@ -178,16 +178,17 @@ class Handler(BaseHTTPRequestHandler):
             building = BY_ID[building_id]
             answer = classify(building, question, request.get("previous"))
             building = BY_ID[answer["building"]]
-            if mode == "cloud" and not cloud.enabled():
-                self.send_json(503, {"error": "云端服务尚未启用。"})
+            if answer["status"] == "answered" and not cloud.enabled():
+                self.send_json(503, {"error": "模型服务未配置，请配置 SAIG API 后重试。可直接查阅资料清单。"})
                 return
-            if mode == "cloud" and answer["status"] == "answered":
+            if answer["status"] == "answered":
                 try:
                     is_overview = len(answer["facts"]) == len(building.facts)
                     correction = answer.get("nameCorrection")
                     check_name = (correction["name"], building.id) if correction else None
-                    answer["facts"] = cloud.compose(answer["facts"], language, overview=is_overview,
-                                                    check_name=check_name)
+                    answer["facts"], answer["narration"] = cloud.compose(answer["facts"], language, overview=is_overview,
+                                                                            check_name=check_name)
+                    answer["narrationLanguage"] = language
                     answer["mode"] = "cloud"
                     answer["model"] = cloud.MODEL
                 except cloud.CloudError as error:

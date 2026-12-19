@@ -225,12 +225,12 @@ function renderAnswer() {
   if (!reply) return;
   const head=node('div','','answer-row');
   const listen=node('button');
-  listen.append(icon('vol'),node('span',tr('朗读回答','Listen')));
+  listen.append(icon('vol'),node('span',tr('朗读史料','Listen to sources')));
   listen.onclick=()=>{
     const sentences=reply.clarification ? [...reply.facts,{id:reply.clarificationId,...reply.clarification}] : reply.facts;
     speak(listen,sentences,state.lang);
   };
-  head.append(node('span',state.site[state.lang]+' · '+(reply.mode==='cloud'?'Qwen':tr('资料库问答','Catalogue'))),listen);
+  head.append(node('span',state.site[state.lang]+' · '+(reply.mode==='cloud'?(reply.model||'SAIG model'):tr('资料未证实','No confirmed source'))),listen);
   container.append(head,node('p',state.question,'answer-question'));
   if(reply.nameCorrection) {
     const {original,name}=reply.nameCorrection;
@@ -249,7 +249,10 @@ function renderAnswer() {
     container.append(line);
   }
   if(reply.status==='answered') {
-    container.append(...reply.facts.map(f=>factElement(f,true)));
+    const narration=node('p',reply.narration,'model-narration');
+    narration.lang=reply.narrationLanguage==='zh'?'zh-CN':'en';
+    container.append(node('strong',tr('模型讲解','Model narration')),narration,
+      node('strong',tr('核验出处','Verified sources')),...reply.facts.map(f=>factElement(f,true)));
     if(reply.clarification) container.append(node('p',reply.clarification[state.lang],'reason'));
   } else {
     container.className='unknown';
@@ -288,8 +291,8 @@ function render() {
   el('footnote').textContent=tr('史实据公开资料整理，示例问句为虚构场景。英文为项目译文。','Public historical sources · Sample questions · English translations by the project');
   el('manual').textContent=tr('使用说明 ↗','How to use ↗');
   el('guide-info').textContent=hosted
-    ? tr('文字问题将发往本站导览服务，请勿填写个人信息。'+(state.cloud?'Qwen 仅接收公开史实与楼名。':'本站按资料库匹配。'),
-      'Questions go to this site. Avoid private details. '+(state.cloud?'Qwen receives only public facts and place names.':'Answers use the catalogue.'))
+    ? tr('文字问题将发往本站导览服务，请勿填写个人信息。'+(state.cloud?'Qwen 仅接收公开史实与楼名。':'模型未配置，请查阅资料清单或配置后重试。'),
+      'Questions go to this site. Avoid private details. '+(state.cloud?'Qwen receives only public facts and place names.':'Model unavailable. Read the catalogue or configure and retry.'))
     : state.cloud
     ? tr('Qwen 可按读音核对楼名。提问原文和录音留在本机。','Qwen can check place names by pronunciation. Your question and audio stay on this device.')
     : tr('本地资料检索 · 可换楼提问或继续追问。','Catalogue search · Name another building or ask about this one.');
@@ -364,6 +367,7 @@ async function ask(sample) {
     const next=state.sites.find(b=>b.id===data.building);
     if(!next||!Array.isArray(data.facts)||!['answered','unknown'].includes(data.status)
       ||(data.status==='answered')!==Boolean(data.facts.length)
+      ||(data.status==='answered'&&(data.mode!=='cloud'||!data.model||typeof data.narration!=='string'||!data.narration||!['zh','en'].includes(data.narrationLanguage)))
       ||!data.facts.every(fact=>next.facts.some(known=>known.id===fact.id)))throw Error('Invalid catalogue reply');
     data.facts=data.facts.map(fact=>next.facts.find(known=>known.id===fact.id));
     if (!sample && el('question').value.trim()===question) el('question').value='';
