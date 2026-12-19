@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f7f7" />
+    <title>街角手记 · API 测评</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/graphite.css" />
+    <link rel="stylesheet" href="/control.css" />
+    <link rel="stylesheet" href="/ui.css" />
+    <script src="/appearance.js"></script>
+    <script defer src="/ui.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到工作区</a>
+    <aside class="rail">
+      <button class="brand" id="brand-home" type="button">
+        <img width="40" height="40" src="/mark.svg" alt="" />
+        <span>街角手记<small>API 测评</small></span>
+      </button>
+      <nav id="task-list" aria-label="测评题目"></nav>
+      <div class="rail-note">
+        <span class="ink-dot" aria-hidden="true"></span> 独立 API 测评
+        <small>公开合成演示</small>
+      </div>
+    </aside>
+
+    <main id="main" tabindex="-1">
+      <header class="page-header">
+        <div>
+          <p class="cap">街角手记 · API</p>
+          <h1 id="task-title">本次测评汇总</h1>
+          <p id="task-subtitle">逐题查看结果，完成独立人工复核。</p>
+        </div>
+        <saig-appearance data-saig-switch></saig-appearance>
+      </header>
+
+      <label class="mobile-picker" for="task-picker">
+        <span>测评题目</span>
+        <select id="task-picker"></select>
+      </label>
+      <section class="session-strip" aria-label="会话信息">
+        <div><span>模型</span><strong id="model">连接中</strong></div>
+        <div><span>已尝试请求</span><strong id="attempt-count" class="number">—</strong></div>
+        <div><span>已实测题目</span><strong id="measured-count" class="number">—</strong></div>
+        <button id="refresh-state" type="button">刷新状态</button>
+      </section>
+
+      <p id="flash" class="flash" role="status" aria-live="polite" hidden></p>
+
+      <section id="summary-view" aria-labelledby="summary-heading">
+        <div class="section-heading">
+          <h2 id="summary-heading">10 · 本次结果</h2>
+          <span id="summary-status" class="muted">尚未调用</span>
+        </div>
+        <div class="table-wrap">
+          <table id="summary-table">
+            <caption class="sr-only">本次 API 测评各题结果及人工复核状态</caption>
+            <thead>
+              <tr><th scope="col">题目</th><th scope="col">状态</th><th scope="col">实际成绩</th><th scope="col">耗时</th><th scope="col">人工复核</th></tr>
+            </thead>
+            <tbody id="summary-body"></tbody>
+          </table>
+        </div>
+        <section class="batch" aria-labelledby="batch-heading">
+          <div><h2 id="batch-heading">顺序测评</h2><p>每道题调用一次付费 API，仅发送固定原创合成图片与预设题单。遇到失败即停止，已经测评或失败的题不在本次序列中自动重复调用。</p></div>
+          <label class="check" for="authorize-all"><input id="authorize-all" type="checkbox" />我授权本次顺序执行所有尚未尝试的题目，并接受可能产生的 API 费用。</label>
+          <button class="primary" id="run-all" type="button" disabled>运行所有未测题目</button>
+        </section>
+        <section class="export-strip" aria-label="导出结果">
+          <div><h2>复核与导出</h2><p>复核标记仅保留在当前网页。导出的结果包含各题实际状态和人工复核标记，与本地值班台分开。</p></div>
+          <div class="button-row">
+            <button id="download-report" type="button" disabled>下载 JSON</button>
+            <button id="print-report" type="button" disabled>打印报告</button>
+          </div>
+        </section>
+      </section>
+
+      <section id="task-view" hidden>
+        <div class="section-heading">
+          <h2 id="case-heading">固定题单</h2>
+          <span id="case-count" class="muted"></span>
+        </div>
+        <p id="prompt" class="prompt"></p>
+        <div id="sample-grid" class="sample-grid" aria-label="本题固定图片，选择图片可放大"></div>
+
+        <div class="run-strip">
+          <p>点击后将向 OpenAI 发送本题合成图片与预设问题，可能产生费用。</p>
+          <button id="run-task" class="primary" type="button" disabled>运行本题 API</button>
+        </div>
+        <section class="result" aria-labelledby="result-heading">
+          <div class="section-heading">
+            <h2 id="result-heading">实际结果</h2>
+            <span id="result-state" class="state-label" aria-live="polite">尚未调用</span>
+          </div>
+          <div id="result-detail"></div>
+          <label id="review-label" class="check" hidden><input id="review-task" type="checkbox" />我已人工复核本题结果</label>
+        </section>
+      </section>
+      <p class="footnote">本页仅使用公开自绘样例，结果不代表真实场景表现。未调用或失败的题目不计成绩。<span id="suite-display"></span></p>
+      <section id="print-sheet" aria-label="打印用 API 测评报告"></section>
+    </main>
+
+    <dialog id="zoom" aria-labelledby="zoom-title">
+      <header><h2 id="zoom-title">样例图片</h2><button id="close-zoom" type="button">关闭</button></header>
+      <img id="zoom-img" alt="" />
+      <p id="zoom-caption" class="muted"></p>
+    </dialog>
+  </body>
+</html>

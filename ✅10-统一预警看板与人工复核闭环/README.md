@@ -6,6 +6,20 @@
 
 > 仅用于本机演示与人工复核。初始九条事件与点位均为模拟。无账号权限、自动报警、灾备与长期可用性保证。 历史测试与下列合成示例均不能证明通过比赛或工业验收。
 
+## OpenAI 网页
+
+完整仓库中可直接体验，无需安装本地模型。请在仓库根目录用 Python 3.11 或更新版本运行下方命令，再打开[本机网页](http://127.0.0.1:8810/)。
+
+```sh
+python3 -B 演示中心/hub.py --cloud 10
+```
+
+进入 01–09 查看 84 张自绘图片，点击「运行本题 API」会向 OpenAI 的 `gpt-6.3-astra` 发送本题图片和预设问题。10 汇总实际状态、用量与分数。点题目查看输出，在人工复核后勾选确认，回到汇总页下载 JSON 或打印。本页标记随刷新清除。结果仅用于演示。
+
+- [配置独立密钥](../演示中心/README.md#街角手记的-openai-网页)后才可调用。每次启动每题最多尝试一次，顺序运行最多 9 次，遇到失败即停。请求发出后不会自动重试，重启后再次运行可能重复计费。
+- [服务端](api_web/web_server.py)只接受题号，按摘要核对各题的 `api_demo`，经 [Responses API](api_web/provider.py) 发送图片与题干。仅连接 `api.openai.com`，设置 `store=false`。返回模型不匹配时拒绝评分。参考答案只用于[本地评分](compare/grading.py)，不会随请求发送。
+- 会话明细保存在用户主目录的 `.local/share/saig-2026/reports/gpt-6.3-astra/`。API 端不读取实拍图、本地模型和 SQLite 账本。以下是另行启动的离线值班台。
+
 ## 快速启动
 
 1. 安装 [64 位 Python 3.12](https://www.python.org/downloads/)（也可用 3.11），完整解压后在 `✅10-统一预警看板与人工复核闭环` 或独立包目录中，macOS 双击 [Start.command](Start.command)，Windows 双击 [Start.bat](Start.bat)。缺少依赖时启动器会在项目内建立 .venv 并通过 pip 安装。
@@ -48,7 +62,7 @@ python3.12 -B launcher.py --suite
 
 使用带 JavaScript、Canvas 和本地存储的现代浏览器，建议近期 Chrome 或 Edge。CPU 运行，预留依赖、模型和临时文件的空间。无需 GPU、CUDA、MPS、Node.js、npm、外部数据库或前端构建。浏览器回归使用 Chrome 和 Playwright，运行无需测试工具。Windows 脚本未在 Windows 真机验证。
 
-以下为[启动依赖](requirements.txt)，均由启动器按版本安装。初次安装需要访问 PyPI，一般无需账号。缺失会阻止对应服务启动。应用推理、成品图和测试图均无云端 API 调用，调用量为零，无 API Key、推理费用或外部授权配置。未接入语音、摄像头、定位或在线地图。
+以下为[启动依赖](requirements.txt)，均由启动器按版本安装。初次安装需要访问 PyPI，一般无需账号。缺失会阻止对应服务启动。离线网页无需 API 密钥，推理在本机运行。未接入语音、摄像头、定位或在线地图。
 
 | 软件 | 用途 |
 | --- | --- |
