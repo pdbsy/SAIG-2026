@@ -43,6 +43,16 @@
   </section>
   <aside id="controls" class="controls" tabindex="-1" aria-label="编辑与检查">
     <a class="preview-link" href="#canvas">↑ 返回预览</a>
+    <div class="project-actions" role="group" aria-label="项目历史与保存">
+      <button class="button ghost" id="undo" disabled>撤销</button>
+      <button class="button ghost" id="redo" disabled>重做</button>
+      <button class="button ghost" id="save-project">下载项目</button>
+      <button class="button ghost" id="open-project">打开项目</button>
+    </div>
+    <input type="file" id="import-file" accept=".json,application/json" hidden>
+    <p class="help" id="project-hint">项目 JSON 仅保存编辑内容。可撤销重置与导入。</p>
+    <p class="error" id="project-error" role="alert" hidden></p>
+    <div class="rule"></div>
     <section id="menu-panel" hidden>
       <h2>武汉过早菜单</h2>
       <div class="segmented" role="group" aria-label="菜单版式"><button id="all-menu" aria-pressed="true">完整菜单</button><button id="featured" aria-pressed="false">标价三款</button></div>
@@ -63,14 +73,14 @@
       <div class="help" id="caption-note">复制和导出时自动附上店名与 AI 标识。</div>
       <div class="rule"></div>
     </section>
-    <form id="edit-form" novalidate>
+    <form id="edit-form" novalidate autocomplete="off">
       <div class="section-heading"><h2>门店信息</h2><span id="save-state" aria-live="polite"></span></div>
       <label for="shop">店铺名称</label><input id="shop" name="shop" maxlength="12" required>
       <div class="field-row"><div><label for="dish">菜品名称</label><input id="dish" name="dish" maxlength="10" required></div>
         <div><label for="spec">菜单单位</label><input id="spec" name="spec" maxlength="12" required></div></div>
       <label for="tagline">挑面海报标题</label><input id="tagline" name="tagline" maxlength="16" required>
       <h3>价格显示</h3>
-      <div class="segmented" role="group" aria-label="价格显示"><button type="button" id="reference" aria-pressed="true">报道参考价</button><button type="button" id="priced" aria-pressed="false">演示价格</button></div>
+      <div class="segmented price-mode" role="group" aria-label="价格显示"><button type="button" id="reference" aria-pressed="true">报道参考价</button><button type="button" id="priced" aria-pressed="false">演示价</button><button type="button" id="no-prices" aria-pressed="false">全隐藏</button></div>
       <div id="price-row" hidden><label for="price">演示价（元）</label><input aria-describedby="price-help form-error" id="price" name="price" type="number" inputmode="decimal" min="0.01" max="999.99" step="0.01" required></div>
       <p class="help" id="price-help"></p>
       <div id="form-error" class="error" role="alert" hidden></div>
@@ -78,14 +88,18 @@
     <div class="rule"></div>
     <h2>印刷插画</h2>
     <div class="segmented" role="group" aria-label="印刷主视觉"><button id="illustrated" aria-pressed="true">彩绘插画</button><button id="vector" aria-pressed="false">全矢量插画</button></div>
-    <div class="help" id="source-info" aria-live="polite">正在载入八张本地插画…</div>
+    <div class="help" id="source-info" aria-live="polite">插画按需载入。</div>
+    <button class="button ghost" id="retry" hidden>重新载入缺失插画</button>
     <div class="rule"></div>
     <h2>导出检查</h2><div id="checklist" class="checklist"></div>
+    <details id="print-check">
+      <summary>印刷清晰度与出血</summary>
+      <dl id="resolution" class="price-list"></dl>
+      <p class="help">按彩绘原图和版面尺寸估算。低于 150 PPI 的大幅彩绘请先打样，近距离观看可切换全矢量插画。网页按成品尺寸输出，RGB，无额外出血。</p>
+    </details>
     <p class="help">规则检查常见禁词。发布前请复核菜品、文案及印厂规格。</p>
     <div class="rule"></div>
-    <details id="more"><summary>项目导入与云端预览</summary>
-      <label for="import-file">恢复物料包里的项目 JSON</label>
-      <input type="file" id="import-file" accept=".json,application/json">
+    <details id="more"><summary>云端预览</summary>
       <div class="segmented" role="group" aria-label="图片模式"><button id="local-mode" aria-pressed="true">本地素材</button><button id="cloud-mode" aria-pressed="false">云端底图</button></div>
       <div id="mode-info" class="help" aria-live="polite">当前版面使用本地素材。</div>
       <div id="cloud-controls" hidden>

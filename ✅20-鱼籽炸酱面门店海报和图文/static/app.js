@@ -4,18 +4,21 @@ const fields = ["shop", "dish", "spec", "price", "tagline"];
 const labels = {shop:"店名", dish:"菜品", spec:"单位", price:"价格", tagline:"海报标题"};
 const clone = obj => JSON.parse(JSON.stringify(obj));
 const storageKey = "saig20-project-v2";
+const hosted=document.documentElement.dataset.hosted==="true";
 function readProject(data) {
-  if(!data || typeof data!=="object") throw new Error("项目格式有误");
+  if(!data || typeof data!=="object" || Array.isArray(data) ||
+     (Object.hasOwn(data,"projectVersion")&&data.projectVersion!==1)) throw new Error("项目格式或版本有误");
   const project=Object.fromEntries([...fields,"captions"].map(k=>[k,data[k]]));
   project.menuGroups=data.menuGroups??clone(Art.defaults.menuGroups);
   project.showPrice=data.showPrice??false;
+  project.hidePrices=data.hidePrices??false;
   project.featured=data.featured??false;
   project.artwork=data.artwork??"illustrated";
   if(Object.keys(Art.validate(project)).length) throw new Error("请检查项目文字、价格和六条配文");
   return project;
 }
 let state=clone(Art.defaults);
-try {
+if(!hosted)try {
   const old=localStorage.getItem(storageKey);
   if(old) state=readProject(JSON.parse(old));
 } catch {}
@@ -23,38 +26,196 @@ let goodState = clone(state);
 let selected = Art.assets[0];
 let toastTimer;
 let busy = false;
-let picturesReady=false;
+let picturesReady=false,localSaved=true;
 let cloudReady = false;
 let cloudGenerating = false;
 let cloudModeEpoch = 0;
+const sourcePixels=new Map();
+const pendingPictures=new Map(),failedPictures=new Set();
+// Navigation images never enter the full-size media or print readiness maps.
+const thumbnails=new Map();
+// The eight bundled originals are fixed for this edition. Browser fetch verifies
+// each image before the PNG is accepted as printable, even if dimensions match.
+const originalDigests={
+  "bowl":"EPlQbaCKpI+wtTdhH5I9GmEARz3gnzqE9ebuKz5DGtc=",
+  "lift":"XXSu08RSWQY/oYy7SlZgbr84G97iXcNPBH5wu6ZxXCY=",
+  "social-1":"fT0KU8PFREgqizDDO5S7Su6PwPV1iC6oFAaDhSW6yLU=",
+  "social-2":"dUWeso6MARPkduuPJnJgvqvfCEEsj3fx4af0y5D5pqg=",
+  "social-3":"uQOwso7A5y0UI2Vp3yH28SVoNdZb+jvh0iUKfsecCzs=",
+  "social-4":"HOx5ISv7Udtv31SIq9pe1Xv1baXacjjpfvkOLl/CC8w=",
+  "social-5":"4wOaipKtIgivMvZxZ+nP2G63TnQus9Wi0HI/H/jRSyY=",
+  "social-6":"v1piYSbY51MF9nNTkbzUVpt9JUr6OmJQI84qVme5XN0="
+};
+const previousEdits=[],nextEdits=[];
+let lastGroup="",lastTime=0,saved=JSON.stringify(state),activeImport=0;
 
+// Keep the last valid preview with invalid drafts. Text input is grouped by
+// field and asset, while imports and resets are independent actions.
+function snapshot(){
+  return {draft:clone(state),preview:clone(goodState),asset:selected};
+}
+function remember(field=""){
+  const now=performance.now();
+  const group=field?selected.id+":"+field:"";
+  if(!group||group!==lastGroup||now-lastTime>800){
+    previousEdits.push(snapshot());
+    if(previousEdits.length>50)previousEdits.shift();
+  }
+  lastGroup=group;lastTime=now;
+  nextEdits.length=0;
+  activeImport++;
+  $("project-error").hidden=true;
+}
+function restoreEdit(from,to){
+  if(!from.length||busy)return;
+  activeImport++;lastGroup="";
+  to.push(snapshot());
+  const step=from.pop();
+  state=step.draft;goodState=step.preview;
+  $("project-error").hidden=true;
+  select(step.asset);syncInputs();update(true);
+}
+$("undo").onclick=()=>restoreEdit(previousEdits,nextEdits);
+$("redo").onclick=()=>restoreEdit(nextEdits,previousEdits);
+document.addEventListener("keydown",event=>{
+  if(event.defaultPrevented||event.isComposing||event.altKey||!(event.metaKey||event.ctrlKey)||
+     event.target.closest("input,textarea,[contenteditable]")||document.querySelector("dialog[open]"))return;
+  const key=event.key.toLowerCase();
+  if(key!=="z"&&key!=="y")return;
+  event.preventDefault();
+  $(key==="y"||event.shiftKey?"redo":"undo").click();
+});
+$("save-project").onclick=()=>{
+  if(Object.keys(Art.validate(state)).length)return;
+  const data=JSON.stringify({...state,projectVersion:1,currentAsset:selected.id},null,2);
+  download(new Blob([data],{type:"application/json"}),"门店设计项目.json");
+  saved=JSON.stringify(state);
+  update(false);notify("已请求下载项目 JSON，请确认文件已保存。");
+};
+$("open-project").onclick=()=>$("import-file").click();
+if(hosted){
+  document.querySelector(".mode-tag").textContent="商户工作台";
+  $("more").hidden=true;
+  $("project-hint").textContent="作品仅在当前页面编辑，不上传、不自动保存。离开前请下载项目 JSON，下次打开文件即可继续。";
+  document.querySelectorAll("input,textarea").forEach(field=>field.autocomplete="off");
+  window.addEventListener("beforeunload",event=>{
+    if(JSON.stringify(state)!==saved){
+      event.preventDefault();
+      event.returnValue=true;
+    }
+  });
+  // Never reopen another person's canvas from the browser back-forward cache.
+  window.addEventListener("pagehide",()=>{
+    document.body.hidden=true;
+    state=clone(Art.defaults);goodState=clone(state);
+    previousEdits.length=nextEdits.length=0;
+    activeImport++;
+    document.body.replaceChildren();
+  });
+  window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
+}
+
+async function loadThumbnail(key){
+  let url;
+  try{
+    const response=await fetch("/thumbs/"+key+".webp",{signal:AbortSignal.timeout(10000)});
+    if(!response.ok)return;
+    const blob=await response.blob();
+    if(blob.type!=="image/webp"||blob.size>12500)return;
+    const image=new Image();
+    url=URL.createObjectURL(blob);
+    image.src=url;
+    await image.decode();
+    if(image.naturalWidth!==120||image.naturalHeight!==120)return;
+    thumbnails.set(key,url);
+    if($("preview")){
+      for(const asset of Art.assets){
+        if(pictureKey(asset,goodState)===key)drawThumb(asset);
+      }
+    }
+  }catch{
+    // Keep the text navigation usable, without fetching an extra full-size artwork.
+  }finally{
+    if(url&&!thumbnails.has(key))URL.revokeObjectURL(url);
+  }
+}
 async function loadPicture(key) {
   const urlPath="/"+key+".png";
-  const response=await fetch(urlPath).catch(()=>fetch(urlPath));
+  const response=await fetch(urlPath,{signal:AbortSignal.timeout(20000),integrity:"sha256-"+originalDigests[key]});
   if(!response.ok) throw new Error("无法读取彩绘插画");
   const blob=await response.blob();
+  if(blob.type!=="image/png")throw new Error("原图格式不符");
   const url=URL.createObjectURL(blob);
   const image=new Image();
   image.src=url;
-  await image.decode();
-  const uri=await new Promise((resolve,reject)=>{
-    const reader=new FileReader();
-    reader.onload=()=>resolve(reader.result);
-    reader.onerror=()=>reject(new Error("彩绘插画载入失败"));
-    reader.readAsDataURL(blob);
-  });
-  Art.setMedia(key,uri,url);
+  try{
+    await image.decode();
+    if(image.naturalWidth!==1254||image.naturalHeight!==1254)throw new Error("原图尺寸不符");
+    const uri=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=()=>reject(new Error("彩绘插画载入失败"));
+      reader.readAsDataURL(blob);
+    });
+    Art.setMedia(key,uri,url);
+    sourcePixels.set(key,image.naturalWidth);
+  }catch(error){
+    URL.revokeObjectURL(url);
+    throw error;
+  }
 }
+function pictureKey(asset,project){
+  if(asset.kind==="social")return asset.id;
+  if(project.artwork==="vector")return "";
+  return asset.id==="poster-b"?"lift":"bowl";
+}
+function ensurePicture(key){
+  if(!key||sourcePixels.has(key))return Promise.resolve();
+  if(!pendingPictures.has(key)){
+    failedPictures.delete(key);
+    pendingPictures.set(key,loadPicture(key).catch(()=>{
+      failedPictures.add(key);
+      throw new Error("部分插画载入失败，请重新载入缺失插画。");
+    }).finally(()=>{
+      pendingPictures.delete(key);
+      if($("preview"))update(false);
+    }));
+  }
+  return pendingPictures.get(key);
+}
+async function ensurePictures(keys){
+  const needed=[...new Set(keys.filter(key=>key&&!sourcePixels.has(key)))];
+  for(let i=0;i<needed.length;i+=2){
+    const group=await Promise.allSettled(needed.slice(i,i+2).map(ensurePicture));
+    const failed=group.find(r=>r.status==="rejected");
+    if(failed)throw failed.reason;
+  }
+}
+$("retry").onclick=async()=>{
+  setBusy(true);
+  try{await ensurePictures([...failedPictures]);notify("缺失插画已恢复。");}
+  catch(error){notify(error.message);}
+  finally{setBusy(false);}
+};
 function sourceInfo() {
-  $("source-info").textContent=!picturesReady?"原图未就绪，印刷可用矢量版。请刷新重试图文。":
-    state.artwork==="vector"?"印刷用矢量图，小红书保留六幅独立彩绘。":"印刷用两幅彩绘。小红书另有六幅独立插画，逐张生成。";
+  $("retry").hidden=!failedPictures.size;
+  $("retry").disabled=busy;
+  $("source-info").textContent=failedPictures.size?"有 "+failedPictures.size+" 幅插画未能载入。印刷可改用矢量版。":
+    "已载入 "+sourcePixels.size+" / 8 幅插画。切换物料或打包时按需读取。";
+}
+function priceSummary(d){
+  if(d.hidePrices)return "九张物料均隐藏价格。";
+  const sides=d.menuGroups[1].some(name=>name.endsWith("烧梅")&&Art.referencePrice(d,name));
+  if(d.showPrice)return "招牌菜为演示价，仅供校样。"+(sides?"菜单烧梅为报道参考价。":"");
+  return sides||(d.dish===Art.defaults.dish&&Art.referencePrice(d,d.dish))?
+    "仅菜单标注 2023–2024 年报道参考价，现价待核。":"无匹配的报道参考价，物料不标价。";
 }
 function syncModes(){
   $("price-row").hidden=!state.showPrice;
   $("price").disabled=!state.showPrice;
-  $("reference").setAttribute("aria-pressed",String(!state.showPrice));
+  $("reference").setAttribute("aria-pressed",String(!state.showPrice&&!state.hidePrices));
   $("priced").setAttribute("aria-pressed",String(state.showPrice));
-  $("price-help").textContent=state.showPrice?"演示价用于海报、菜单和点单图，烧梅沿用报道价格。":"仅菜单标注 2023–2024 年报道参考价，现价待核。";
+  $("no-prices").setAttribute("aria-pressed",String(state.hidePrices));
   for(const id of ["illustrated","vector"]) $(id).setAttribute("aria-pressed",String(id===state.artwork));
   sourceInfo();
 }
@@ -101,6 +262,7 @@ function syncInputs() {
   if (selected.kind === "social") $("caption").value = state.captions[selected.index];
 }
 function select(asset) {
+  lastGroup="";
   selected = asset;
   $("breadcrumb").textContent = selected.kind === "social" ? "小红书图文" : "门店印刷";
   $("canvas-title").textContent = asset.name;
@@ -149,6 +311,47 @@ function checkline(label, status) {
   div.append(badge, text);
   return div;
 }
+// Captions are exported separately. Avoid rebuilding nine SVGs while typing a note.
+function renderKey(asset,project){
+  const {shop,dish,price,showPrice,tagline,artwork,spec,menuGroups,featured}=project;
+  const values=[asset.id,shop];
+  if(asset.kind!=="social"||asset.index===0||asset.index===5)values.push(dish);
+  if(asset.kind!=="social"||asset.index===5)values.push(showPrice?price:null);
+  if(asset.kind!=="social")values.push(artwork);
+  if(asset.kind==="menu")values.push(spec,menuGroups,featured,project.hidePrices);
+  if(asset.id==="poster-b")values.push(tagline);
+  return JSON.stringify(values);
+}
+const renderKeys=new WeakMap();
+function drawThumb(asset){
+  const node=document.querySelector('[data-asset="'+asset.id+'"] .thumb');
+  const thumbnail=thumbnails.get(pictureKey(asset,goodState))||"";
+  drawIfChanged(node,asset,"thumb-"+asset.id,thumbnail);
+}
+function drawIfChanged(node,asset,prefix,thumbnail=""){
+  const picture=pictureKey(asset,goodState);
+  const placeholder=thumbnail||!picture||sourcePixels.has(picture)?"":failedPictures.has(picture)?"请重新载入插画":
+    pendingPictures.has(picture)?"正在载入…":"按需载入";
+  const key=renderKey(asset,goodState)+placeholder+thumbnail;
+  if(renderKeys.get(node)===key)return;
+  node.innerHTML=Art.render(asset,goodState,prefix,false,placeholder,thumbnail);
+  renderKeys.set(node,key);
+}
+function printCheck(){
+  const list=$("resolution"),lines=[];
+  list.replaceChildren();
+  for(const asset of Art.assets.filter(a=>a.mm)){
+    const picture=document.querySelector('[data-asset="'+asset.id+'"] .thumb image');
+    const pixels=sourcePixels.get(asset.id==="poster-b"?"lift":"bowl");
+    const mm=picture&&Number(picture.getAttribute("width"))*asset.mm[0]/asset.w;
+    const ppi=mm&&pixels?Math.round(pixels*25.4/mm):0;
+    const detail=goodState.artwork==="vector"?"矢量插画":ppi?"约 "+ppi+" PPI":"等待素材";
+    const name=document.createElement("dt"),value=document.createElement("dd");
+    name.textContent=asset.name;value.textContent=detail;list.append(name,value);
+    if(ppi&&ppi<150)lines.push(asset.name+" "+ppi+" PPI");
+  }
+  return lines;
+}
 function update(refreshThumbs) {
   const errors=Art.validate(state);
   const valid=Object.keys(errors).length===0;
@@ -163,36 +366,49 @@ function update(refreshThumbs) {
   $("form-error").textContent=errorMessages.join("。");
   $("preview-alert").hidden=valid;
   $("preview-alert").textContent=valid?"":errorMessages[0]+"。保留上次预览，点此修正。";
-  $("save-state").textContent=valid?"本机已保存":"等待修正";
+  $("undo").disabled=!previousEdits.length||busy;
+  $("redo").disabled=!nextEdits.length||busy;
+  $("save-project").disabled=!valid||busy;
+  $("open-project").disabled=$("reset").disabled=busy;
   if(valid) {
     if(!Art.canFeature(state))state.featured=false;
     goodState=clone(state);
-    try{localStorage.setItem(storageKey,JSON.stringify(goodState));}
-    catch{$("save-state").textContent="仅本次有效";}
+    if(!hosted&&refreshThumbs)try{localStorage.setItem(storageKey,JSON.stringify(goodState));localSaved=true;}
+    catch{localSaved=false;}
   }
+  $("save-state").textContent=!valid?"等待修正":hosted?
+    (JSON.stringify(state)===saved?"仅本页":"尚未下载"):(localSaved?"本机已保存":"仅本次有效");
   const available=Art.canFeature(goodState);
   $("featured").disabled=!available||!valid;
   $("featured").setAttribute("aria-pressed",String(goodState.featured));
   $("all-menu").setAttribute("aria-pressed",String(!goodState.featured));
   updatePriceList(goodState);
   const dishCount=1+goodState.menuGroups.flat().length;
-  $("menu-help").textContent=!available?"三款版需保留原店名、鱼籽炸酱面（一碗）和两款原名烧梅。":
+  $("price-help").textContent=priceSummary(goodState);
+  $("menu-help").textContent=goodState.hidePrices?"价格已隐藏，当前使用完整菜单。":
+    !available?"三款版需保留原店名、鱼籽炸酱面（一碗）和两款原名烧梅。":
     (goodState.featured?"3 道招牌":dishCount+" 道早点")+
       (goodState.showPrice?" · 面价为演示价，烧梅为报道参考价":" · 报道参考价，现价待核");
   $("brand-shop").textContent=goodState.shop;
-  $("preview").innerHTML=Art.render(selected,goodState,"preview");
-  if(refreshThumbs && valid){
-    for(const asset of Art.assets) document.querySelector('[data-asset="'+asset.id+'"] .thumb').innerHTML=Art.render(asset,goodState,"thumb-"+asset.id);
+  const current=pictureKey(selected,goodState);
+  picturesReady=!current||sourcePixels.has(current);
+  if(!picturesReady&&!failedPictures.has(current)&&!pendingPictures.has(current)){
+    ensurePicture(current).catch(error=>notify(error.message));
   }
-  const ready=picturesReady || (selected.kind!=="social" && state.artwork==="vector");
+  sourceInfo();
+  drawIfChanged($("preview"),selected,"preview");
+  for(const asset of Art.assets)drawThumb(asset);
+  const ready=picturesReady;
+  const low=printCheck();
   $("checklist").replaceChildren(
-    checkline(ready?"9 张版面均带 AI 生成标识":"请检查彩绘插画",ready?"pass":"fail"),
+    checkline(ready?"本张素材已就绪，含 AI 生成标识":failedPictures.has(current)?"本张插画载入失败":"正在载入本张插画",ready?"pass":"warn"),
     checkline(valid?"文字与价格格式通过":"内容有误，已暂停导出",valid?"pass":"fail"),
-    checkline(state.showPrice?"已标明演示价，待门店核定":"现价和供应待门店核实","warn")
+    checkline(state.hidePrices?"价格已隐藏，请核实供应":state.showPrice?"已标明演示价，待门店核定":"现价和供应待门店核实","warn")
   );
-  for(const id of ["export-svg","export-png","print","copy-caption"]) $(id).disabled=!valid||!ready||busy;
+  if(low.length)$("checklist").append(checkline(low.join("、")+"，印前请打样","warn"));
+  for(const id of ["export-svg","export-png","print"]) $(id).disabled=!valid||!ready||busy;
   $("preview").disabled=$("zoom").disabled=!ready;
-  for(const id of ["package","open-posts","download-posts"]) $(id).disabled=!valid||!picturesReady||busy;
+  for(const id of ["package","open-posts","download-posts","copy-caption"]) $(id).disabled=!valid||busy;
 }
 function setBusy(value) {
   busy=value;
@@ -254,7 +470,14 @@ const postAssets=Art.assets.filter(asset=>asset.kind==="social");
 function postStem(asset){
   return String(asset.index+1).padStart(2,"0")+"-"+asset.name;
 }
-$("open-posts").addEventListener("click",()=>{
+$("open-posts").addEventListener("click",async()=>{
+  if(postAssets.some(asset=>!sourcePixels.has(asset.id))){
+    setBusy(true);notify("正在准备六张图文…");
+    try{await ensurePictures(postAssets.map(asset=>asset.id));}
+    catch(error){notify(error.message);return;}
+    finally{setBusy(false);}
+    if(Object.keys(Art.validate(state)).length)return;
+  }
   $("post-grid").replaceChildren();
   for(const asset of postAssets){
     const button=document.createElement("button");
@@ -291,6 +514,7 @@ $("download-posts").addEventListener("click",async()=>{
   const encoder=new TextEncoder();
   setBusy(true);
   try{
+    await ensurePictures(postAssets.map(asset=>asset.id));
     for(const asset of postAssets){
       $("note-status").textContent="正在导出第 "+(asset.index+1)+" 张，共 6 张…";
       const picture=await pngBlob(asset,project);
@@ -336,6 +560,7 @@ function zip(files) {
   return new Blob([...localParts,...centralParts,end],{type:"application/zip"});
 }
 async function makePackage(project) {
+  await ensurePictures(Art.assets.map(asset=>pictureKey(asset,project)));
   const encoder = new TextEncoder(), files = [];
   const add = (name,value)=>files.push({name,bytes:encoder.encode(value)});
   for (const asset of Art.assets) {
@@ -348,15 +573,18 @@ async function makePackage(project) {
   for(let i=0;i<6;i++)add("captions/social-"+(i+1)+".txt",captionFor(i,project));
   add("project.json",JSON.stringify(project,null,2));
   const source=(project.artwork==="vector"?"海报和菜单使用 AI 辅助原创矢量图。":"海报和菜单使用原创 AI 整碗与挑面插画。")+"小红书另用六幅独立生成的 AI 彩绘，逐张完整嵌入 SVG。";
-  add("sources.txt",source+"\n九份物料均有 AI 生成及非实拍标识。\n"+(project.showPrice?"招牌面金额为演示价，烧梅金额为历史参考价。":"菜单只展示公开报道能核对的参考价。")+"\n\n"+Art.menuSources);
+  add("sources.txt",source+"\n九份物料均有 AI 生成及非实拍标识。\n"+priceSummary(project)+"\n\n样例资料来源\n"+Art.menuSources);
   add("整篇笔记.txt",fullNote(project)+"\n");
   add("READ-ME.txt","包含 9 个可编辑 SVG 源文件、1 张菜单 PNG、6 张图文 PNG 和配文、项目 JSON、来源说明。\n海报 SVG 尺寸为 420×594 mm，菜单为 210×297 mm。使用网页的 打印/PDF 导出单份 PDF。\n印前请印厂确认字体、出血、色彩与纸张设置。\n将 project.json 导入工作台可以复原编辑内容。\n");
   return zip(files);
 }
 
-function switchPrice(show) {
+function switchPrice(show,hide=false) {
+  if(show===state.showPrice&&hide===state.hidePrices)return;
+  remember();
   if(!show && Art.validate(state).price) state.price=goodState.price;
   state.showPrice=show;
+  state.hidePrices=hide;
   syncInputs();
   update(true);
 }
@@ -403,6 +631,8 @@ $("preview-alert").addEventListener("click",()=>{
 $("edit-form").addEventListener("submit",event=>event.preventDefault());
 $("menu-info").textContent=Art.menuSources;
 for(const id of ["all-menu","featured"]) $(id).addEventListener("click",()=>{
+  if(state.featured===(id==="featured"))return;
+  remember();
   state.featured=id==="featured";
   update(true);
 });
@@ -410,30 +640,36 @@ Art.menuSections.forEach((section,i)=>{
   const id="menu"+i;
   labels[id]=section;
   $(id).addEventListener("input",()=>{
+    remember(id);
     state.menuGroups[i]=$(id).value.split("\n").map(item=>item.trim()).filter(Boolean);
     update(true);
   });
 });
 $("reference").addEventListener("click",()=>switchPrice(false));
 $("priced").addEventListener("click",()=>switchPrice(true));
+$("no-prices").addEventListener("click",()=>switchPrice(false,true));
 for (const id of ["illustrated","vector"]) $(id).addEventListener("click",()=>{
+  if(id===state.artwork)return;
+  remember();
   state.artwork=id;
   syncModes();
   update(true);
 });
 for(const field of fields) $(field).addEventListener("input",()=>{
+  remember(field);
   state[field]=$(field).value;
   update(true);
 });
 $("caption").addEventListener("input",()=>{
   if(selected.kind==="social"){
+    remember("caption");
     state.captions[selected.index]=$("caption").value;
     update(true);
   }
 });
 $("reset").addEventListener("click",()=>{
+  remember();
   state=clone(Art.defaults);
-  if(!picturesReady)state.artwork="vector";
   $("local-mode").click();
   $("cloud-preview").hidden=true;
   $("cloud-status").textContent="";
@@ -446,13 +682,24 @@ $("reset").addEventListener("click",()=>{
 $("import-file").addEventListener("change",async ()=>{
   const file=$("import-file").files[0];
   if(!file)return;
+  const epoch=++activeImport;
+  $("import-file").value="";
   try{
     if(file.size>32000)throw new Error("项目文件过大");
-    state=readProject(JSON.parse(await file.text()));
-    if(!picturesReady)state.artwork="vector";
-    syncInputs();update(true);notify("项目已载入");
-  }catch{notify("导入失败，请检查 JSON、价格和配文");}
-  finally{$("import-file").value="";}
+    const data=JSON.parse(await file.text());
+    const project=readProject(data);
+    const target=Object.hasOwn(data,"currentAsset")?Art.assets.find(a=>a.id===data.currentAsset):selected;
+    if(!target)throw new Error("无效的物料编号");
+    if(epoch!==activeImport)return;
+    remember();
+    state=project;
+    select(target);syncInputs();update(true);notify("项目已载入，可撤销。");
+  }catch{
+    if(epoch!==activeImport)return;
+    $("project-error").textContent="无法打开，原稿已保留。请检查项目版本、文字与价格，JSON 文件不得超过 32 KB。";
+    $("project-error").hidden=false;
+    notify("打开项目失败，原稿已保留。");
+  }
 });
 $("local-mode").addEventListener("click",()=>{
   cloudModeEpoch++;
@@ -585,21 +832,11 @@ $("package").addEventListener("click",async ()=>{
   finally{buttonText.nodeValue="导出物料包";setBusy(false);}
 });
 async function startEditor(){
-  $("startup-text").textContent="正在载入本地插画…";
-  for(const id of ["export-svg","export-png","print","package","copy-caption","illustrated","open-posts"])$(id).disabled=true;
-  try{
-    for(let i=0;i<Art.mediaKeys.length;i+=4)
-      await Promise.all(Art.mediaKeys.slice(i,i+4).map(loadPicture));
-    picturesReady=true;
-    $("illustrated").disabled=false;
-  }catch{
-    state.artwork="vector";
-    notify("彩绘原图载入失败，已切换全矢量插画");
-  }
   document.querySelector(".workbench").hidden=false;
   setupNavigation();
   syncInputs();
   select(selected);
+  for(const key of Art.mediaKeys)loadThumbnail(key);
   update(true);
   $("startup").hidden=true;
   document.querySelector(".workbench").inert=false;

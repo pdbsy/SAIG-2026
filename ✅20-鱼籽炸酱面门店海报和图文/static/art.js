@@ -5,7 +5,7 @@
   const SERIF = "Songti SC, STSong, SimSun, Noto Serif CJK SC, serif";
   const defaults = {
     shop:"陶仙居鱼籽炸酱面", dish:"鱼籽炸酱面", spec:"一碗", price:"18.00",
-    showPrice:false, featured:false, artwork:"illustrated", tagline:"挑起一筷香",
+    showPrice:false, hidePrices:false, featured:false, artwork:"illustrated", tagline:"挑起一筷香",
     menuGroups:[
       ["蟹黄鱼籽炸酱面","牛肉炸酱面","猪肉炸酱面","鸡肉炸酱面","香干炸酱面"],
       ["财鱼烧梅","香菇烧梅","对虾烧梅"],
@@ -61,7 +61,8 @@
       const error = validateCopy(c,100,true);
       if (error) errors["caption"+i]=error;
     });
-    if (typeof data.showPrice !== "boolean" || typeof data.featured!=="boolean" || !["illustrated","vector"].includes(data.artwork))
+    if (typeof data.showPrice !== "boolean" || typeof data.hidePrices!=="boolean" || (data.showPrice&&data.hidePrices) ||
+        typeof data.featured!=="boolean" || !["illustrated","vector"].includes(data.artwork))
       errors.mode = "请检查版式和价格选项";
     if(!Array.isArray(data.menuGroups)||data.menuGroups.length!==3) errors.menu="菜单分组有误";
     else data.menuGroups.forEach((items,i)=>{
@@ -136,12 +137,12 @@
     "HANS 汉声《兰陵路，你往哪儿搬》，2022-06-05，陶仙居一节列出五种炸酱面、三种烧麦及热干面、鱼糊粉、水饺。https://www.thepaper.cn/newsDetail_forward_18296690",
     "武汉市文化和旅游局《武汉这4家过早，大师坐镇，一般人找不到！》，2024-02-27，补充蟹黄鱼籽炸酱面，沿用武汉写法“烧梅”。文中鱼子酱炸酱面 18 元、财鱼烧梅 12 元为当时的报道价格，未作现价使用。https://www.sohu.com/a/760392148_121106908",
     "《这10家武汉人气烧梅店，吃过5家算你狠》，2023-01-25，鄱阳街 79 号陶仙居。香菇烧梅 8 元/4 个、财鱼烧梅 12 元/4 个。https://www.sohu.com/a/634305646_121257063",
-    "菜单采用 2023–2024 年公开报道中的三项参考价格。其余菜品缺少可核对的同店单价，仅保留菜名。插画为本项目自制。编辑后的菜名和金额需另行核实。"
+    "样例菜单可选用 2023–2024 年公开报道中的三项参考价格。其余菜品缺少可核对的同店单价，仅保留菜名。插画为本项目自制。编辑后的菜名和金额需另行核实。"
   ].join("\n");
   const mediaKeys=["bowl","lift",...assets.filter(a=>a.kind==="social").map(a=>a.id)];
   const media = {}, previews = {};
   function referencePrice(d,name) {
-    if(d.shop!==defaults.shop) return "";
+    if(d.hidePrices||d.shop!==defaults.shop) return "";
     if(name===defaults.dish && d.spec===defaults.spec) return "¥18";
     if(name==="财鱼烧梅") return "¥12 / 4个";
     if(name==="香菇烧梅") return "¥8 / 4个";
@@ -167,13 +168,13 @@
     return motif(x+15,y-10,color)+txt(x+45,y,d.shop,size,color,{...bold,spacing:1});
   }
   // Each social page embeds its own complete square illustration.
-  function picture(d,key,id,x,y,w,h,embed) {
+  function picture(d,key,id,x,y,w,h,embed,thumbnail) {
     if (d.artwork==="vector" && !key.startsWith("social-")) {
       const size = Math.min(w,h);
       return rect(x,y,w,h,key==="lift"?"#c03c25":"#f2d7a2")
         +bowl(id,x+w/2-size/2,y+h/2-size*.403,size/660,key==="lift"?"mix":"whole");
     }
-    const uri=embed ? media[key] : previews[key] || "/"+key+".png";
+    const uri=embed ? media[key] : thumbnail || previews[key] || "/"+key+".png";
     if(!uri) throw new Error("插画尚未载入，请刷新页面重试。");
     return '<image x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" preserveAspectRatio="xMidYMid meet" xlink:href="'+uri+'"/>';
   }
@@ -206,7 +207,7 @@
     return s;
   }
   function canFeature(d) {
-    return d.shop===defaults.shop && d.dish===defaults.dish && d.spec===defaults.spec &&
+    return !d.hidePrices && d.shop===defaults.shop && d.dish===defaults.dish && d.spec===defaults.spec &&
       ["财鱼烧梅","香菇烧梅"].every(name=>d.menuGroups[1].includes(name));
   }
   function featuredMenu(d,img) {
@@ -256,8 +257,9 @@
     }
     s+=list(0,54,632,82)+list(1,450,632,55)+list(2,450,876,55);
     s+=line(420,600,420,1043,"#bda881",1.5)+line(50,1085,790,1085,ink,2);
-    const hasPrice=amount||d.menuGroups[1].some(name=>name.endsWith("烧梅")&&referencePrice(d,name));
-    const footer=hasPrice && d.shop===defaults.shop?"参考价据 2023–2024 年报道，现价以门店为准":"菜品与价格以门店当日公示为准";
+    const hasReference=(!d.showPrice&&amount)||d.menuGroups[1].some(name=>name.endsWith("烧梅")&&referencePrice(d,name));
+    const footer=hasReference?"参考价据 2023–2024 年报道，现价以门店为准":
+      d.showPrice?"演示价仅供校样，现价以门店为准":"菜品供应以门店当日公示为准";
     s+=txt(52,1142,footer,22,ink)+credit(840,1188,ink,42);
     return s;
   }
@@ -293,9 +295,11 @@
     }
     return s;
   }
-  function render(asset,d,prefix="art",embed=false) {
+  function render(asset,d,prefix="art",embed=false,placeholder="",thumbnail="") {
     const {w,h}=asset;
-    const insert=(key,x,y,width,height)=>picture(d,key,prefix,x,y,width,height,embed);
+    const insert=(key,x,y,width,height)=>placeholder&&!embed?
+      rect(x,y,width,height,"#f2d7a2")+txt(x+width/2,y+height/2,placeholder,26,ink,middle):
+      picture(d,key,prefix,x,y,width,height,embed,thumbnail);
     let body;
     if(asset.id==="poster-a") body=posterA(d,insert);
     else if(asset.id==="poster-b") body=posterB(d,insert);

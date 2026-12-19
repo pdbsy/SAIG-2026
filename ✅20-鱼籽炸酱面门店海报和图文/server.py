@@ -1,6 +1,8 @@
 """Local storefront editor with an opt-in fixed-preset image adapter."""
 import argparse
 import json
+import os
+import re
 from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -8,6 +10,7 @@ from urllib.parse import urlsplit
 from cloud_image import CloudError, CloudImageAdapter, PRESET
 
 STATIC = Path(__file__).resolve().parent / "static"
+ARTWORKS = ("bowl", "lift", *(f"social-{i}" for i in range(1, 7)))
 FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/guide": ("guide.html", "text/html; charset=utf-8"),
@@ -16,13 +19,21 @@ FILES = {
     "/af-crayon-hand.woff2": ("af-crayon-hand.woff2", "font/woff2"), "/af-frame.svg": ("af-frame.svg", "image/svg+xml"), "/af-rule.svg": ("af-rule.svg", "image/svg+xml"),
           "/appearance.js": ("appearance.js", "text/javascript"), "/appearance.css": ("appearance.css", "text/css"),
     "/app.js": ("app.js", "application/javascript; charset=utf-8"),
-    "/bowl.png": ("bowl.png", "image/png"),
-    "/lift.png": ("lift.png", "image/png"),
-    **{f"/social-{i}.png": (f"social-{i}.png", "image/png") for i in range(1, 7)},
+    **{f"/{key}.png": (f"{key}.png", "image/png") for key in ARTWORKS},
+    **{f"/thumbs/{key}.webp": (f"thumbs/{key}.webp", "image/webp") for key in ARTWORKS},
 }
 
 
 class Handler(BaseHTTPRequestHandler):
+    def staff(self):
+        if not self.server.hosted:
+            return True
+        accounts = self.headers.get_all("X-Saig-User", [])
+        if len(accounts) == 1 and re.fullmatch(r"staff_[a-z0-9_]{1,40}", accounts[0]):
+            return True
+        self.json_response(403, {"error":"请使用本商户的工作人员账号。"})
+        return False
+
     def send_bytes(self, status, content_type, content):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -37,6 +48,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_bytes(status, "application/json; charset=utf-8", json.dumps(data, ensure_ascii=False).encode())
 
     def do_GET(self):
+        if not self.staff():
+            return
         route = urlsplit(self.path).path
         if route == "/editor.js":
             # Serve a single ordered script. The editor must never execute without
@@ -54,8 +67,13 @@ class Handler(BaseHTTPRequestHandler):
             except FileNotFoundError:
                 self.json_response(404, {"error": "本机素材缺失"})
                 return
+            if route == "/" and self.server.hosted:
+                content = content.replace(b'<html lang="zh-CN">', b'<html lang="zh-CN" data-hosted="true">')
             self.send_bytes(200, content_type, content)
         elif route == "/api/capabilities":
+            if self.server.hosted:
+                return self.json_response(200, {"mode":"hosted","localArtwork":True,
+                    "cloud":{"enabled":False,"status":"disabled"},"storage":"browser-memory"})
             self.json_response(200, {
                 "mode": "demo",
                 "localArtwork": True,
@@ -66,6 +84,9 @@ class Handler(BaseHTTPRequestHandler):
             self.json_response(404, {"error": "资源不存在"})
 
     def do_POST(self):
+        if self.server.hosted:
+            self.json_response(403, {"error":"托管设计室不接收上传或云端生成请求。"})
+            return
         if urlsplit(self.path).path == "/api/images/generate":
             self.generate_image()
         else:
@@ -109,17 +130,28 @@ class Handler(BaseHTTPRequestHandler):
             self.server.image_lock.release()
 
     def log_message(self, fmt, *args):
+        if self.server.hosted:
+            return
         print(f"[20] {self.command} {urlsplit(self.path).path} {args[1] if len(args) > 1 else ''}")
 
 
 class EditorServer(ThreadingHTTPServer):
-    # A cold page requests the shared fonts, theme and eight artworks together.
+    # Allow parallel theme, typeface and artwork requests.
     request_queue_size = 32
 
 
+def hosted_mode():
+    tenant = os.environ.get("SAIG_TENANT")
+    if tenant is not None and not tenant.strip():
+        raise ValueError("SAIG_TENANT 为空，拒绝启动。仅本机演示可移除此变量。")
+    return tenant is not None
+
+
 def make_server(port, adapter):
+    hosted = hosted_mode()
     server = EditorServer(("127.0.0.1", port), Handler)
-    server.image_adapter = adapter
+    server.hosted = hosted
+    server.image_adapter = None if server.hosted else adapter
     server.image_lock = Lock()
     return server
 
@@ -128,7 +160,12 @@ def main():
     parser = argparse.ArgumentParser(description="鱼籽炸酱面门店物料工作台")
     parser.add_argument("--port", type=int, default=8720)
     args = parser.parse_args()
-    with make_server(args.port, CloudImageAdapter.from_env()) as server:
+    try:
+        hosted = hosted_mode()
+    except ValueError as error:
+        parser.error(str(error))
+    adapter = None if hosted else CloudImageAdapter.from_env()
+    with make_server(args.port, adapter) as server:
         print(f"门店物料工作台 http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()

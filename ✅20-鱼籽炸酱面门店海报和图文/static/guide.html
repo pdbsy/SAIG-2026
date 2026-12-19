@@ -43,13 +43,13 @@ nav{max-width:210mm;margin:auto;padding:10px 15px}a{color:#8d3621}
   <div><h1>门店设计室</h1><p>把一碗面的两种画面，做成门店印刷品和手机图文。<br>先选物料，再改文字，核对后按用途导出。</p></div>
   <figure><img src="/bowl.png" alt="整碗插画"> <img src="/lift.png" alt="挑面插画"><figcaption>AI 生成插画 · 非实拍</figcaption></figure>
 </div>
-<div class="intro"><div>在本题源码目录启动　<code>python3 -B server.py --port 8720</code></div>
-<div>浏览器访问　<code>http://127.0.0.1:8720/</code>　默认离线演示，无需密钥。</div></div>
+<div class="intro"><div>商户工作台仅在当前页面编辑，离开前请下载项目并确认文件已保存。</div>
+<div>本地演示可在源码目录运行　<code>python3 -B server.py --port 8720</code></div></div>
 <section><b>01</b><div><h2>选一张物料</h2><p>电脑点左侧缩略图，手机横滑顶部列表。菜单可切换「完整菜单」与「标价三款」。点顶部「小红书」可看六幅独立插画、复制笔记和下载原图。</p></div></section>
-<section><b>02</b><div><h2>编辑与校对</h2><p>菜单分组内每行填写一道菜。可改店名、招牌菜、单位和挑面标题。选择图文后，可单独改配文。默认采用<strong>报道参考价</strong>，仅显示三项可核对的历史价格。演示价格只用于校样。修正格式或禁词错误后即可导出。</p></div></section>
-<section><b>03</b><div><h2>保存可编辑文件</h2><p>点「导出物料包」获取 9 个内嵌插画的 SVG、菜单 PNG、6 张 1080 × 1440 图文及逐张配文。展开「项目导入与云端预览」，选择包内的 <code>project.json</code> 即可接着编辑。重置样例前先保存自己的版本。</p></div></section>
+<section><b>02</b><div><h2>编辑与校对</h2><p>菜单每行一道菜，图文配文逐张编辑。默认的<strong>报道参考价</strong>只适用于样例门店，演示价仅供校样。点「全隐藏」移除物料金额。修改、导入或重置后可撤销和重做。</p></div></section>
+<section><b>03</b><div><h2>保存可编辑文件</h2><p>点「下载项目」保存小文件，下次点「打开项目」选择 JSON 继续编辑。点「导出物料包」会先补齐插画，再打包 9 份 SVG、菜单 PNG、6 张 1080 × 1440 图文、配文和项目文件。</p></div></section>
 <section><b>04</b><div><h2>印前复核</h2><p>「打印 / PDF」按原尺寸输出，关闭页眉页脚和额外边距。海报为 A2（420 × 594 毫米），菜单为 A4（210 × 297 毫米）。图上右下角均有 AI 标识，店家需核对实际出品和配文。</p><p class="fine" style="margin-top:9px">彩绘原图各 1254 × 1254 像素，A2 两幅主图约 93 和 76 PPI，完整菜单约 362 PPI，三款版约 244 PPI。交付件为 RGB 成品尺寸，出血和色彩按印厂要求另行确认。近看细节可选全矢量版，再做实物打样。</p></div></section>
-<section><b>05</b><div><h2>查看可选的云端底图</h2><p>展开页面的云端预览，选择「云端底图」查看授权状态。只有主动点击生成按钮，服务端才会发送固定的虚构菜品描述。生成图带有 AI 标识，仅在页面预览，已编辑的素材仍用本地插画。</p></div></section>
+<section><b>05</b><div><h2>素材与隐私</h2><p>缺图时点「重新载入缺失插画」，也可改用矢量插画印刷。商户工作台不上传项目，关闭云端出图。仅本地演示支持按需预览固定虚构菜品的云端底图。</p></div></section>
 <footer><span>素材来自本项目的八张 AI 彩绘与原创矢量图。</span><span>1 / 1</span></footer>
 </main>
 </body>

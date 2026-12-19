@@ -145,6 +145,14 @@ figure{margin:10px 0}canvas{width:100%;height:auto}figcaption{font-size:12px}
 
 /* SAIG GRAPHITE */
 @media screen {
+  html[data-saig-tone] .studio .project-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  html[data-saig-tone] .studio .project-actions .button {color:var(--af-text);padding:7px 4px;min-height:44px;font-size:14px}
+  html[data-saig-tone] .studio .project-actions .button:disabled {color:var(--af-text-secondary);opacity:.65}
+  html[data-saig-tone] .studio #project-error {overflow-wrap:anywhere;margin-top:6px}
+  html[data-saig-tone] .studio .segmented.price-mode button {padding-inline:2px;font-size:14px;min-height:44px}
+  html[data-saig-tone] .studio .segmented.price-mode #reference {flex:1.4}
+  html[data-saig-tone] .studio #resolution {margin:0;padding-top:6px}
+  html[data-saig-tone] .studio #resolution dd {font-size:14px}
   html[data-saig-tone] .studio {
     --pencil:var(--af-rule,url("/af-rule.svg"));
     --frame:var(--af-journal-frame-panel-control,url("/af-frame.svg"));
