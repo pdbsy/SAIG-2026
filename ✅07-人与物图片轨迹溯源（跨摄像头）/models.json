@@ -1,0 +1,40 @@
+[
+  {
+    "path": "street-notes/files/chinese-clip-vit-base-patch16/model_quantized.onnx",
+    "kind": "upstream",
+    "sha256": "a2c2849329eafb24100acec5a9421a39f8cb445296444c5c98855b69e5e7a751",
+    "bytes": 190842404,
+    "url": "https://huggingface.co/Xenova/chinese-clip-vit-base-patch16/resolve/f26904860903e70e050b8f48255e5f48401816e9/onnx/model_quantized.onnx"
+  },
+  {
+    "path": "street-notes/files/chinese-clip-vit-base-patch16/vocab.txt",
+    "kind": "upstream",
+    "sha256": "45bbac6b341c319adc98a532532882e91a9cefc0329aa57bac9ae761c27b291c",
+    "bytes": 109540,
+    "url": "https://huggingface.co/Xenova/chinese-clip-vit-base-patch16/resolve/f26904860903e70e050b8f48255e5f48401816e9/vocab.txt"
+  },
+  {
+    "path": "street-notes/files/detector/yolox_s.onnx",
+    "kind": "upstream",
+    "sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+    "bytes": 35858002,
+    "url": "https://huggingface.co/opencv/object_detection_yolox/resolve/78c368f74ce73ee28fc7a1be418a598c71b58b52/object_detection_yolox_2022nov.onnx"
+  },
+  {
+    "path": "street-dinov2-small/files/model_quantized.onnx",
+    "kind": "research",
+    "sha256": "7cfc69bd1874d20b9dbecdab057f21aeac7b90c2f560bd0fb66af86c78024f62",
+    "bytes": 24427763,
+    "url": "https://huggingface.co/onnx-community/dinov2-small-ONNX/resolve/08c606e3123472a388efa59181b677d428f69bbd/onnx/model_quantized.onnx"
+  },
+  {
+    "path": "saig-object-projection-v1/files/task07.npz",
+    "kind": "generated"
+  },
+  {
+    "path": "street-retrieval-real-v2/files/task07.npz",
+    "kind": "research",
+    "sha256": "7282330b64656df06aceae80923dd6d8fff643fa9073ddef0f51c151ec7bdcb0",
+    "bytes": 4761
+  }
+]

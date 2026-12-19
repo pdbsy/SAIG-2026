@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f7f7" />
+    <title>街角手记</title>
+    <link rel="icon" href="/mark.svg" />
+    <link rel="stylesheet" href="/graphite.css" />
+    <link rel="stylesheet" href="/control.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/appearance.js"></script>
+    <script defer src="/app.js"></script>
+    <script defer src="/analysis.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到工作区</a>
+    <aside>
+      <a class="brand" href="#10"><img width="38" height="38" src="/mark.svg" alt="" />街角手记</a>
+      <nav aria-label="各题工作页"></nav>
+      <div class="local"><span>●</span> 仅在本机运行<br /><small>静态图片 · 人工复核</small></div>
+    </aside>
+    <main id="main" tabindex="-1">
+      <div class="mobile"><select id="menu" aria-label="切换工作页"></select></div>
+      <header>
+        <div>
+          <h1></h1>
+          <p id="subtitle"></p>
+        </div>
+        <saig-appearance data-saig-switch></saig-appearance>
+      </header>
+      <div id="flash" role="alert" hidden></div>
+      <article id="page"></article>
+      <footer>本地演示 · 仅供人工复核。请勿导入真实监控、身份信息或未授权素材。</footer>
+    </main>
+    <dialog id="modal">
+      <form id="form">
+        <h2 id="dialogTitle"></h2>
+        <div id="fields"></div>
+        <p id="issue" role="alert"></p>
+        <div class="actions">
+          <button id="close" type="button">取消</button><button class="primary" id="ok">保存记录</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="zoom">
+      <button id="dismiss">关闭大图</button>
+      <div id="enlarged"></div>
+    </dialog>
+  </body>
+</html>
