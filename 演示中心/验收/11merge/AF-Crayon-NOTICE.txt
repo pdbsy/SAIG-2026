@@ -1,0 +1,14 @@
+AF Crayon Hand 0.5
+
+Derived from Xiaolai 3.126, by LXGW, based on SetoFont by Nozomi Seto.
+Upstream: https://github.com/lxgw/kose-font/releases/tag/v3.126
+License: SIL Open Font License 1.1; see OFL-Xiaolai.txt.
+
+This modified font is renamed AF Crayon Hand. It contains fixed outline
+variations and paper-tooth chips within UI glyphs, a web character subset,
+equal digit advances, and no source hinting. No endorsement is implied.
+Chinese UI text remains unchanged.
+
+Rebuild with Python and fonttools[woff]==4.67.0:
+python3 build-crayon-font.py --source /path/to/Xiaolai-Regular.ttf
+The unmodified upstream source SHA256 is recorded in font-manifest.json.

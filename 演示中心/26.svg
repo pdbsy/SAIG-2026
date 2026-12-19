@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid slice">
+ <defs>
+ <linearGradient id="s" x2="1" y2="1"><stop stop-color="#5753ac"/><stop offset="1" stop-color="#231d64"/></linearGradient>
+ <linearGradient id="r" x2="0" y2="1"><stop stop-color="#ff9f48"/><stop offset="1" stop-color="#f95c50"/></linearGradient>
+ <pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 0H0V34" fill="none" stroke="#e4dafc" stroke-opacity=".2"/></pattern>
+ <g id="chair"><path d="M0 0h25v16H0z" fill="#b173fb"/><path d="M-2 0q0-6 6-6h17q6 0 6 6v9H-2z" fill="#f6ebff"/></g>
+ <g id="row"><use href="#chair"/><use href="#chair" x="38"/><use href="#chair" x="76"/><use href="#chair" x="114"/></g>
+ </defs>
+ <path fill="url(#s)" d="M0 0h640v300H0z"/><path fill="url(#grid)" d="M0 0h640v300H0z"/>
+ <path d="m120 0 92 144H60zm391 0-97 144h180z" fill="#bdb1ff" opacity=".26"/>
+ <path d="M148 39h344v126H148z" fill="#acaff1"/><path d="M161 49h318v110H161z" fill="#1c2166"/>
+ <circle cx="320" cy="111" r="52" fill="url(#r)"/>
+ <path d="M161 91c144 5 217 102 318 24v44H161z" fill="#7d60ec"/><path d="M161 129c104 100 222-46 318-49v79H161z" fill="#a59df9"/>
+ <path d="M130 155h380l36 37H94z" fill="#f3d6b9"/><path d="M94 192h452v13H94z" fill="#ff7f56"/>
+ <g fill="#ffe3ac"><path d="m233 43 6 14 16 6-16 6-6 15-6-15-15-6 15-6z"/><path d="m396 65 4 10 11 4-11 4-4 10-4-10-10-4 10-4z"/></g>
+ <g><use href="#row" x="138" y="225"/><use href="#row" x="363" y="225"/><use href="#row" x="131" y="253"/><use href="#row" x="370" y="253"/><use href="#row" x="124" y="281"/><use href="#row" x="377" y="281"/></g>
+</svg>

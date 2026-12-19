@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>一笔带饭单 · 豚豚互助演示指南</title>
+<link rel="stylesheet" href="guide.css">
+
+  <script src="appearance.js"></script>
+  <link rel="stylesheet" href="appearance.css">
+</head>
+<body>
+<header><strong class="brand">豚豚校园互助</strong><span class="tag">SAIG　/　#11–16</span><saig-appearance data-saig-switch></saig-appearance></header>
+<main>
+  <section class="hero">
+    <img src="campus.svg" alt="">
+    <div class="tag">双角色演示　·　约 5 分钟</div>
+    <h1>用一笔带饭单体验六题</h1>
+    <p>先打开小禾，再打开言言。在同一浏览器的两个标签页里，就能看见双方怎样交接。</p>
+    <div class="pair"><a class="pill" data-path="/01">1　打开小禾 ↗</a><a class="pill alt" data-path="/09#auto">2　打开言言 ↗</a></div>
+  </section>
+  <form class="port" id="start" method="post" action="/guide/11" hidden>
+    <span>先启动本机演示，再用上方按钮打开两个角色。</span><button>启动豚豚互助</button>
+  </form>
+  <p class="port" id="live" hidden></p>
+  <form class="port" id="port">
+    <span>请先在 #11 项目目录运行 node server.mjs。若启动窗口显示其他端口，在这里修改。</span>
+    <label>本机端口 <input type="number" name="port" min="1" max="65535" required value="8711"></label>
+    <button>更新链接</button><output aria-live="polite"></output>
+  </form>
+  <h2>怎样让豚豚自己接单？</h2>
+  <div class="steps">
+    <article><strong>01　/　言言</strong><h3>授权一次，保留决定权</h3><p>勾选自主接单，保留默认条件并保存。它会筛掉上课、请假或冲突的单。超出代接条件时交给本人选择。</p></article>
+    <article><strong>02　/　小禾</strong><h3>发单后看积分</h3><p>输入下方例句，生成任务卡。确认预算和交接位置，点击「确认并分轮邀请」。左栏显示冻结 5 分，账本列出餐费预算 12 分，还能下单 83 分。</p></article>
+    <article><strong>03　/　双方</strong><h3>确认交接，再收货</h3><p>双方回到「互助单」分别确认费用和见面。言言取餐、送达，小禾收货。结算后小禾剩 83 分，言言有 117 分。最后互评。</p></article>
+  </div>
+  <p class="example"><b>可复制的例句</b>帮我从一食堂带一份黄焖鸡，今天中午 12 点前送到 3 栋南门。餐费 12 积分，跑腿费 5 积分。</p>
+  <div class="bar"><h2>按题目检查</h2></div>
+  <div class="sheet">
+    <a class="jump" data-path="/01#11"><span class="no">#11</span>互助单<span>用地图核对路线，查看邀请回执。尝试在对方确认前取餐，订单应当停在双确认。</span><em>打开 ↗</em></a>
+    <a class="jump" data-path="/01#12"><span class="no">#12</span>隐私与授权<span>试着索取课表，运行套话测试。关闭楼栋许可后，宿舍交接点必须改为公共点。</span><em>打开 ↗</em></a>
+    <a class="jump" data-path="/01#13"><span class="no">#13</span>冻结与账本<span>查看冻结、放款或退回的流水。要看超时退款，可先关闭代接，再发单并模拟整单超时。</span><em>打开 ↗</em></a>
+    <a class="jump" data-path="/01#14"><span class="no">#14</span>信用与刷分<span>展开「7 天同伴互刷」，点 H1201 核对本人记录。用模拟复核员确认 R001，再回到本人账号申诉。</span><em>打开 ↗</em></a>
+    <a class="jump" data-path="/01#15"><span class="no">#15</span>匹配进度<span>点「现场出题」修改或粘贴 1–10 条带饭需求。切换手动与代接，逐轮核对候选理由和应答。</span><em>打开 ↗</em></a>
+    <a class="jump" data-path="/01#16"><span class="no">#16</span>豚豚日记<span>用双方的日记核对同一单。从三种性格中选择下一单的风格，保存脱敏图片。</span><em>打开 ↗</em></a>
+  </div>
+  <div class="facts">
+    <div><b>哪些是真实执行的？</b>邀请排序、代接条件、冻结和结算、信用复核、日记与图片导出都在本机运行。学生、订单和积分是虚构数据。复核员是可切换的演示角色。重启服务会清除记录。</div>
+    <div><b>哪些操作会调用模型？</b>默认不联网。单独启用云端后，点击「云端生成任务卡」或「云端识别」才发送本次虚构原话。服务端仅用模型提取字段和接单偏好。授权、见面和付款由本人决定。</div>
+  </div>
+</main>
+<footer><span>请使用虚构信息，不涉及真实定位或支付。</span><a href="README.md">查看运行说明</a></footer>
+<script src="guide.js"></script>
+</body>
+</html>
