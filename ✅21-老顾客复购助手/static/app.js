@@ -54,7 +54,7 @@ const cart = () => carts[selected] ??= {
   order_id: nextOrder(), amount: member().orders ? "30" : "20", coupon: ""
 };
 const greeting = (offer) => draftCache[offer.id] ??= {
-  drafts: offer.drafts, source: "预设模板", index: 0
+  drafts: state.hosted ? offer.drafts : [], source: state.hosted ? "固定券面" : "待生成", index: 0
 };
 function feedback(message = "", error = false) {
   const box = $("feedback");
@@ -180,7 +180,7 @@ function offerPanel(m) {
       <div class="ticket-copy"><h3>${offer.name}</h3><p>${basis}</p></div>
     </article>
     <div class="line draft-bar"><small id="draft-title">券面祝语 · ${esc(draft.source)}</small>
-      ${state.cloud ? `<button class="link" data-draft="${draft.cloud ? "template" : "cloud"}" ${loading ? "disabled" : ""}>${loading ? "正在拟稿…" : draft.cloud ? "换回预设" : "云端拟稿"}</button>` : ""}
+      ${!state.hosted && draft.cloud ? `<button class="link" data-draft="cloud" ${loading ? "disabled" : ""}>重新拟稿</button>` : ""}
     </div>
     <div role="radiogroup" aria-labelledby="draft-title">
       ${draft.drafts.map((d, i) => `<label class="draft"><input type="radio" name="draft" value="${i}" ${draft.index === i ? "checked" : ""}>${esc(d)}</label>`).join("")}
@@ -188,7 +188,7 @@ function offerPanel(m) {
     <div class="confirm-offer">
       <div><strong>${m.number} · ${esc(m.name)}　满 ${money(offer.minimum)} 减 ${money(offer.discount)} 元</strong>
         <small>仅发到本人券包，提醒需另行授权。</small></div>
-      <button class="navy" data-action="issue" ${loading ? "disabled" : ""}>确认并发入券包</button>
+      <button class="navy" data-action="issue" ${loading ? "disabled" : ""}>${loading ? "正在拟稿…" : draft.drafts.length ? "确认并发入券包" : "生成祝语并核对"}</button>
     </div>`}
     ${issued ? `<div class="history">
       <div class="line"><span>发券日期</span><strong>${issued.issued.slice(5).replace("-"," 月 ")} 日</strong></div>
@@ -433,11 +433,7 @@ async function perform(action, extra = {}) {
 }
 async function loadDraft(mode) {
   const offer = member().recommendation;
-  if (mode === "template") {
-    delete draftCache[offer.id];
-    render();
-    return;
-  }
+  if (!state.cloud) return feedback("模型未配置，请配置 SAIG API 后重试。", true);
   if (cloudRequest) return feedback("另一份祝语正在拟稿，请稍后再试。");
   const request = { id: offer.id };
   cloudRequest = request;
@@ -541,7 +537,8 @@ document.addEventListener("click", (event) => {
   else if (action === "issue") {
     const offer = member().recommendation;
     const draft = greeting(offer);
-    perform(action, { offer: offer.id, draft: draft.drafts[draft.index], draft_source: draft.cloud ? "cloud" : "template" });
+    if (!draft.drafts.length && !state.hosted) return loadDraft("cloud");
+    perform(action, { offer: offer.id, draft: draft.drafts[draft.index], draft_source: draft.cloud ? "cloud" : "template", ...(draft.cloud?{draft_ticket:draft.draft_ticket}:{}) });
   } else if (action === "replay-order") {
     const order = last(mine(state.orders));
     if (order) perform("purchase", { order_id: order.id, amount: money(order.gross), coupon: order.coupon });

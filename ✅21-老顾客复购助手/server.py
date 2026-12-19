@@ -97,6 +97,7 @@ class Demo:
 
     def reset(self):
         self.generation = getattr(self, "generation", 0) + 1
+        self.draft_tickets = {}
         if HOSTED:
             self.members, self.orders, self.coupons, self.reminders, self.events = {}, {}, {}, {}, []
             return
@@ -275,14 +276,26 @@ class Demo:
                     raise Rejected("消费记录已更新，请重新核对推荐的券。")
                 if offer["id"] in self.coupons:
                     raise Rejected("该活动券已领取，不可重复发券。")
-                draft = data.get("draft", offer["drafts"][0])
-                if HOSTED and (draft not in offer["drafts"] or data.get("draft_source")=="cloud"):
-                    raise Rejected("托管模式仅支持预设祝语。")
-                if not safe_draft(draft):
-                    raise Rejected("祝语格式不符合要求，请使用预设祝语。")
-                source = "预设模板" if draft in offer["drafts"] else "店主审核文案"
-                if data.get("draft_source") == "cloud":
-                    source = "云端 AI 生成，店主审核"
+                if HOSTED:
+                    draft = data.get("draft", offer["drafts"][0])
+                    if draft not in offer["drafts"] or data.get("draft_source")=="cloud":
+                        raise Rejected("托管模式仅支持预设祝语。")
+                    if not safe_draft(draft):
+                        raise Rejected("祝语格式不符合要求，请使用固定券面。")
+                    source = "预设模板"
+                else:
+                    # The coupon itself is deterministic. Any generated greeting must come
+                    # from a checked model result in this generation and scenario.
+                    draft = data.get("draft", "")
+                    source = "仅券面信息"
+                    if "draft" in data or data.get("draft_source") == "cloud":
+                        ticket = data.get("draft_ticket")
+                        result = self.draft_tickets.get(ticket) if isinstance(ticket,str) else None
+                        if (not safe_draft(draft) or data.get("draft_source")!="cloud" or not result
+                                or result[0]!=offer["kind"] or draft not in result[1]):
+                            raise Rejected("请先生成并核对本场景的模型祝语。")
+                        self.draft_tickets.pop(ticket)
+                        source = "云端 AI 生成，店主审核"
                 self.coupons[offer["id"]] = {
                     "id": offer["id"], "member": mid, "name": offer["name"],
                     "discount": offer["discount"], "minimum": offer["minimum"],
@@ -384,12 +397,14 @@ class DraftError(Exception):
 def drafts(kind, mode, cloud):
     if not isinstance(kind, str) or kind not in RULES:
         raise Rejected("请选择有效券场景。")
-    if mode in ("template", None):
-        return {"drafts": RULES[kind]["drafts"], "source": "预设模板"}
+    if mode is None:
+        mode = "cloud"
+    if mode == "template" and HOSTED:
+        return {"drafts": RULES[kind]["drafts"], "source": "固定券面"}
     if mode != "cloud":
         raise Rejected("请指定有效的拟稿方式。")
     if not cloud:
-        raise DraftError("云端未开启。请使用 --cloud 重启后再试。")
+        raise DraftError("云端未开启。请配置 SAIG API 后重试。")
     key = os.getenv("SAIG21_API_KEY") or os.getenv("SAIG_API_KEY","")
     model = os.getenv("SAIG21_MODEL") or os.getenv("SAIG_CHAT_MODEL","qwen3.8-flash")
     if model not in ("qwen3.8-flash","qwen4-max") or not re.fullmatch(r"[!-~]{1,512}",key) or key.lower().startswith(("sk-proj-","sk-svcacct-","sk-admin-")):
@@ -419,7 +434,7 @@ def drafts(kind, mode, cloud):
         pass
     finally:
         conn.close()
-    raise DraftError("云端祝语未通过校验，请重试或选择预设祝语。")
+    raise DraftError("云端祝语未通过校验，请检查配置后重试。")
 
 
 class LocalServer(ThreadingHTTPServer):
@@ -528,7 +543,19 @@ class Handler(BaseHTTPRequestHandler):
         demo = self.server.demo
         if operation == "drafts":
             try:
-                self.reply(200, drafts(data.get("kind"), data.get("mode"), demo.cloud))
+                with demo.lock:
+                    generation = demo.generation
+                result = drafts(data.get("kind"), data.get("mode"), demo.cloud)
+                if not HOSTED:
+                    with demo.lock:
+                        if demo.generation != generation:
+                            raise Rejected("样例已重置，请重新生成祝语。")
+                        ticket = secrets.token_urlsafe(24)
+                        if len(demo.draft_tickets) >= 200:
+                            demo.draft_tickets.pop(next(iter(demo.draft_tickets)))
+                        demo.draft_tickets[ticket] = (data.get("kind"), tuple(result["drafts"]))
+                        result["draft_ticket"] = ticket
+                self.reply(200, result)
             except DraftError as error:
                 self.reply(503, {"error": str(error)})
             except Rejected as error:
@@ -573,10 +600,10 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     parser = argparse.ArgumentParser(description="老顾客复购助手 · 本地模拟")
     parser.add_argument("--port", default=8721, type=int)
-    parser.add_argument("--cloud", action="store_true", help="显式启用可选云端拟稿")
+    parser.add_argument("--cloud", action="store_true", help="兼容旧启动参数；拟稿默认读取服务端比赛授权")
     args = parser.parse_args()
     server = LocalServer(("127.0.0.1", args.port), Handler)
-    server.demo = Demo(args.cloud)
+    server.demo = Demo(bool(os.getenv("SAIG21_API_KEY") or os.getenv("SAIG_API_KEY")) or args.cloud)
     print(f"老顾客复购助手 http://127.0.0.1:{server.server_port}/", flush=True)
     try:
         server.serve_forever()
