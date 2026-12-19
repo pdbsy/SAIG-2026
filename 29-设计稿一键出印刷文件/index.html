@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>叠印 · 印刷制版台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/inputs.js"></script>
+  <script defer src="/press.js"></script>
+  <script defer src="/app.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></symbol>
+    <symbol id="undo" viewBox="0 0 24 24"><path d="M3 5v6h6M4 10a8.5 8.5 0 1 1 1 8"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.1 2.2c-1 .6-1.6 1.1-1.6 2.2M12 16.8h.01"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 6 5 9 8 11 3-2 8-5 8-11V5zM8 12l3 3 5-6"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="sheets" viewBox="0 0 24 24"><path d="M2 8 12 3l10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="print" viewBox="0 0 24 24"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 13h12v8H6zM17 10.5h1"/></symbol>
+    <symbol id="frame" viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></symbol>
+  </svg>
+  <header>
+    <nav>
+      <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 8h5V3M24 3v5h5M29 24h-5v5M8 29v-5H3M8 8h16v16H8z"/><path d="M11 11h10v10H11z" stroke-dasharray="2 3"/></svg>叠印<span>印刷制版台</span></div>
+      <div class="tools">
+        <span class="privacy"><svg><use href="#shield"/></svg>设计稿仅在本机处理</span>
+        <button id="help-button" aria-label="操作指南"><svg><use href="#help"/></svg><span>操作指南</span></button>
+        <button id="demo"><svg><use href="#sheets"/></svg>模拟来单</button>
+        <button id="reset" class="soft"><svg><use href="#plus"/></svg>新建工单</button>
+      <saig-appearance data-saig-switch></saig-appearance></div>
+    </nav>
+  </header>
+  <main>
+    <div class="titlebar">
+      <div class="job-title"><h1 id="title">单件制版</h1><span id="origin" class="pill"></span></div>
+      <ol class="steps" aria-label="制版进度">
+        <li>核对需求</li><li>印前预检</li><li>文件交付</li>
+      </ol>
+    </div>
+    <div class="workspace">
+      <section class="studio card" aria-label="设计稿与制版预览">
+        <div class="bar">
+          <div class="name"><b id="preview-id">设计原稿</b><span id="preview-kind"></span></div>
+          <div class="zoom">
+            <button id="zoom-out" aria-label="缩小预览"><svg><use href="#minus"/></svg></button>
+            <button id="zoom-reset" title="恢复适应画布" aria-label="恢复适应画布">100%</button>
+            <button id="zoom-in" aria-label="放大预览"><svg><use href="#plus"/></svg></button>
+          </div>
+        </div>
+        <div class="stage" id="preview" role="region" tabindex="0" aria-label="校样画布，放大后可用方向键平移">
+          <div class="paper" id="paper" hidden>
+            <canvas id="proof" aria-label="印刷文件预览"></canvas>
+            <span id="guide" hidden>
+              <span class="axis" id="measure-x"><b></b></span>
+              <span class="axis" id="measure-y"><b></b></span>
+            </span>
+          </div>
+          <p id="empty-preview">正在读取原稿…</p>
+        </div>
+        <div class="legend" id="legend" hidden>
+          <div><span class="swatch"></span>成品裁切框</div>
+          <div><span class="swatch edge"></span>出血边界</div>
+          <label><input type="checkbox" id="guides" checked aria-describedby="guide-note">辅助线</label>
+          <p id="guide-note">彩色辅助线仅供预览。PDF 保留出血画面和四角黑色裁切线。</p>
+        </div>
+        <div id="single-file" class="filebar">
+          <div><strong id="filename"></strong><small id="pixels"></small></div>
+          <label class="soft picker"><input type="file" id="art" accept="image/png,image/jpeg"><svg><use href="#upload"/></svg><span id="replace">选择设计稿</span></label>
+        </div>
+        <div id="roll" aria-label="选择预览物料" hidden></div>
+      </section>
+      <section class="card control" aria-label="工单规格与印前预检">
+        <div class="tabs" role="group" aria-label="选择输入方式">
+          <button id="local-tab" aria-pressed="true">单件制版</button>
+          <button id="sheet-tab" aria-pressed="false">导入尺寸表</button>
+        </div>
+        <div id="writer">
+          <div class="pair"><h2><label for="brief">客户留言</label></h2><span class="local"><svg><use href="#shield"/></svg>本机处理</span></div>
+          <textarea id="brief" rows="3" maxlength="240" autocomplete="off" spellcheck="false" placeholder="粘贴印刷要求，如用 300 克铜版纸，成品 90 × 54 mm，每边出血 3 mm。"></textarea>
+          <div class="pair extract-actions">
+            <button id="infer-brief" class="soft"><svg><use href="#frame"/></svg>本地大模型提取</button>
+            <button id="fill-brief" class="link">使用随单规格</button>
+          </div>
+          <p class="hint" id="infer-tip">Qwen 7B 在本机读取留言。也可直接填写下方参数。</p>
+          <p id="writer-status" role="status" hidden></p>
+          <div class="pair spec-heading"><h2>制版参数</h2><span id="spec-origin">手动填写</span></div>
+          <div class="fields">
+            <label class="wide">物料编号<input id="item-id" type="text" maxlength="48" placeholder="如 INV-01" autocomplete="off"></label>
+            <label>印量 <small>张</small><input id="quantity" type="text" inputmode="numeric" maxlength="8" placeholder="选填" autocomplete="off"></label>
+            <label>成品宽 <small>mm</small><input id="width" inputmode="decimal" placeholder="宽" maxlength="12" autocomplete="off"></label>
+            <label>成品高 <small>mm</small><input id="height" inputmode="decimal" placeholder="高" maxlength="12" autocomplete="off"></label>
+            <label>单边出血 <small>mm</small><input id="bleed" inputmode="decimal" placeholder="出血" maxlength="12" autocomplete="off"></label>
+            <label>部件名称<input id="part" type="text" maxlength="24" placeholder="整件" autocomplete="off"></label>
+            <label class="wide">该部件材质<input id="material" type="text" maxlength="64" placeholder="如 300 克铜版纸" autocomplete="off" aria-describedby="material-note"></label>
+          </div>
+          <p id="material-note" class="hint">多部件请用尺寸表，内卡、封套可分别指定材质。</p>
+          <button id="use-brief" class="primary">确认规格并预检 <svg><use href="#arrow"/></svg></button>
+        </div>
+        <div id="sheet-area" hidden>
+          <div class="pair"><h2>导入同一订单的物料</h2><span class="local">仅浏览器</span></div>
+          <p class="hint">每个独立部件占一行，分别填写编号、文件名、尺寸和材质。预检后勾选要交印的部件。</p>
+          <label class="drop" id="drop"><svg><use href="#upload"/></svg><span id="file-summary">拖入或点选 PNG / JPEG 和 CSV</span>
+            <input id="files" type="file" accept=".png,.jpg,.jpeg,.csv" multiple></label>
+          <div class="pickers">
+            <label><input id="images" type="file" accept="image/png,image/jpeg" multiple><span id="image-caption">选择设计稿</span></label>
+            <label><input id="csv" type="file" accept=".csv"><span id="csv-caption">选择尺寸表</span></label>
+          </div>
+          <button id="check-files" class="primary">匹配并预检 <svg><use href="#arrow"/></svg></button>
+          <div class="links">
+            <a id="template" download="尺寸表模板.csv"><svg><use href="#download"/></svg>下载 CSV 模板</a>
+            <a href="/samples.zip" download><svg><use href="#download"/></svg>示例素材包</a>
+          </div>
+        </div>
+        <div id="summary" class="summary" hidden>
+          <div class="pair"><h2 tabindex="-1" id="review-title">印前预检</h2><span id="state"></span></div>
+          <dl id="details"></dl>
+          <p id="preview-note"></p>
+          <p id="material-warning" hidden></p>
+          <div class="pair" id="back-actions">
+            <button id="edit" class="link">修改规格</button>
+            <a id="download-sheet" download="print-sizes.csv">下载尺寸表 CSV</a>
+          </div>
+          <p id="instruction"></p>
+        </div>
+        <div class="footer-actions">
+          <p id="activity" role="status" aria-live="polite"></p>
+          <button id="export" class="primary" disabled hidden><svg><use href="#print"/></svg><span>生成印刷 PDF</span></button>
+        </div>
+        <div id="remedy" hidden><p id="remedy-text"></p><button id="repair" class="link"></button></div>
+        <div id="delivery" hidden>
+          <div class="pair"><h2>交印文件</h2><span class="pill good"><svg><use href="#check"/></svg>回读通过</span></div>
+          <p id="delivery-note"></p>
+          <a id="save-pdf" class="primary"><svg><use href="#download"/></svg><span>下载 PDF</span></a>
+          <div class="pair"><button id="copy" class="link">复制交印说明</button><button id="next" class="link">下一单 <svg><use href="#arrow"/></svg></button></div>
+        </div>
+      </section>
+    </div>
+    <section id="manifest" class="card list" hidden>
+      <div class="bar">
+        <h2>物料清单 <span id="count">0</span></h2>
+        <div class="counts">预检通过 <b id="ready">0</b> <span>拦截 <b id="blocked">0</b></span> 已勾选 <b id="chosen">0</b></div>
+      </div>
+      <div id="blockers" role="alert"></div>
+      <div class="scroll" tabindex="0" role="region" aria-label="预检明细与交印选择"><table>
+        <thead><tr><th><label><input type="checkbox" id="all"> 全选合格稿</label></th><th>物料编号 / 部件</th><th>净尺寸 mm</th><th>单边出血</th><th>材质</th><th>有效 PPI</th><th>预检</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table></div>
+      <div class="bar"><p class="hint" id="selection"></p><button class="primary" id="print-selected" disabled>生成所选 PDF</button></div>
+    </section>
+    <section class="card list" id="result-panel" hidden>
+      <div class="bar"><div><h2>PDF 回读记录 <span id="completed">0</span></h2><p id="receipt"></p></div><div id="downloads"></div></div>
+      <div class="scroll" tabindex="0" role="region" aria-label="回读尺寸与文件下载"><table>
+        <thead><tr><th>查看印刷文件</th><th>裁切尺寸 mm</th><th>出血 左 / 下 / 右 / 上 mm</th><th>有效 PPI</th><th data-short="裁切线 / 材质">裁切线 / 部件材质</th><th>回读</th></tr></thead>
+        <tbody id="results"></tbody>
+      </table></div>
+    </section>
+    <footer><span>叠印 &nbsp; / &nbsp; 本机制版</span><span>RGB 单页 PDF · 透明区域合成白底 · 交印前请与印厂核对色彩</span></footer>
+  </main>
+  <dialog id="library" aria-labelledby="library-title">
+    <div class="bar"><h2 id="library-title">选择一笔模拟来单</h2><button class="close" aria-label="关闭">×</button></div>
+    <p>每笔来单包含一张设计稿和一条客户留言。选择后可修改规格。</p>
+    <div id="jobs"></div>
+    <h3>客户需要补充资料</h3>
+    <div class="fixes"><button class="soft" data-job="low">只收到聊天缩略图</button><button class="soft" data-job="missing">未写明出血量</button></div>
+    <div class="links"><a href="/samples.csv" download>样例尺寸表 CSV</a><a href="/samples.zip" download>样稿与尺寸表 ZIP</a></div>
+  </dialog>
+  <dialog id="help-dialog" aria-labelledby="help-title">
+    <div class="bar"><h2 id="help-title">操作指南</h2><button id="close" class="close" aria-label="关闭">×</button></div>
+    <div class="print-only"><p class="run-info">在本题目录运行 <code>python3 -B server.py --port 8729</code>，浏览器打开 <code>http://127.0.0.1:8729/</code>。</p></div>
+    <h3>1　接收设计稿与客户要求</h3>
+    <p>点「新建工单」后选择或拖入一张净尺寸 PNG / JPEG。粘贴留言，用本地大模型提取，或直接手填。浏览器可从“先印200张”这样的留言识别印量。请手动确认，印量仅用于交印说明，每款设计输出一个 PDF。可在「模拟来单」中单独练习任一订单。</p>
+    <h3>2　确认参数，检查成品与出血</h3>
+    <p>核对物料编号、宽高、单边出血和材质，点击「确认规格并预检」。分辨率需达到 300 PPI，原稿宽高比要与成品一致。蓝色尺寸线对应裁切后的成品宽高，橙框是出血外缘。关闭辅助线可查看交印效果。</p>
+    <h3>3　交付给印厂</h3>
+    <p>点击「生成印刷 PDF」，回读通过后下载 PDF，可复制交印说明。交付前保存文件，刷新或新建工单会清空当前页面数据。工具不会代发文件。</p>
+    <h3>已有尺寸表</h3>
+    <p>单张卡按整件填写材质。邀请卡和封套等独立部件可在「导入尺寸表」中分别列一行，各自填写物料编号、部件名称、文件名、尺寸、出血和材质。选择 UTF-8 CSV 与配套图片，预检后勾选所需部件，下载单件 PDF 或 ZIP。</p>
+    <div class="print-only">
+      <h3>示例工单　江城漫游 · 开幕邀请卡</h3>
+      <div class="sample-on-paper"><img alt="" id="help-art"><div>
+        <p>客户要印 200 张邀请卡，净尺寸 9 厘米 × 54 毫米，四边各留 3 毫米出血，用 300 克铜版纸。</p>
+        <p><b>预检结果</b>　成品 90 × 54 mm，含出血 96 × 60 mm。原稿 1080 × 648 px，有效分辨率 304.80 PPI。</p>
+        <p><b>交印文件</b>　M029-01.pdf 一份，印量另附在交印说明中。</p>
+      </div></div>
+      <h3>遇到拦截时</h3>
+      <p>低清稿请换成原图。出血量不明确时先向客户确认。在「模拟来单」中选择对应案例，可演练补发原图或补齐参数后再次预检。</p>
+      <p class="guide-end">本机运行 Qwen 7B 时只处理留言，模型不可用时可手填。操作指南中的云端试用仅处理预置虚构短句。设计稿和尺寸表保留在浏览器。交付为 RGB 单页 PDF，透明区域合成白底，印刷前请与印厂核对色彩要求。</p>
+    </div>
+    <button class="link" id="print-guide"><svg><use href="#print"/></svg>打印或保存一页说明</button>
+    <details id="cloud-test">
+      <summary>可选 · 用固定示例测试云端解析</summary>
+      <p id="cloud-quote"></p>
+      <p>仅发送上述内置虚构短句，可能消耗比赛额度。测试结果不会改变当前工单。</p>
+      <button id="parse" class="soft">云端整理示例规格</button>
+      <p id="cloud-status" role="status"></p>
+    </details>
+  </dialog>
+  <dialog id="confirm-dialog" aria-labelledby="confirm-title">
+    <div class="bar"><h2 id="confirm-title">替换当前工单？</h2></div>
+    <p>当前填写的内容和下载链接将清空。请先保存需要的文件。</p>
+    <div class="confirm-actions"><button class="soft" id="cancel">返回当前工单</button><button class="primary" id="continue">继续</button></div>
+  </dialog>
+</body>
+</html>
