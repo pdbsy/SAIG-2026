@@ -1,0 +1,40 @@
+[
+  {
+    "path": "street-notes/files/detector/yolox_s.onnx",
+    "kind": "upstream",
+    "sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+    "bytes": 35858002,
+    "url": "https://huggingface.co/opencv/object_detection_yolox/resolve/78c368f74ce73ee28fc7a1be418a598c71b58b52/object_detection_yolox_2022nov.onnx"
+  },
+  {
+    "path": "street-notes/files/dino/model-fixedmask.onnx",
+    "kind": "upstream",
+    "sha256": "ae9a0026953c6d5ce5a97b421af84c065d7f07173971cb105edb0071868fc180",
+    "bytes": 694767730,
+    "url": "https://huggingface.co/mtbui2010/grounding-dino-tiny-fixedmask-ONNX/resolve/982ee3f092cf35b0ed4c1251e1e0f4121909edf4/model-fixedmask.onnx"
+  },
+  {
+    "path": "street-notes/files/dino/vocab.txt",
+    "kind": "upstream",
+    "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+    "bytes": 231508,
+    "url": "https://huggingface.co/mtbui2010/grounding-dino-tiny-fixedmask-ONNX/resolve/982ee3f092cf35b0ed4c1251e1e0f4121909edf4/vocab.txt"
+  },
+  {
+    "path": "street-notes/files/siglip2/vision_model_quantized.onnx",
+    "kind": "upstream",
+    "sha256": "5f2b401c1a4fc095702a5d45348e17ad46c4f87064085365b43c6e8eaa5c0070",
+    "bytes": 94553333,
+    "url": "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX/resolve/dedd1e35000301332db9d8d769b3c0f9d5af72ad/onnx/vision_model_quantized.onnx"
+  },
+  {
+    "path": "saig-03-04-06-08-local/files/blade.npz",
+    "kind": "generated"
+  },
+  {
+    "path": "street-blade-real-v2/files/long-item.npz",
+    "kind": "research",
+    "sha256": "c8abbb2a86ba6e633dab244725e11f69d771de33e1a7b3f8e5b0023f1e46c7cf",
+    "bytes": 400612
+  }
+]

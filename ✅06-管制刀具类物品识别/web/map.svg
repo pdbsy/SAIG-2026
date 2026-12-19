@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 340">
+<defs>
+ <pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><rect width="6" height="6" fill="#e0dfd7"/><path d="M0 0v6" stroke="#cdcac1" stroke-width="1.5"/></pattern>
+ <pattern id="w" width="40" height="21" patternUnits="userSpaceOnUse"><rect width="40" height="21" fill="#cfdfdf"/><path d="M1 15q4-3 12 1t14-1m-7-9q6-3 13 0" fill="none" stroke="#9ab3b5" stroke-width="1"/></pattern>
+ <g id="tree" stroke="#858e7d" fill="#c2cbb9" stroke-width="1.1"><path d="M-8 2q-1-9 7-10 7-2 9 7 1 7-7 9-7 1-9-6"/><path d="M-6 3q1 5 8 2m-7-6 3-4m1 2-2 4" fill="none"/></g>
+ <g id="row"><use href="#tree"/><use href="#tree" x="20" y="-1"/><use href="#tree" x="39" y="2"/><use href="#tree" x="59"/></g>
+ <g id="shop" fill="url(#h)" stroke="#a7a499" stroke-width="1.3"><path d="M1 2 42 0l2 23-42 2zM51 2l28-1v24l-29-1zM0 34l79-1v25H1Z"/><path d="M5 8h34M5 40h68" stroke="#f7f4ec" stroke-width="2.5"/></g>
+</defs>
+<path fill="#f6f4eb" d="M0 0h640v340H0z"/>
+<path fill="#dbe1d0" d="M195 9h203l5 85-64 18-43 6-101-12zM0 265l170-10 5 87H-2zm463-42 56-21 73 52 39 84H464z"/>
+<path d="M-8 67 233 51l93 4M8 289 264 268l137-7 182-85M212 100l37-82 127 57" stroke="#fcfbf7" stroke-width="10" fill="none"/>
+<g stroke="#d0cdc3" stroke-linejoin="round" fill="none"><path d="M-8 149Q205 131 330 150T664 91M142-6l19 351m278-351 9 350M-8 238l649-44" stroke-width="38"/><path d="M-8 149Q205 131 330 150T664 91M142-6l19 351m278-351 9 350M-8 238l649-44" stroke="#fffdf7" stroke-width="35"/><path d="M-8 149Q205 131 330 150T664 91M142-6l19 351m278-351 9 350M-8 238l649-44" stroke-dasharray="6 6"/></g>
+<path d="M554-5C528 71 536 85 561 160S665 290 651 353h74V-8" fill="url(#w)" stroke="#8ea4a5" stroke-width="2"/>
+<g transform="rotate(-4 0 170)"><use href="#shop" x="10" y="-18"/><use href="#shop" x="12" y="56"/><use href="#shop" x="98" y="55" transform="translate(48 18) scale(.55 1)"/><use href="#shop" x="195" y="284"/><use href="#shop" x="286" y="281"/><use href="#shop" x="386" y="279"/></g>
+<g fill="url(#h)" stroke="#aca99f" stroke-width="1.4"><path d="M465 4l56-6-9 80-43 12zM475 130l59-17 15 45-69 20zM9 180l116-6 2 29-119 8zM195 172l91 2-1 30-86-1zM344 176l64-8 3 19-65 4zM96-8h24l1 52-26-3zM309 263l89-5v45l-88 4z"/></g>
+<g><use href="#row" x="32" y="282"/><use href="#row" x="61" y="319"/><use href="#row" x="207" y="28"/><use href="#row" x="306" y="25"/><use href="#row" x="325" y="92"/><use href="#row" x="207" y="88"/><use href="#row" x="496" y="299"/><use href="#tree" x="568" y="274"/><use href="#tree" x="483" y="271"/><use href="#tree" x="509" y="230"/><use href="#tree" x="528" y="241"/></g>
+<g fill="#7e827a" font-family="serif" font-size="15" letter-spacing="4"><text x="270" y="68">榆 园</text><text x="231" y="149">长 街</text><text x="490" y="262">小广场</text><text x="592" y="86" transform="rotate(69 592 86)" fill="#607c82">清 河</text></g>
+<path d="M604 308l9-28 8 28-8-6z" fill="#474942"/><text x="608" y="274" font-size="14" fill="#474942">N</text>
+</svg>
