@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>江岸印社 · 老街文创设计</title>
+  <link rel="icon" href="/logo.svg">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/vendor/three.min.js"></script>
+  <script type="module" src="/app.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+<header class="header"><div class="brand"><img src="/logo.svg" width="38" height="38" alt=""><div><strong>江岸印社</strong><span>老街文创图案设计助手</span></div></div><span class="header-note">武汉 · 江岸</span><saig-appearance data-saig-switch></saig-appearance></header>
+<main class="workspace">
+  <section class="theme-section" aria-labelledby="themeHeading">
+    <div class="theme-title"><h1 id="themeHeading">一个主题，三幅图案</h1><p>选取三张主体素材，制作水墨、复古和场景款。内置地标图为原创插画意象。</p></div>
+    <form id="create"><label for="theme" class="sr-only">创作主题</label><div class="theme-entry"><div class="theme-field"><i data-icon="pin"></i><input id="theme" value="长江大桥" maxlength="40" required placeholder="输入创作主题" autocomplete="off"></div><button class="primary" id="generate" type="submit"><i data-icon="spark"></i>生成三套图案</button></div><div class="theme-extra"><div class="theme-samples" aria-label="示例主题"><button type="button" data-theme="江岸老街">江岸老街</button><button type="button" data-theme="黎黄陂路">黎黄陂路</button><button type="button" data-theme="巴公房子">巴公房子</button><button type="button" data-theme="长江大桥" id="openSeries">长江大桥</button></div><select id="generation" aria-label="生成方式" hidden><option value="local">本地生成</option><option value="cloud">云端构思</option></select></div></form>
+  </section>
+  <div class="design-area">
+    <section class="styles" aria-labelledby="styleHeading"><div class="section-heading"><h2 id="styleHeading">图案风格</h2><span id="styleCount">3 套方案</span></div><div id="choices" role="group" aria-label="三种风格"></div><p id="themeMatch" class="theme-match" role="status"></p></section>
+    <section class="preview-section" aria-labelledby="previewHeading">
+      <div class="section-heading preview-heading">
+        <div class="preview-title"><h2 id="previewHeading" tabindex="-1">3D 实物预览</h2><p id="selectedStyle" aria-live="polite">水墨</p></div>
+        <div class="camera-tools" role="group" aria-label="预览工具">
+          <button id="flatToggle" type="button" class="secondary small" aria-controls="printSwatch" hidden><i data-icon="frame"></i><span>看平面稿</span></button>
+          <div class="zoom-tools">
+            <button type="button" id="zoomOut" class="secondary small" aria-label="缩小模型">−</button>
+            <button type="button" id="zoomIn" class="secondary small" aria-label="放大模型">+</button>
+            <button id="reset3d" class="secondary small" type="button"><i data-icon="reset"></i>重置视角</button>
+          </div>
+        </div>
+      </div>
+      <div class="stage">
+        <div id="picture" aria-label="三类产品三维展示"><div class="loading">正在加载 3D 预览…</div></div>
+        <figure id="printSwatch" hidden><figcaption></figcaption></figure>
+      </div>
+      <div class="preview-foot">
+        <div id="productFocus" class="product-focus" role="group" aria-label="产品视角">
+          <button type="button" data-product="-1" aria-pressed="false">全部产品</button>
+          <button type="button" data-product="0" aria-pressed="true"><i data-icon="card"></i>明信片</button>
+          <button type="button" data-product="1" aria-pressed="false"><i data-icon="tote"></i>帆布包</button>
+          <button type="button" data-product="2" aria-pressed="false"><i data-icon="magnet"></i>冰箱贴</button>
+        </div>
+        <div class="view-info"><div id="viewDims" class="view-dims"></div><div class="stage-label" id="previewStatus" role="status">加载 Three.js 模型</div></div>
+      </div>
+    </section>
+  </div>
+  <details id="libraryDetails" class="fold library-fold"><summary><span><i data-icon="layers"></i>素材库</span><small id="libraryToggleHint">更换或导入素材</small><i data-icon="down"></i></summary><div class="fold-body"><div class="library-current">
+      <b id="currentPlate">当前风格素材</b>
+      <div id="librarySelected" class="chips"></div>
+      <button type="button" id="seeResult" aria-controls="picture"><i data-icon="cube"></i>查看效果</button>
+    </div><div class="library-toolbar"><input id="librarySearch" type="search" aria-label="搜索素材" placeholder="搜索地标、花窗、植物…"><select id="libraryCategory" aria-label="素材分类"><option value="all">全部分类</option><option value="photo">主体图片</option><option value="motif">装饰图形</option><option value="architecture">建筑与地标</option><option value="botanical">花卉植物</option><option value="pattern">传统纹样</option><option value="street">街景元素</option><option value="river">江岸意象</option><option value="import">我的导入素材</option></select><span class="muted" id="libraryCount" role="status"></span><button id="libraryImport" type="button" class="secondary" aria-controls="importForm" aria-expanded="false"><i data-icon="upload"></i>导入素材</button></div><div id="importForm" class="import-form" hidden></div>
+    <div id="assetPresets" class="library-grid" role="group" aria-label="素材缩略图"></div>
+    <p id="libraryEmpty" hidden>没有匹配的素材。<button type="button" id="clearFilters">清除筛选</button></p></div></details>
+  <section class="export-section" aria-labelledby="exportHeading"><div class="section-heading export-heading"><div><h2 id="exportHeading">导出印刷文件</h2><p id="exportSummary">三套风格 × 三种载体 · 9 件 · 300 PPI · 含出血</p></div><span class="export-tag" id="sourceBadge">素材来源</span></div><div class="export-options"><label>导出范围<select id="exportScope"><option value="all">全部三套 · 9 件</option><option value="product">同一产品 · 3 款</option><option value="style">当前风格 · 3 件</option><option value="single">单件产品 · 1 件</option></select></label><label id="exportProductRow" hidden>产品<select id="exportProduct"><option value="0">明信片</option><option value="1">帆布包</option><option value="2">冰箱贴</option></select></label><label>文件格式<select id="exportFormat"><option value="zip">完整打样 ZIP（含说明与来源表）</option><option value="art">独立图案 PNG（方形原稿）</option><option value="pdf">PDF 印刷稿（含出血与裁切线）</option><option value="png">PNG 净尺寸图案</option><option value="csv">CSV 素材来源表</option></select></label><button id="export" class="primary" type="button"><i data-icon="download"></i>生成导出文件</button></div><p id="reading" class="export-status" role="status"></p><progress id="progress" hidden></progress><p id="exportError" class="error" role="alert"></p><div id="fileReady" class="file-ready" hidden><div><b>文件已生成</b><span id="fileName"></span></div><a class="primary download" id="fileDownload" download><i data-icon="download"></i>下载文件</a></div>
+    <div class="optional-details"><details id="printDetails" class="fold"><summary><span><i data-icon="ruler"></i>印刷参数</span><small id="printHint">默认出血 3 mm</small><i data-icon="down"></i></summary><div class="fold-body"><form id="specsForm"><div id="printSpecs"></div><p class="error" role="alert" id="specError"></p><button class="secondary" id="saveSpecs" type="submit">保存尺寸</button></form><button id="test" class="secondary" type="button">出血失败自测</button><p id="testResult" role="status"></p></div></details><details id="sourceDetails" class="fold"><summary><span><i data-icon="list"></i>素材来源表</span><small id="sourceCount">按实际素材统计</small><i data-icon="down"></i></summary><div class="fold-body"><div class="source-header"><p id="sourceName" class="muted"></p><button id="csv" class="secondary" type="button"><i data-icon="download"></i>下载完整 CSV</button></div><div id="sourceList"></div></div></details></div>
+  </section>
+</main>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

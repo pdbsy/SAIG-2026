@@ -1,0 +1,8 @@
+Three.js r160 (revision 160), classic UMD build, unmodified.
+Project: https://github.com/mrdoob/three.js
+Pinned upstream build: https://raw.githubusercontent.com/mrdoob/three.js/r160/build/three.min.js
+Build SHA-256: 170c6789f43217c96b3170f4b42fafe135de7f7cd48497a4218f9757ee1d49fa
+License: MIT, copyright 2010–2023 three.js authors.
+Official license source: https://raw.githubusercontent.com/mrdoob/three.js/r160/LICENSE
+Local license: LICENSE.txt (complete text from the pinned upstream source)
+License SHA-256: acdfc3fd26c266adf054125985ddefcb6dc99a21a6666d95e2d8487984ebd6f4
