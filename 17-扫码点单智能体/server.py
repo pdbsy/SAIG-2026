@@ -1,0 +1,376 @@
+"""Local-only demo. Every browser on this computer shares the same mock shop."""
+import argparse
+from http.cookies import SimpleCookie, CookieError
+from mobile import GuestListener, lan_addresses
+import json
+import mimetypes
+from pathlib import Path
+import re
+import shutil
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
+
+import agent
+import providers
+from membership import SESSION_SECONDS
+from store import Store, StoreError
+
+
+ROOT = Path(__file__).resolve().parent
+STATIC = ROOT / 'static'
+DICTATION = ROOT / 'models' / 'web'
+DESKTOP_FILES = {'worker.js','vosk.js','zh.tar.gz','en.tar.gz'}
+VIEWS = ('/', '/owner', '/kitchen')
+LIMIT = 16 * 1024
+DIAGNOSTICS = {
+    'validated': '模型回复已通过校验。',
+    'unauthorized': '云端授权失败，已回退到本地识别。',
+    'forbidden': '云端访问权限不足，已回退到本地识别。',
+    'limited': '接口限流或额度不足，请核对额度后稍候再试。',
+    'timeout': '模型响应超时，请稍后再试。',
+    'busy': '正在处理其他问答，请稍后再试。',
+    'invalid': '模型回复未通过点单校验，请稍后再试或更换模型。',
+    'unavailable': '无法连接所选接口，请检查网络和服务状态。',
+    'unconfigured': '服务端未配置有效的模型或授权。'
+}
+
+
+class Shop(ThreadingHTTPServer):
+    # Opening the customer, kitchen and owner views can burst past 5 sockets.
+    request_queue_size = 32
+
+    # A notification only invalidates the client's view. Reloading the DB
+    # after each reconnect also covers missed events and process restarts.
+    def __init__(self, port, database, session=None):
+        self._session = session
+        self._session_lock = threading.Lock()
+        self._diagnostic = ''
+        self.guest = None
+        self.guest_lock = threading.Lock()
+        self.store = Store(database)
+        self.condition = threading.Condition()
+        self.revision = {'menu': 0, 'orders': 0, 'config': 0, 'members': 0}
+        super().__init__(('127.0.0.1', port), Handler)
+
+    def settings(self, guest):
+        with self._session_lock:
+            settings = agent.config(self._session)
+            # Only public display state. The browser never receives the model
+            # identifier, credentials, upstream URL or a way to change them.
+            public = {k:settings[k] for k in ('provider','ready','maxConcurrent','timeoutMs')}
+            if not guest:
+                public['diagnostic'] = self._diagnostic
+            return public
+
+    def import_assistant(self, data):
+        with self._session_lock:
+            if self._session or agent.config()['provider']=='cloud':
+                raise StoreError(409,'点单助手已锁定，需要更换时请联系维护人员。')
+            try:
+                profile = providers.bind(data)
+            except providers.NotProvisioned:
+                raise StoreError(409,'这台电脑尚未开通该服务，可以继续用本地助手点单。') from None
+            except (ValueError, TypeError, RecursionError):
+                raise StoreError(400,'无法识别这个文件，请向服务方索取完整的助手设置文件。') from None
+            self._session = profile
+            self._diagnostic = '已导入本地助手，本次运行只使用本地识别。' if profile.provider=='local' else ''
+        self.notify('config')
+        return {'imported':True}
+
+    def question(self, body):
+        with self._session_lock:
+            session = self._session
+        result = ask(self.store, body, session)
+        diagnostic = DIAGNOSTICS.get(result['reason'])
+        with self._session_lock:
+            if session is self._session and diagnostic and diagnostic != self._diagnostic:
+                self._diagnostic = diagnostic
+                self.notify('config')
+        return result
+
+    def add_dish(self,data):
+        with self._session_lock:
+            session=self._session
+        menu=self.store.add(data,lambda dish:agent.complete_dish(dish,session))
+        self.notify('menu')
+        return menu
+
+    def mobile(self, change=None):
+        with self.guest_lock:
+            addresses = lan_addresses()
+            if change is not None:
+                if set(change) not in ({'address'}, {'address','lanDemo'}) or type(change.get('lanDemo',False))!=bool:
+                    raise StoreError(400, '请选择电脑当前的局域网地址。')
+                address = change['address']
+                if address is not None and address not in addresses:
+                    raise StoreError(400, '请选择电脑当前的局域网地址。')
+                if self.guest:
+                    self.guest.stop()
+                    self.guest = None
+                if address:
+                    try:
+                        self.guest = GuestListener(self, address, Handler, lan_demo=change.get('lanDemo',False))
+                    except ValueError:
+                        raise StoreError(409, '手机 HTTPS 配置无法使用，请检查证书和路径。') from None
+                    except OSError as exc:
+                        raise StoreError(409, '手机入口未能开启，请检查网络和本地网络权限。') from exc
+            return dict(addresses=addresses, link=self.guest.link if self.guest else None)
+
+    def server_close(self):
+        with self._session_lock:
+            self._session = None
+        with self.guest_lock:
+            if self.guest:
+                self.guest.stop()
+                self.guest = None
+        super().server_close()
+
+    def notify(self, *topics):
+        with self.condition:
+            for topic in topics:
+                self.revision[topic] += 1
+            self.condition.notify_all()
+
+
+def ask(store, body, session=None):
+    text, previous = body.get('text'), body.get('previous', [])
+    menu = store.menu()
+    ids = {i['id'] for i in menu}
+    if not isinstance(text, str) or not 1 <= len(text.strip()) <= 240 or len(text) > 240:
+        raise StoreError(400, '请输入 1 到 240 字的点单问题。')
+    if not isinstance(previous, list) or len(previous) > len(ids):
+        raise StoreError(400, '无效的上次推荐。')
+    for item in previous:
+        if (not isinstance(item, dict) or set(item) != {'id','qty'}
+                or not isinstance(item['id'], str) or item['id'] not in ids
+                or type(item['qty']) is not int or not 1 <= item['qty'] <= 9999):
+            raise StoreError(400, '请重新选择菜品。')
+        ids.remove(item['id'])
+    result = agent.answer(text.strip(), menu, previous, session)
+    if store.menu() != menu:
+        raise StoreError(409, '菜单已更新，请再问一次。')
+    return result
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        # Do not store questions, tokens or requests.
+        pass
+
+    def respond(self, data, status=200, mime='application/json', cookie=None):
+        if mime == 'application/json':
+            data = json.dumps(data, ensure_ascii=False).encode()
+        self.send_response(status)
+        if cookie is not None:
+            self.send_header('Set-Cookie',cookie)
+        self.send_header('Content-Type', mime + '; charset=utf-8')
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+        self.send_header('Referrer-Policy','no-referrer')
+        self.end_headers()
+        self.wfile.write(data)
+
+    def events(self, shop):
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream')
+        self.send_header('Cache-Control', 'no-cache')
+        self.end_headers()
+        with shop.condition:
+            seen = shop.revision.copy()
+        self.wfile.write(b'data: sync\n\n')
+        while True:
+            with shop.condition:
+                shop.condition.wait_for(lambda: seen != shop.revision or not getattr(self.server, 'active', True), timeout=12)
+                if not getattr(self.server, 'active', True):
+                    return
+                changed = [k for k, v in seen.items() if shop.revision[k] != v]
+                seen = shop.revision.copy()
+            msg = 'data: '+','.join(changed) if changed else ': keepalive'
+            self.wfile.write((msg+'\n\n').encode())
+
+    def desktop_asset(self, name):
+        # Only the fixed loopback listener can serve these local files. The
+        # worker compiles WASM and bindings in its own isolated context.
+        if name not in DESKTOP_FILES or not (DICTATION/name).is_file():
+            raise StoreError(404,'本机语音组件不可用。')
+        with (DICTATION/name).open('rb') as stream:
+            self.send_response(200)
+            self.send_header('Content-Type','application/javascript' if name.endswith('.js') else 'application/gzip')
+            self.send_header('Content-Length',str((DICTATION/name).stat().st_size))
+            self.send_header('Cache-Control','private, max-age=86400')
+            self.send_header('Cross-Origin-Resource-Policy','same-origin')
+            self.send_header('X-Content-Type-Options','nosniff')
+            if name=='worker.js':
+                self.send_header('Content-Security-Policy',"default-src 'none'; connect-src 'self'; script-src 'unsafe-eval'")
+            self.end_headers()
+            shutil.copyfileobj(stream,self.wfile)
+
+    def read_body(self, limit=LIMIT):
+        if self.headers.get_content_type() != 'application/json':
+            raise StoreError(415, '仅支持 JSON。')
+        try:
+            size = int(self.headers.get('Content-Length', 0))
+            if not 1 <= size <= limit:
+                raise StoreError(413, '请求大小不合适。')
+            self.connection.settimeout(5)
+            body = self.rfile.read(size)
+            obj = json.loads(body)
+            if not isinstance(obj, dict):
+                raise ValueError()
+            return obj
+        except (ValueError, RecursionError, TimeoutError) as err:
+            raise StoreError(400, '请求格式不正确。') from err
+
+    def route(self, post):
+        guest = isinstance(self.server, GuestListener)
+        shop = self.server.shop if guest else self.server
+        host, origin = self.headers.get('Host'), self.headers.get('Origin')
+        hosts = (self.server.host,) if guest else (f'127.0.0.1:{shop.server_port}', f'localhost:{shop.server_port}')
+        scheme = self.server.scheme if guest else 'http'
+        if host not in hosts or (origin and origin != scheme+'://'+host):
+            raise StoreError(403, '仅供本机同源访问。')
+        path = urlsplit(self.path).path
+        jar = SimpleCookie()
+        try:
+            jar.load(self.headers.get('Cookie', ''))
+        except CookieError:
+            jar.clear()
+        token=jar['tao_member'].value if 'tao_member' in jar else ''
+        if not re.fullmatch(r'[a-zA-Z0-9_-]{43}',token):
+            token=''
+        if guest:
+            # Listener identity, not the request Host header, determines the role.
+            listener = self.server
+            if not post and listener.active and path == '/join/'+listener.code:
+                self.send_response(302)
+                self.send_header('Location', '/')
+                self.send_header('Referrer-Policy', 'no-referrer')
+                self.send_header('Cache-Control', 'no-store')
+                secure = '; Secure' if listener.scheme=='https' else ''
+                self.send_header('Set-Cookie', f'saig17={listener.code}; Path=/; HttpOnly; SameSite=Lax{secure}')
+                self.end_headers()
+                return
+            if not listener.active or 'saig17' not in jar or jar['saig17'].value != listener.code:
+                raise StoreError(403, '手机链接已失效，请用店主提供的新链接进店。')
+            allowed = (path in ('/api/orders', '/api/ask', '/api/member') if post else
+                       path in ('/', '/api/events', '/api/menu', '/api/config', '/api/member') or
+                       path.startswith('/static/') or re.fullmatch(r'/api/orders/[0-9]{1,18}', path))
+            if not allowed:
+                raise StoreError(403, '手机端仅可点单及查看自己的订单。')
+        db = shop.store
+        if path=='/api/member':
+            if post and origin!=scheme+'://'+host:
+                raise StoreError(403,'请在本店网页中操作。')
+            body=self.read_body(512) if post else None
+            profile,session=db.account(body,token)
+            cookie=None
+            if session is not None:
+                age=SESSION_SECONDS if session else 0
+                secure='; Secure' if scheme=='https' else ''
+                cookie=f'tao_member={session}; Path=/api; Max-Age={age}; HttpOnly; SameSite=Strict{secure}'
+            if post:
+                shop.notify('members')
+            return self.respond(profile,cookie=cookie)
+        if not post:
+            if not guest and path.startswith('/dictation/'):
+                return self.desktop_asset(path.removeprefix('/dictation/'))
+            if path=='/api/members':
+                return self.respond(db.dashboard())
+            if path in VIEWS:
+                html = (STATIC/'index.html').read_bytes()
+                if guest:
+                    html = re.sub(b'<nav.*?</nav>', b'', html, flags=re.S).replace(b'<body>', b'<body class="phone">')
+                elif path=='/' and all((DICTATION/name).is_file() for name in DESKTOP_FILES):
+                    html = html.replace(b'<body>', b'<body data-dictation>')
+                if guest and getattr(self.server,'relay',False):
+                    html = html.replace(b'<body',b'<body data-relay')
+                return self.respond(html, mime='text/html')
+            if path == '/api/mobile':
+                return self.respond(shop.mobile())
+            if path == '/static/af-crayon-hand.woff2':
+                return self.respond((STATIC / 'af-crayon-hand.woff2').read_bytes(), mime='font/woff2')
+            if re.fullmatch(r'/static/[a-z0-9_-]+\.(?:js|css|svg)', path):
+                file = STATIC / Path(path).name
+                if file.is_file():
+                    return self.respond(file.read_bytes(), mime=mimetypes.guess_type(file.name)[0])
+            if path == '/api/events':
+                return self.events(shop)
+            if path == '/api/menu':
+                return self.respond(db.menu())
+            if path == '/api/check':
+                return self.respond(agent.offline_checks())
+            if path == '/api/config':
+                return self.respond(shop.settings(guest))
+            if path == '/api/orders':
+                return self.respond(db.orders())
+            if match := re.fullmatch(r'/api/orders/(\d{1,18})', path):
+                if guest or 'X-Order-Key' in self.headers:
+                    return self.respond(db.guest_order(int(match[1]), self.headers.get('X-Order-Key','')))
+                return self.respond(db.get(int(match[1])))
+        else:
+            if path == '/api/assistant/import':
+                if guest or origin!='http://'+host:
+                    raise StoreError(403,'仅可在本机店主后台导入。')
+                return self.respond(shop.import_assistant(self.read_body(128)))
+            data = self.read_body()
+            if path=='/api/members/issue':
+                if origin!=scheme+'://'+host:
+                    raise StoreError(403,'仅可在本机店主后台发券。')
+                result=db.issue(data)
+                shop.notify('members')
+                return self.respond(result)
+            if path == '/api/mobile':
+                if data.get('lanDemo') and origin!='http://'+host:
+                    raise StoreError(403,'仅可在本机店主后台开启同网演示。')
+                return self.respond(shop.mobile(data))
+            if path == '/api/restore':
+                result = db.restore()
+                shop.notify('menu')
+                return self.respond(result)
+            if path == '/api/ask':
+                return self.respond(shop.question(data))
+            if path == '/api/menu/add':
+                return self.respond(shop.add_dish(data))
+            if path == '/api/menu':
+                result = db.update(data)
+                shop.notify('menu')
+                return self.respond(result)
+            if path == '/api/orders':
+                result = db.place(data,token)
+                shop.notify('menu', 'orders')
+                return self.respond(result)
+            if match := re.fullmatch(r'/api/orders/(\d{1,18})/ack', path):
+                result = db.ack(int(match[1]))
+                shop.notify('orders')
+                return self.respond(result)
+        raise StoreError(404, '未找到内容。')
+
+    def do_GET(self):
+        try:
+            self.route(self.command == 'POST')
+        except StoreError as err:
+            self.respond({'error':str(err)}, err.status)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    do_POST = do_GET
+
+
+def make_server(port, database, session=None):
+    return Shop(port, database, session)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='陶仙居点单演示 · 可在店主网页开启手机点单')
+    parser.add_argument('--port', default=8717, type=int)
+    parser.add_argument('--db', default=ROOT/'demo.sqlite3', type=Path)
+    args = parser.parse_args()
+    with make_server(args.port, args.db) as server:
+        print(f'陶仙居 · http://127.0.0.1:{server.server_port}/   按 Ctrl+C 停止', flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

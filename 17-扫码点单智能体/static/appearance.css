@@ -1,0 +1,290 @@
+/* A single native radio group. Controls are isolated from order and review forms. */
+@media screen {
+  html[data-saig-tone] saig-appearance[data-saig-switch] {
+    display:inline-flex; flex:0 0 auto!important; align-items:stretch; box-sizing:border-box;
+    width:138px!important; min-width:138px!important; max-width:138px!important;
+    height:46px!important; min-height:46px!important; padding:0!important;
+    border:1px solid var(--af-border-control); border-radius:7px!important;
+    color:var(--af-text); background:var(--af-surface) padding-box;
+    border-image:var(--af-journal-frame-panel-control) 24 / 14px / 3px stretch;
+    vertical-align:middle; isolation:isolate; font-family:var(--af-font-body);
+    position:relative; margin-block:0; box-shadow:none; line-height:1;
+  }
+  html[data-saig-tone] saig-appearance[data-saig-switch]:focus-within{outline:none}
+}
+@media print{
+  html saig-appearance[data-saig-switch], .saig-guide-switch {display:none!important}
+  :root {color-scheme:light!important}
+}
+
+/* AF Crayon Hand 0.5. See AF-Crayon-NOTICE.txt and OFL-Xiaolai.txt. */
+@font-face{font-family:"AF Crayon Hand";font-style:normal;font-weight:400;font-display:swap;src:url("af-crayon-hand.woff2") format("woff2")}
+@font-face{font-family:"AF Crayon Latin";font-style:normal;font-weight:400;font-display:swap;src:url("af-crayon-hand.woff2") format("woff2");unicode-range:U+0000-024F,U+2000-206F,U+20A0-20CF}
+@media screen {
+  :root {
+    --af-canvas:#f7f7f7; --af-surface:#fff; --af-surface-subtle:#f0f0f0; --af-surface-hover:#e8e8e8;
+    --af-text:#242424; --af-text-secondary:#606060; --af-border:#d4d4d4; --af-border-control:#858585;
+    --af-primary:#303030; --af-primary-hover:#151515; --af-on-primary:#fff;
+    --af-selected:#eaeaea; --af-selected-text:#151515;
+    --af-font-body:"AF Crayon Latin","AF Crayon Hand","Segoe Print","Bradley Hand","Kaiti SC",STKaiti,"PingFang SC","Microsoft YaHei",sans-serif;
+    --af-font-display:var(--af-font-body); --af-font-data:var(--af-font-body);
+    --af-size-page-title:32px; --af-leading-page-title:42px; --af-size-section-title:22px; --af-leading-section-title:32px;
+    --af-size-body:16px; --af-leading-body:24px; --af-size-ui:16px; --af-leading-ui:24px; --af-size-meta:14px; --af-leading-meta:20px;
+    --af-radius-panel:12px; --af-radius-control:6px; --af-radius-segment:3px;
+    --af-space-2:8px; --af-space-4:16px; --af-space-6:24px; --af-line-control:1px; --af-line-subtle:.5px;
+    --af-journal-frame-panel-control:url("af-frame.svg"); --af-rule:url("af-rule.svg");
+    --saig-control-bg:var(--af-surface); --saig-control-fg:var(--af-text); --saig-control-edge:var(--af-border-control);
+    color-scheme:light;
+  }
+  :root[data-saig-tone="dark"] {
+    color-scheme:dark;
+    --af-canvas:#151515; --af-surface:#202020; --af-surface-subtle:#2b2b2b; --af-surface-hover:#383838;
+    --af-text:#f2f2f2; --af-text-secondary:#c2c2c2; --af-border:#505050; --af-border-control:#989898;
+    --af-primary:#ededed; --af-primary-hover:#fff; --af-on-primary:#171717; --af-selected:#414141; --af-selected-text:#fff;
+  }
+  html[data-saig-tone], html[data-saig-tone] body {
+    font-family:var(--af-font-body); font-kerning:normal; color:var(--af-text); background-color:var(--af-canvas);
+  }
+  :where(html[data-saig-tone]) :where(input,textarea,select,option,dialog){background-color:var(--af-surface); color:var(--af-text)}
+  :where(html[data-saig-tone]) :where(button,a){color:inherit}
+  html[data-saig-tone] :where(input,textarea)::placeholder{color:var(--af-text-secondary);opacity:1}
+  html[data-saig-tone] :where(button,a,input,textarea,select,summary,[tabindex]):focus-visible,
+  html[data-saig-tone] summary:focus-visible{outline:2px solid var(--af-text);outline-offset:3px}
+  html[data-saig-tone] :where(button,select,input,textarea){accent-color:var(--af-primary)}
+  html[data-saig-tone] :where(time,td,output,.amount,.price,.number){font-variant-numeric:tabular-nums}
+  html[data-saig-tone] :where(h1,h2,h3,h4){letter-spacing:normal;text-wrap:pretty}
+  html[data-saig-tone] :where(button,select,textarea,input:not([type=radio],[type=checkbox],[type=range]),saig-appearance){border-radius:6px}
+  html[data-saig-tone] :where(hr){height:5px;background:var(--af-rule) center / 100% 5px no-repeat;border:0}
+  .saig-guide-switch{display:flex;justify-content:flex-end;margin-bottom:10px}
+  @media(forced-colors:active) {
+    html[data-saig-tone] :is(button,select,input,textarea,dialog,saig-appearance,section,article,aside,[role=tab]){border-image:none!important;border-color:CanvasText!important}
+    html[data-saig-tone] :focus-visible{outline:2px solid Highlight!important}
+  }
+}
+@media print{.saig-guide-switch{display:none!important}}
+
+@media screen {
+:root:where([data-saig-tone]){color:var(--af-text);background:var(--af-canvas);font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) button,:where(html[data-saig-tone]) input{color:inherit}
+:where(html[data-saig-tone]) button{background:none}
+:where(html[data-saig-tone]) :focus-visible{outline:3px solid var(--af-border-control)}
+:where(html[data-saig-tone]) a{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .ico{stroke:currentColor;fill:none}
+:where(html[data-saig-tone]) header{border-bottom:1px solid var(--af-border);background:var(--af-surface)}
+:where(html[data-saig-tone]) .brand{color:var(--af-text);font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .brand span{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) nav a{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) nav a[aria-current],:where(html[data-saig-tone]) nav a:hover{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) nav a[aria-current]:after{background:var(--af-primary)}
+:where(html[data-saig-tone]) #large{color:var(--af-text-secondary);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) #large span{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) #large[aria-pressed=true],:where(html[data-saig-tone]) #large:hover{color:var(--af-text-secondary);border-color:var(--af-border-control);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) footer{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .primary{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .primary:not(:disabled):hover,:where(html[data-saig-tone]) .controls .add:not(:disabled):hover,:where(html[data-saig-tone]) #ask button:hover{background:var(--af-primary)}
+:where(html[data-saig-tone]) .poster{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .poster:before{background:radial-gradient(var(--af-primary) 1px,transparent 1px) 0 0/6px 6px}
+:where(html[data-saig-tone]) .ask h1{font-family:var(--af-font-body);color:var(--af-on-primary);text-shadow:none}
+:where(html[data-saig-tone]) .ask h1:after{background:linear-gradient(107deg,transparent 40%,var(--af-selected) 43% 58%,transparent 61%) 0 0/.32em .46em,linear-gradient(142deg,transparent 39%,var(--af-selected) 42% 56%,transparent 59%) right center/.49em .45em,linear-gradient(10deg,transparent 33%,var(--af-selected) 38% 60%,transparent 64%) right bottom/.44em .21em}
+:where(html[data-saig-tone]) #ask{background:var(--af-surface);color:var(--af-text);box-shadow:none}
+:where(html[data-saig-tone]) #ask:focus-within{outline:3px solid var(--af-border)}
+:where(html[data-saig-tone]) #ask input{background:transparent}
+:where(html[data-saig-tone]) #ask input::placeholder{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #ask button{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .face{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .quick button{color:var(--af-on-primary);border:1px solid color-mix(in srgb,var(--af-border) 49.02%,transparent);background:color-mix(in srgb,var(--af-text) 6.27%,transparent)}
+:where(html[data-saig-tone]) .quick button:hover{background:color-mix(in srgb,var(--af-text) 16.86%,transparent)}
+:where(html[data-saig-tone]) #reply{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) #reply strong{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .dishes .section-title h2:before{background:var(--af-primary)}
+:where(html[data-saig-tone]) #count,:where(html[data-saig-tone]) .section-title button{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #menu article,:where(html[data-saig-tone]) #cart,:where(html[data-saig-tone]) .ticket,:where(html[data-saig-tone]) .product,:where(html[data-saig-tone]) .blank{background:var(--af-surface);border:1px solid var(--af-border);box-shadow:none}
+:where(html[data-saig-tone]) .picture{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) #item-soy .picture{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) #item-egg .picture{background:var(--af-selected)}
+:where(html[data-saig-tone]) .special{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .info p,:where(html[data-saig-tone]) .note,:where(html[data-saig-tone]) .staff-title p,:where(html[data-saig-tone]) #importAssistant p,:where(html[data-saig-tone]) .receipt>p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .price{color:var(--af-text-secondary);font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .controls button{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .controls .add{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .sold,:where(html[data-saig-tone]) .warn,:where(html[data-saig-tone]) em{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #cart h2 svg{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .switcher{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .switcher button{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .switcher button[aria-pressed=true]{color:var(--af-text-secondary);background:var(--af-surface);box-shadow:none}
+:where(html[data-saig-tone]) .selection{border-bottom:1px dashed var(--af-border)}
+:where(html[data-saig-tone]) .empty,:where(html[data-saig-tone]) .blank{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .empty svg{stroke:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .line span{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .warn:not(:empty){background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .checkout button:disabled{background:var(--af-selected);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) dialog{background:var(--af-surface);color:var(--af-text)}
+:where(html[data-saig-tone]) dialog::backdrop{background:rgba(15,15,15,0.459)}
+:where(html[data-saig-tone]) .buttons button:not(.primary){border:1px solid var(--af-border);color:var(--af-text-secondary);background:var(--af-surface)}
+:where(html[data-saig-tone]) .mark{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .receipt>strong{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #toast{background:color-mix(in srgb,var(--af-primary-hover) 94.90%,transparent);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .live{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .live:before{background:currentColor}
+:where(html[data-saig-tone]) .mini{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .selling{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .product label{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .product input{border:1px solid var(--af-border);background:var(--af-surface);color:var(--af-text)}
+:where(html[data-saig-tone]) .ticket .section-title strong{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .ticket .selection{border-top:1px dashed var(--af-border)}
+:where(html[data-saig-tone]) .times{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .blank .ico{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .blank h2{color:var(--af-text)}
+@media (max-width:760px){
+:where(html[data-saig-tone]) .checkout{background:var(--af-surface);box-shadow:none;border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) dialog .selection,:where(html[data-saig-tone]) .ticket .selection{border-bottom:1px dashed var(--af-border)}
+}
+:where(html[data-saig-tone]) #provider{color:var(--af-on-primary);background:color-mix(in srgb,var(--af-primary) 72.16%,transparent)}
+:where(html[data-saig-tone]) #restore{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) #restore:hover{background:var(--af-surface-subtle)}
+@media (max-width:760px){
+:where(html[data-saig-tone]) #provider{background:none}
+}
+:where(html[data-saig-tone]) .dish-title small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #mobileShare{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) #mobileShare p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .share-actions input,:where(html[data-saig-tone]) .share-actions select,:where(html[data-saig-tone]) .secondary{border:1px solid var(--af-border);background:var(--af-surface)}
+:where(html[data-saig-tone]) .qr-dialog h2{font-family:var(--af-font-body);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .qr-dialog p{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #ask #speak{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) #ask #speak.listening{color:var(--af-on-primary);background:var(--af-primary);box-shadow:none}
+:where(html[data-saig-tone]) #reply .listen{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #reply .close{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .choice{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .choice .mini{background:none}
+:where(html[data-saig-tone]) .choice strong small{color:var(--af-text)}
+:where(html[data-saig-tone]) .pick-dish button{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) body:has(main:not([hidden])>#ask) #reply{background:var(--af-surface);border:1px solid var(--af-border);box-shadow:none}
+:where(html[data-saig-tone]) main>#ask{background:transparent;box-shadow:none}
+:where(html[data-saig-tone]) main>#ask input{background:var(--af-surface-subtle);caret-color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) main>#ask input:focus{background:var(--af-selected)}
+:where(html[data-saig-tone]) main>#ask input::placeholder{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .dishes .my-orders{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .dishes .my-orders:hover{background:var(--af-selected)}
+:where(html[data-saig-tone]) .past-dialog{background:var(--af-surface)}
+:where(html[data-saig-tone]) .past-header{background:var(--af-surface)}
+:where(html[data-saig-tone]) .past-header h2{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .past-dialog .secondary{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #pastTickets article,:where(html[data-saig-tone]) #pastTickets .empty{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .past-head h3 span{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .past-head .taken{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .past-head .waiting{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) #pastTickets p,:where(html[data-saig-tone]) #pastTickets .sum>span{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #pastTickets .selection{border-bottom:1px dashed var(--af-border)}
+:where(html[data-saig-tone]) #newDish input,:where(html[data-saig-tone]) #newDish select{background:var(--af-surface);color:var(--af-text);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) #advancedDish{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) #advancedDish summary{color:var(--af-text)}
+:where(html[data-saig-tone]) #advancedDish summary small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #advancedDish[open] summary{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]) #categoryHelp{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #newDish select[aria-invalid=true]{border-color:var(--af-border-control)}
+:where(html[data-saig-tone]) #advancedDish:has(select[aria-invalid=true]) #categoryHelp{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .review-dish{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .ai-note{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .product-name .category-source{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #importAssistant{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) #chooseAssistant{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #importAssistant #importError{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #voiceState{background:var(--af-primary);color:var(--af-on-primary);box-shadow:none}
+:where(html[data-saig-tone]) main>#voiceState{background:var(--af-surface);box-shadow:none;color:var(--af-text)}
+:where(html[data-saig-tone]) main>#voiceState strong{color:var(--af-text)}
+:where(html[data-saig-tone]) main>#voiceState strong::before{background:var(--af-primary)}
+:where(html[data-saig-tone]) main>#voiceState small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) main>#voiceState button{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) #voiceState strong{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) #voiceState small{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) #voiceState button{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]) #bill #voiceState{box-shadow:none}
+:where(html[data-saig-tone]) .review-mic{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) #ask #speak.listening{border:2px solid var(--af-border)}
+:where(html[data-saig-tone]) #reply .transcript{color:var(--af-text);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) #reply .transcript b,:where(html[data-saig-tone]) #reply .transcript svg{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #language{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #language:hover{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) #categories button{border:1px solid var(--af-border);background:var(--af-surface);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #categories button[aria-pressed=true]{color:var(--af-on-primary);background:var(--af-primary);border-color:var(--af-border-control)}
+:where(html[data-saig-tone]) .special[data-kind="小菜"]{background:var(--af-primary)}
+:where(html[data-saig-tone]) .special[data-kind="饮品"]{background:var(--af-primary)}
+:where(html[data-saig-tone]) .product-name select{background:var(--af-surface);border:1px solid var(--af-border);color:var(--af-text)}
+:where(html[data-saig-tone]) .member-door{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]) .member-door #memberHint{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .member-door b{color:var(--af-text)}
+:where(html[data-saig-tone]) .member-door:hover{background:var(--af-selected)}
+:where(html[data-saig-tone]) .member-door.boss{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]) .member-door.boss #memberHint,:where(html[data-saig-tone]) .member-door.boss b{color:var(--af-text)}
+:where(html[data-saig-tone]) .tao-seal{background:var(--af-primary);color:var(--af-on-primary);outline:1px solid var(--af-border);font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .boss .tao-seal{background:var(--af-primary)}
+:where(html[data-saig-tone]) #memberView h1,:where(html[data-saig-tone]) #memberView h2{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .loyal-top button{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .member-card{background:linear-gradient(118deg,var(--af-primary),var(--af-primary));color:var(--af-on-primary);box-shadow:none}
+:where(html[data-saig-tone]) .card-art{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .member-card .tao-seal{background:var(--af-selected);color:var(--af-text-secondary);outline-color:var(--af-border-control)}
+:where(html[data-saig-tone]) .member-card small{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .member-card>div small{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) #memberView .wallet-grid .member-card h2{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .member-card h2 span{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .demo-logins button{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]) .demo-logins button:hover{background:var(--af-selected)}
+:where(html[data-saig-tone]) .demo-logins button small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .loyal-box{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .loyal-tabs{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .loyal-tabs button{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .loyal-tabs [aria-pressed=true]{background:var(--af-surface);color:var(--af-text-secondary);box-shadow:none}
+:where(html[data-saig-tone]) .loyal-box input,:where(html[data-saig-tone]) .loyal-box select,:where(html[data-saig-tone]) .redeem select{background:var(--af-surface);border:1px solid var(--af-border);color:var(--af-text)}
+:where(html[data-saig-tone]) .loyal-box fieldset{border:none}
+:where(html[data-saig-tone]) .loyal-muted,:where(html[data-saig-tone]) .loyal-empty,:where(html[data-saig-tone]) .metric-rule{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .loyal-error{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .loyal-success{color:var(--af-text)}
+:where(html[data-saig-tone]) #memberView .skip-member{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .notify-line button,:where(html[data-saig-tone]) .voucher button{color:var(--af-text-secondary);background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .voucher{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .voucher .face-value{color:var(--af-text-secondary);border-right:1.5px dashed var(--af-border)}
+:where(html[data-saig-tone]) .face-value small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .voucher>b{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .voucher.used,:where(html[data-saig-tone]) .voucher.expired{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .voucher:is(.used,.expired) :is(b,strong,small,.face-value){color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .voucher button{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .wallet-note,:where(html[data-saig-tone]) .birthday-rule,:where(html[data-saig-tone]) .redeem,:where(html[data-saig-tone]) .paid-note{background:var(--af-surface-subtle);color:var(--af-text)}
+:where(html[data-saig-tone]) .ledger-line{border-bottom:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .ledger-line em{color:var(--af-text)}
+:where(html[data-saig-tone]) .loyal-empty{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) #memberStats{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) #memberStats div{border-left:1px solid color-mix(in srgb,var(--af-border) 21.96%,transparent)}
+:where(html[data-saig-tone]) #memberStats div:first-child{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) #memberStats small{color:var(--af-on-primary)}
+:where(html[data-saig-tone]) .coupon-preview{color:var(--af-text);background:var(--af-surface-subtle)}
+@media (max-width:365px){
+:where(html[data-saig-tone]) .voucher .face-value{border:none}
+}
+:where(html[data-saig-tone]) #jumpRewards{background:var(--af-selected);color:var(--af-text)}
+:where(html[data-saig-tone]) #rewardShop h2 small{color:var(--af-text)}
+:where(html[data-saig-tone]) .rewards article{background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .reward-art{background:var(--af-surface-subtle)}
+:where(html[data-saig-tone]) .rewards h3{font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .rewards strong{color:var(--af-text)}
+:where(html[data-saig-tone]) .rewards button{color:var(--af-on-primary);background:var(--af-primary)}
+:where(html[data-saig-tone]) .rewards button:disabled{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .ledger-line .debit{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .spend-points{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .spend-points input{accent-color:var(--af-text)}
+:where(html[data-saig-tone]) .directory-tools input,:where(html[data-saig-tone]) .directory-tools select{color:var(--af-text);background:var(--af-surface);border:1px solid var(--af-border)}
+:where(html[data-saig-tone]) #memberTotals{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #memberTotals b{color:var(--af-text)}
+:where(html[data-saig-tone]) .directory-scroll{border:1px solid var(--af-border);background:var(--af-surface)}
+:where(html[data-saig-tone]) .directory thead th{background:var(--af-surface-subtle);color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) .directory tbody th small{color:var(--af-text-secondary);font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) .directory tr+tr>*{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .directory tbody td:nth-child(3),:where(html[data-saig-tone]) .directory tbody td:nth-child(4){color:var(--af-text)}
+:where(html[data-saig-tone]) .directory tbody tr:hover{background:var(--af-surface)}
+:where(html[data-saig-tone]) .directory .directory-empty{color:var(--af-text-secondary)}
+@media (max-width:800px){
+:where(html[data-saig-tone]) .directory tr+tr{border-top:1px solid var(--af-border)}
+:where(html[data-saig-tone]) .directory td:before{color:var(--af-text-secondary)}
+}
+}

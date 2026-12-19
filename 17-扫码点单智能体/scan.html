@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>陶仙居 · 语音点单</title>
+  <script src="/appearance.js"></script>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fff8ec;color:#3b2419;text-align:center;font-family:-apple-system,"PingFang SC",sans-serif}
+main{padding:clamp(16px,4vh,52px) 20px 25px;margin:auto;max-width:620px}
+b{font-family:serif;font-size:24px;color:#b72d1d;letter-spacing:.12em}
+h1{font-size:clamp(26px,5vw,38px);margin:14px auto 0}
+p{font-size:18px;margin:10px auto 18px;line-height:1.55}
+#qr{margin:0 auto 12px;width:min(90%,48vh,392px);border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 4px 25px #70392010}
+svg{width:100%;display:block}
+small{display:block;color:#765d4e;line-height:1.75;font-size:15px}
+#qr:empty{display:none}
+button,a{display:inline-block;margin:12px 4px;font:inherit;background:#af2c18;color:white;border:0;border-radius:40px;padding:13px 24px;cursor:pointer;text-decoration:none}
+form button{background:none;color:#715648;text-decoration:underline}
+[hidden]{display:none}
+#status{margin:20px 0}
+#status:before{content:"";display:block;background:currentColor;width:28px;height:8px;margin:12px auto;border-radius:10px;color:#bb3824}
+@media screen {
+  html[data-saig-tone="light"] {
+    --af-canvas:#fff8ec;--af-surface:#fffefa;--af-surface-subtle:#fff0e5;
+    --af-text:#3b2419;--af-text-secondary:#765d4e;--af-border-control:#af9785;
+    --af-primary:#af2c18;--af-on-primary:white
+  }
+  html[data-saig-tone="light"] main b{color:#b72d1d}
+  html[data-saig-tone="light"] #status::before{color:#bb3824}
+}
+</style>
+<!-- journal-screen -->
+<style>
+/* A single native radio group. Controls are isolated from order and review forms. */
+@media screen {
+  html[data-saig-tone] saig-appearance[data-saig-switch] {
+    display:inline-flex; flex:0 0 auto!important; align-items:stretch; box-sizing:border-box;
+    width:138px!important; min-width:138px!important; max-width:138px!important;
+    height:46px!important; min-height:46px!important; padding:0!important;
+    border:1px solid var(--af-border-control); border-radius:7px!important;
+    color:var(--af-text); background:var(--af-surface) padding-box;
+    border-image:var(--af-journal-frame-panel-control) 24 / 14px / 3px stretch;
+    vertical-align:middle; isolation:isolate; font-family:var(--af-font-body);
+    position:relative; margin-block:0; box-shadow:none; line-height:1;
+  }
+  html[data-saig-tone] saig-appearance[data-saig-switch]:focus-within{outline:none}
+}
+@media print{
+  html saig-appearance[data-saig-switch], .saig-guide-switch {display:none!important}
+  :root {color-scheme:light!important}
+}
+
+/* AF Crayon Hand 0.5. See AF-Crayon-NOTICE.txt and OFL-Xiaolai.txt. */
+@font-face{font-family:"AF Crayon Hand";font-style:normal;font-weight:400;font-display:swap;src:url("af-crayon-hand.woff2") format("woff2")}
+@font-face{font-family:"AF Crayon Latin";font-style:normal;font-weight:400;font-display:swap;src:url("af-crayon-hand.woff2") format("woff2");unicode-range:U+0000-024F,U+2000-206F,U+20A0-20CF}
+@media screen {
+  :root {
+    --af-canvas:#f7f7f7; --af-surface:#fff; --af-surface-subtle:#f0f0f0; --af-surface-hover:#e8e8e8;
+    --af-text:#242424; --af-text-secondary:#606060; --af-border:#d4d4d4; --af-border-control:#858585;
+    --af-primary:#303030; --af-primary-hover:#151515; --af-on-primary:#fff;
+    --af-selected:#eaeaea; --af-selected-text:#151515;
+    --af-font-body:"AF Crayon Latin","AF Crayon Hand","Segoe Print","Bradley Hand","Kaiti SC",STKaiti,"PingFang SC","Microsoft YaHei",sans-serif;
+    --af-font-display:var(--af-font-body); --af-font-data:var(--af-font-body);
+    --af-size-page-title:32px; --af-leading-page-title:42px; --af-size-section-title:22px; --af-leading-section-title:32px;
+    --af-size-body:16px; --af-leading-body:24px; --af-size-ui:16px; --af-leading-ui:24px; --af-size-meta:14px; --af-leading-meta:20px;
+    --af-radius-panel:12px; --af-radius-control:6px; --af-radius-segment:3px;
+    --af-space-2:8px; --af-space-4:16px; --af-space-6:24px; --af-line-control:1px; --af-line-subtle:.5px;
+    --af-journal-frame-panel-control:url("af-frame.svg"); --af-rule:url("af-rule.svg");
+    --saig-control-bg:var(--af-surface); --saig-control-fg:var(--af-text); --saig-control-edge:var(--af-border-control);
+    color-scheme:light;
+  }
+  :root[data-saig-tone="dark"] {
+    color-scheme:dark;
+    --af-canvas:#151515; --af-surface:#202020; --af-surface-subtle:#2b2b2b; --af-surface-hover:#383838;
+    --af-text:#f2f2f2; --af-text-secondary:#c2c2c2; --af-border:#505050; --af-border-control:#989898;
+    --af-primary:#ededed; --af-primary-hover:#fff; --af-on-primary:#171717; --af-selected:#414141; --af-selected-text:#fff;
+  }
+  html[data-saig-tone], html[data-saig-tone] body {
+    font-family:var(--af-font-body); font-kerning:normal; color:var(--af-text); background-color:var(--af-canvas);
+  }
+  :where(html[data-saig-tone]) :where(input,textarea,select,option,dialog){background-color:var(--af-surface); color:var(--af-text)}
+  :where(html[data-saig-tone]) :where(button,a){color:inherit}
+  html[data-saig-tone] :where(input,textarea)::placeholder{color:var(--af-text-secondary);opacity:1}
+  html[data-saig-tone] :where(button,a,input,textarea,select,summary,[tabindex]):focus-visible,
+  html[data-saig-tone] summary:focus-visible{outline:2px solid var(--af-text);outline-offset:3px}
+  html[data-saig-tone] :where(button,select,input,textarea){accent-color:var(--af-primary)}
+  html[data-saig-tone] :where(time,td,output,.amount,.price,.number){font-variant-numeric:tabular-nums}
+  html[data-saig-tone] :where(h1,h2,h3,h4){letter-spacing:normal;text-wrap:pretty}
+  html[data-saig-tone] :where(button,select,textarea,input:not([type=radio],[type=checkbox],[type=range]),saig-appearance){border-radius:6px}
+  html[data-saig-tone] :where(hr){height:5px;background:var(--af-rule) center / 100% 5px no-repeat;border:0}
+  .saig-guide-switch{display:flex;justify-content:flex-end;margin-bottom:10px}
+  @media(forced-colors:active) {
+    html[data-saig-tone] :is(button,select,input,textarea,dialog,saig-appearance,section,article,aside,[role=tab]){border-image:none!important;border-color:CanvasText!important}
+    html[data-saig-tone] :focus-visible{outline:2px solid Highlight!important}
+  }
+}
+@media print{.saig-guide-switch{display:none!important}}
+
+@media screen {
+:where(html[data-saig-tone]) body{background:var(--af-canvas);color:var(--af-text);font-family:var(--af-font-body)}
+:where(html[data-saig-tone]) b{font-family:var(--af-font-body);color:var(--af-text)}
+:where(html[data-saig-tone]) #qr{background:var(--af-surface);box-shadow:none}
+:where(html[data-saig-tone]) small{color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) button,:where(html[data-saig-tone]) a{background:var(--af-primary);color:var(--af-on-primary)}
+:where(html[data-saig-tone]) form button{background:none;color:var(--af-text-secondary)}
+:where(html[data-saig-tone]) #status:before{background:currentColor;color:var(--af-text-secondary)}
+html[data-saig-tone] #qr{background:white}
+}
+</style>
+<!-- journal-end -->
+<main><div class="saig-guide-switch"><saig-appearance data-saig-switch></saig-appearance></div>
+<b>陶仙居 · 面馆</b>
+<h1 id="headline">手机语音点单</h1>
+<p id="status" role="status">正在检查 HTTPS 连接…</p>
+<div id="qr"></div>
+<div id="actions">
+<button id="retry" type="button" hidden>重新连接公网</button>
+<a id="preview" href="{{preview}}" target="_blank" rel="noreferrer">在这台电脑试说</a>
+<p>试试说「来一碗炸酱面，再来一杯豆浆」</p>
+<small>点麦克风使用系统语音，识别可能联网。<br>扫码无需装证书，微信内无法开麦时请用系统浏览器。</small>
+<small>仅限虚构演示，无支付。临时入口到 {{end}} 自动关闭，请勿转发。</small>
+<form method="post" action="/stop"><button>关闭临时演示</button></form>
+</div>
+</main>
+<script type="module" src="/show.js"></script>
+</html>

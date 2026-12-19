@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#fffaf1">
+  <title>陶仙居 · 鱼籽炸酱面</title>
+  <link rel="icon" type="image/svg+xml" href="/static/logo.svg">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/members.css">
+  <script type="module" src="/static/app.js"></script>
+
+  <script src="/static/appearance.js"></script>
+  <link rel="stylesheet" href="/static/appearance.css">
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="/"><img width="51" height="48" src="/static/logo.svg" alt="">陶仙居<span>面馆</span></a>
+      <nav aria-label="切换演示页面">
+        <a href="/">顾客点单</a>
+        <a href="/owner">店主后台</a>
+        <a href="/kitchen">模拟后厨</a>
+      </nav>
+      <div class="display-tools">
+        <button type="button" id="language" lang="en">English</button>
+        <button id="large" aria-pressed="false"><span aria-hidden="true">A<sup>+</sup></span>大字模式</button>
+      <saig-appearance data-saig-switch></saig-appearance></div>
+    </div>
+  </header>
+  <main class="wrap" id="main"><p>正在打开陶仙居菜单…</p></main>
+  <section id="memberView" class="wrap" hidden></section>
+  <footer class="wrap">陶仙居 · 点单演示　|　虚构菜单，无需支付</footer>
+  <dialog id="bill" aria-labelledby="billTitle"></dialog>
+  <div id="toast" role="status" hidden></div>
+  <noscript>请开启 JavaScript 后使用点单页。</noscript>
+</body>
+</html>
