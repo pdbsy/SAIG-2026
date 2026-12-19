@@ -24,6 +24,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parent
+HOSTED = bool(os.environ.get("SAIG_TENANT","").strip())
+IMAGE_JOBS = threading.BoundedSemaphore(3)
 PNG = b"\x89PNG\r\n\x1a\n"
 MAX_FILE = 16 * 1024 * 1024
 MAX_PIXELS = 16_000_000
@@ -39,15 +41,12 @@ OCR_KIND = "正在初始化本机 OCR"
 OCR_READY = False
 CLOUD_URL = "https://llm.markyin.com/v1/chat/completions"
 CLOUD_MODELS = ("qwen4-max", "qwen3.8-flash")
-TRIAL_PATH = ROOT/"试用图"/"江上轮渡.png"
+TRIAL_PATH = ROOT/"samples"/"ferry.png"
 TRIAL_HASH = "b05c82c40ae82738737731cf53b60dc39dda216c1d4f13d7338e78dfc52028fe"
 TRIAL_ID = "ferry"
 # Fresh, prebuilt pixel-only renders of two own non-AIGC-metadata fixtures.
 # Pin their digest so a substituted image cannot be sent accidentally.
-CLOUD_FIXTURES = {
-    "02": "940bd0be08c6f7c8c11aeed03ddd3e5c5332ac84898ed31b508997fe6fd7dcac",
-    "12": "19479be204fcff6d3e404388ddb3d57fc0a72a28941e50f7d1fad3aa093118c6",
-}
+CLOUD_FIXTURES = {'21': '814cd74a9cca2c94a357d344bd2c30c5934993928f9aab54ea3d8e6c7403f6d0'}
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -205,6 +204,15 @@ def png_provenance(raw):
         return None
 
 
+def unique_fields(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError("声明中同名字段重复")
+        result[key]=value
+    return result
+
+
 def read_metadata(chunks):
     fields, claims, uncertain = [], [], False
     has_provenance = False
@@ -256,8 +264,10 @@ def read_metadata(chunks):
         fields.append({"key":key, "value":value[:1600]})
         if normalized == "aigc":
             try:
-                obj = json.loads(value)
+                obj = json.loads(value,object_pairs_hook=unique_fields)
                 if isinstance(obj,dict) and isinstance(obj.get("AIGC"),dict):
+                    if "Label" in obj or "ProduceID" in obj:
+                        raise ValueError("声明层级冲突")
                     obj = obj["AIGC"]
                 if (isinstance(obj,dict) and str(obj.get("Label"))=="1"
                         and isinstance(obj.get("ProduceID"),str) and obj["ProduceID"].strip()):
@@ -290,7 +300,7 @@ def image_info(data):
         return ("PNG", *parse_png(data))
     if data.startswith(b"\xff\xd8"):
         if not GLYPH_PYTHON:
-            raise ValueError("本机 JPEG 解码不可用，请使用 PNG")
+            raise ValueError("JPEG 解码不可用，请使用 PNG")
         return ("JPEG", *jpeg_info(data,MAX_PIXELS))
     raise ValueError("请选择有效的 PNG 或 JPEG 图片")
 
@@ -370,7 +380,7 @@ def setup_ocr(directory):
             result = subprocess.run(["swiftc", "-module-cache-path", str(Path(directory)/"cache"),
                 "-o", str(binary), str(ROOT/"vision.swift")], env=LOCAL_ENV,capture_output=True, timeout=75)
             if result.returncode == 0:
-                sample=ROOT/"samples/21.png"
+                sample=ROOT/"samples/01.png"
                 # A source-only installation can run Vision on the first import.
                 if not sample.is_file() or subprocess.run([str(binary),str(sample)],env=LOCAL_ENV,capture_output=True,timeout=15).returncode==0:
                     OCR, OCR_KIND = str(binary), "Apple Vision 中英文字识别"
@@ -395,38 +405,40 @@ def initialize_ocr(directory):
                 pass
     finally:
         if not OCR:
-            OCR_KIND = "仅中文常见字形" if GLYPH_PYTHON else "本机 OCR 不可用"
+            OCR_KIND = "仅中文常见字形" if GLYPH_PYTHON else "OCR 不可用，请人工核对显式标识"
         if GLYPH_PYTHON and not HAN_BANK:
             OCR_KIND += "（中文分字库未加载，请人工复核）"
         OCR_READY = True
 
 def recognize(data,width,height):
     if not OCR:
-        return [], "本机 OCR 不可用"
-    with tempfile.NamedTemporaryFile(suffix=".png" if data.startswith(PNG) else ".jpg") as file:
-        file.write(data)
-        file.flush()
-        try:
-            if isinstance(OCR, str):
+        return [], "OCR 不可用，请放大原图并人工核对"
+    try:
+        # Only the optional native Vision tool requires a temporary file.
+        # The Linux Tesseract service takes the original on stdin.
+        if isinstance(OCR, str):
+            with tempfile.NamedTemporaryFile(suffix=".png" if data.startswith(PNG) else ".jpg") as file:
+                file.write(data)
+                file.flush()
                 result = subprocess.run([OCR,file.name], env=LOCAL_ENV, capture_output=True, timeout=20, check=True)
                 return json.loads(result.stdout), None
-            result = subprocess.run([OCR[0],file.name,"stdout","-l",OCR[1],"--psm","11","tsv"],
-                                    env=LOCAL_ENV,capture_output=True,text=True,timeout=20,check=True)
-            lines = {}
-            for line in result.stdout.splitlines()[1:]:
-                cells = line.split("\t",11)
-                if len(cells)==12 and cells[0]=="5" and cells[11].strip():
-                    left,top,w,h=map(int,cells[6:10])
-                    lines.setdefault(tuple(cells[1:5]),[]).append((cells[11],float(cells[10])/100,left,top,w,h))
-            out=[]
-            for words in lines.values():
-                x=min(w[2] for w in words); y=min(w[3] for w in words)
-                right=max(w[2]+w[4] for w in words); bottom=max(w[3]+w[5] for w in words)
-                out.append({"text":" ".join(w[0] for w in words),"confidence":sum(w[1] for w in words)/len(words),
-                            "box":[x/width,y/height,(right-x)/width,(bottom-y)/height]})
-            return out,None
-        except (OSError, subprocess.SubprocessError, ValueError):
-            return [], "本机 OCR 失败或超时"
+        result = subprocess.run([OCR[0],"stdin","stdout","-l",OCR[1],"--psm","11","tsv"],
+                                env=LOCAL_ENV,input=data,capture_output=True,timeout=20,check=True)
+        lines = {}
+        for line in result.stdout.decode("utf-8").splitlines()[1:]:
+            cells = line.split("\t",11)
+            if len(cells)==12 and cells[0]=="5" and cells[11].strip():
+                left,top,w,h=map(int,cells[6:10])
+                lines.setdefault(tuple(cells[1:5]),[]).append((cells[11],float(cells[10])/100,left,top,w,h))
+        out=[]
+        for words in lines.values():
+            x=min(w[2] for w in words); y=min(w[3] for w in words)
+            right=max(w[2]+w[4] for w in words); bottom=max(w[3]+w[5] for w in words)
+            out.append({"text":" ".join(w[0] for w in words),"confidence":sum(w[1] for w in words)/len(words),
+                        "box":[x/width,y/height,(right-x)/width,(bottom-y)/height]})
+        return out,None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return [], "OCR 失败或超时"
 
 # Tesseract often confuses an uppercase I with lowercase l or numeral 1.
 # Keep word boundaries so unrelated words containing "ai" never imply a claim.
@@ -516,12 +528,12 @@ def sample_path(value):
     return ROOT/"samples"/(value+".png")
 
 def get_samples():
-    # The three public teaching cards are optional. Missing cards must not block local imports.
+    # Demo files are optional. An incomplete set must not block local imports.
     manifest=ROOT/"samples"/"manifest.json"
     if not manifest.is_file():
         return []
     rows=json.loads(manifest.read_text(encoding="utf-8"))
-    if sorted(row["id"] for row in rows)!=["21","22","23"] or not all(sample_path(row["id"]).is_file() for row in rows):
+    if len(rows)!=3 or not all(sample_path(row["id"]).is_file() for row in rows):
         return []
     return rows
 
@@ -533,8 +545,10 @@ def trial_image():
 
 
 def cloud_settings():
+    if HOSTED:
+        return None, "托管服务不提供外部模型复核"
     enabled=os.environ.get("SAIG_ENABLE_CLOUD")=="1"
-    model=os.environ.get("SAIG_VISION_MODEL","qwen4-max")
+    model=os.environ.get("SAIG_VISION_MODEL","qwen3.8-flash")
     key=os.environ.get("SAIG_API_KEY","") if enabled else ""
     if not enabled:
         return None, "真实云端默认关闭"
@@ -558,8 +572,8 @@ def cloud_image(sample):
             raise ValueError("画面或无元数据核验失败，禁止发送")
         return data
     if sample not in CLOUD_FIXTURES:
-        raise ValueError("仅允许预置样例 02、12 和轮渡试用图")
-    data=(ROOT/"cloud_samples"/(sample+".png")).read_bytes()
+        raise ValueError("仅允许预置样例 21–23")
+    data=(ROOT/"samples"/(sample+".png")).read_bytes()
     chunks,_,_=parse_png(data)
     if digest(data)!=CLOUD_FIXTURES[sample] or any(kind not in (b"IHDR",b"IDAT",b"IEND") for kind,_,_ in chunks):
         raise ValueError("预置图完整性或无元数据核验失败，禁止发送")
@@ -641,6 +655,7 @@ class LocalServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout=30
     def log_message(self, fmt, *args):
         # Local UI and tests do not need request logs with filenames.
         pass
@@ -653,6 +668,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length",str(len(data)))
         self.send_header("Cache-Control","no-store")
         self.send_header("X-Content-Type-Options","nosniff")
+        self.send_header("Referrer-Policy","no-referrer")
+        if HOSTED:
+            self.send_header("Content-Security-Policy","default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'")
         self.end_headers()
         self.wfile.write(data)
 
@@ -671,11 +689,11 @@ class Handler(BaseHTTPRequestHandler):
         path=urlsplit(self.path).path
         try:
             if path=="/guide":
-                return self.reply(200,(ROOT/"使用说明.html").read_bytes().replace(b'"./static/appearance.', b'"./appearance.'),"text/html; charset=utf-8")
+                return self.reply(200,(ROOT/"guide.html").read_bytes().replace(b'"./static/', b'"./'),"text/html; charset=utf-8")
             theme_files = {"/af-crayon-hand.woff2": "font/woff2", "/af-frame.svg": "image/svg+xml", "/af-rule.svg": "image/svg+xml"}
             if path in theme_files:
                 return self.reply(200, (ROOT / "static" / path[1:]).read_bytes(), theme_files[path])
-            if path in ("/appearance.css","/appearance.js"):
+            if path in ("/appearance.css","/appearance.js","/guide.js"):
                 return self.reply(200,(ROOT/"static"/path[1:]).read_bytes(),
                                   ("text/css" if path.endswith(".css") else "text/javascript")+"; charset=utf-8")
             if path in ("/","/style.css","/app.js"):
@@ -684,34 +702,51 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,(ROOT/"static"/file).read_bytes(),mime+"; charset=utf-8")
             if path=="/api/samples":
                 settings,cloud_message=cloud_settings()
-                samples=get_samples()
-                cloud_samples=[n for n in CLOUD_FIXTURES if any(row["id"]==n for row in samples) and (ROOT/"cloud_samples"/(n+".png")).is_file()]
-                if TRIAL_PATH.is_file():
+                samples=[] if HOSTED else get_samples()
+                cloud_samples=[n for n in CLOUD_FIXTURES if samples and (ROOT/"samples"/(n+".png")).is_file()]
+                if not HOSTED and TRIAL_PATH.is_file():
                     cloud_samples.append(TRIAL_ID)
                 return self.reply(200,{"samples":samples,"ocr":OCR_KIND,"ocr_ready":OCR_READY,
+                    "hosted":HOSTED,"text_reader":bool(OCR),"glyph_reader":bool(GLYPH_PYTHON),
                     "han_limited":bool(OCR_READY and GLYPH_PYTHON and not HAN_BANK),
-                    "cloud":"simulation","cloud_live":settings is not None and bool(cloud_samples),"cloud_message":cloud_message,
+                    "cloud":"opt-in","cloud_live":settings is not None and bool(cloud_samples),"cloud_message":cloud_message,
                     "cloud_samples":cloud_samples,"jpeg":bool(GLYPH_PYTHON),
                     "cloud_model":settings[0] if settings else CLOUD_MODELS[0],
-                    "trial_hash":TRIAL_HASH if TRIAL_PATH.is_file() else ""})
-            if path=="/trial.png":
+                    "trial_hash":TRIAL_HASH if not HOSTED and TRIAL_PATH.is_file() else ""})
+            if not HOSTED and path=="/trial.png":
                 return self.reply(200,trial_image(),"image/png")
-            if path.startswith("/samples/") and path.endswith(".png"):
+            if not HOSTED and path.startswith("/samples/") and path.endswith(".png"):
                 return self.reply(200,sample_path(path[9:-4]).read_bytes(),"image/png")
             return self.reply(404,{"error":"页面不存在"})
         except (OSError,ValueError):
             return self.reply(404,{"error":"样例或文件不存在"})
 
     def do_POST(self):
+        if not IMAGE_JOBS.acquire(blocking=False):
+            return self.reply(503,{"error":"图片处理繁忙，请稍后重试"})
+        try:
+            self.process_post()
+        finally:
+            IMAGE_JOBS.release()
+
+    def process_post(self):
         url=urlsplit(self.path)
         args=parse_qs(url.query)
         try:
             if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{self.server.server_port}",f"http://localhost:{self.server.server_port}"):
                 return self.reply(403,{"error":"仅允许本机页面操作"})
+            if HOSTED and url.path in ("/api/cloud-preview","/api/cloud-read"):
+                return self.reply(403,{"error":"托管服务不提供外部模型复核"})
             if url.path=="/api/inspect":
                 if not OCR_READY:
                     return self.reply(503,{"error":"本机 OCR 正在初始化，请稍后重试"})
                 return self.reply(200,inspect(self.read_body()))
+            if url.path=="/api/readback":
+                # A copy check only compares file bytes and declarations. Never infer
+                # visible marks here or add this file to the original image batch.
+                data=self.read_body()
+                _,chunks,_,_=image_info(data)
+                return self.reply(200,{"sha256":digest(data),"implicit":read_metadata(chunks)})
             if url.path=="/api/mark":
                 if args.get("confirmed")!=["yes"]:
                     raise ValueError("请先确认拥有补标权利及声明真实性")
@@ -720,14 +755,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200,{"png":base64.b64encode(output).decode(),
                     "original_sha256":digest(data),"sha256":digest(output),
                     "implicit":read_metadata(image_info(output)[1]),"preserved":True})
-            if url.path=="/api/cloud-preview":
-                if not OCR_READY:
-                    return self.reply(503,{"error":"本机 OCR 正在初始化，请稍后重试"})
-                value=args.get("sample",[""])[0]
-                image=trial_image() if value==TRIAL_ID else sample_path(value).read_bytes()
-                result=inspect(image)
-                return self.reply(200,{"mode":"模拟 · 本机 OCR 生成预览","provider":"local",
-                    "sent":False,"result":result["explicit"]})
             if url.path=="/api/cloud-read":
                 if args.get("confirmed")!=["yes"] or self.headers.get("Content-Length","0")!="0" or self.headers.get("Transfer-Encoding"):
                     raise ValueError("真实云端需主动确认，且请求只允许内置样例编号")
@@ -742,7 +769,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, OSError, zlib.error) as exc:
             return self.reply(400,{"error":str(exc) if isinstance(exc,ValueError) else "文件读取或解析失败"})
         except Exception:
-            return self.reply(500,{"error":"本机处理失败，请复核图片"})
+            return self.reply(500,{"error":"图片处理失败，请复核图片"})
 
 def main():
     parser=argparse.ArgumentParser()

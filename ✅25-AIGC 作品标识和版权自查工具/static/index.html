@@ -27,7 +27,7 @@
     <div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#0a564e"/><g stroke="white" stroke-width="2.6" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M9 16V9h7m8 0h7v7M9 24v7h7m8 0h7v-7"/><path stroke="#a6f4bb" d="m14 20 4 4 8-9"/></g></svg>
       印迹<span class="brand-desc">AIGC 作品标识和版权自查工具</span>
     </div>
-    <div class="nav"><span><svg><use href="#icon-lock"/></svg><b id="mode-label">本机检查</b></span><a href="/guide" target="_blank" rel="noopener"><svg><use href="#icon-book"/></svg>使用说明</a><saig-appearance data-saig-switch></saig-appearance></div>
+    <div class="nav"><span><svg><use href="#icon-lock"/></svg><b id="mode-label">正在连接</b></span><a href="/guide" target="_blank" rel="noopener"><svg><use href="#icon-book"/></svg>使用说明</a><saig-appearance data-saig-switch></saig-appearance></div>
   </div></header>
   <main class="wrap">
     <input id="upload" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" multiple hidden>
@@ -39,14 +39,15 @@
           <div id="drop-zone">
             <button id="start-upload" class="primary" disabled aria-describedby="format-tip"><svg aria-hidden="true"><use href="#icon-up"/></svg>导入图片</button>
             <span id="drop-tip">或将图片拖到这里</span>
-            <p id="format-tip" class="help" role="status">正在准备本机识别引擎…</p>
+            <p id="format-tip" class="help" role="status">正在准备识别引擎…</p>
+            <p id="hosted-tip" class="help" hidden>图片将上传至本商户的处理服务，不发送给外部模型。请仅选择有权上传且不含受限信息的图片。登记内容仅在本页暂存。</p>
           </div>
-          <button id="retry-init" type="button" hidden>重新连接本机识别服务</button>
-          <div class="row sample-action" hidden><span class="help">没有现成图片？</span><button id="sample-load" class="plain" disabled>载入 3 张演示样例<svg aria-hidden="true"><use href="#icon-right"/></svg></button></div>
+          <button id="retry-init" type="button" hidden>重新连接识别服务</button>
+          <div class="row sample-action" hidden><span class="help">没有现成图片？</span><button id="sample-load" class="plain" disabled>载入 3 张样例<svg aria-hidden="true"><use href="#icon-right"/></svg></button></div>
         </div>
         <figure class="example" hidden>
-          <div class="row plate-heading"><span>画面标识示例</span><span class="help" id="example-source">程序绘制演示图</span></div>
-          <div class="artwork"><img id="example-image" alt="晨窗演示图，右下角有 AI GENERATED"></div>
+          <div class="row plate-heading"><span>小字标识示例</span><span class="help" id="example-source">自制样例</span></div>
+          <div class="artwork"><img id="example-image" alt="沿海样例，右下角有 AI GENERATED"></div>
           <figcaption class="row"><span id="example-caption">右下角 · AI GENERATED</span>
             <button id="trial-load" class="plain" hidden disabled>试用《江上轮渡》<svg aria-hidden="true"><use href="#icon-right"/></svg></button>
           </figcaption>
@@ -64,6 +65,7 @@
         <div class="actions">
           <button id="reset" class="plain">重置</button>
           <button id="upload-btn"><svg><use href="#icon-up"/></svg>导入图片</button>
+          <button id="print-batch" disabled>打印整批</button>
           <button id="csv" class="primary" disabled><svg><use href="#icon-down"/></svg>导出来源 CSV</button>
         </div>
       </div>
@@ -110,9 +112,9 @@
               <article><h3>素材来源</h3><p id="source-basis"></p><div id="source-result"></div></article>
             </div>
             <details id="optional">
-              <summary id="cloud-title">可选云端读标 · 默认本机模拟</summary>
+              <summary id="cloud-title">可选云端读标 · 需单独启用</summary>
               <p id="cloud-message" class="help"></p>
-              <div class="actions"><select id="cloud-mode" aria-label="读标模式"><option value="simulation">模拟 · 本机</option><option value="live" disabled>真实云端 · 消耗额度</option></select><button id="cloud" disabled>运行云端模拟</button></div>
+              <div class="actions"><select id="cloud-mode" aria-label="读标模式"><option value="live" disabled>真实云端 · 消耗额度</option></select><button id="cloud" disabled>运行云端模拟</button></div>
               <p id="cloud-result" class="help" role="status"></p>
             </details>
             <div class="row review"><label for="review-status">人工复核显式标识</label><select id="review-status"><option value="">未复核</option><option value="yes">确认有标识</option><option value="no">确认未见标识</option><option value="review">仍不确定</option></select></div>
@@ -132,18 +134,24 @@
             <div id="patch-detail" hidden>
               <div class="success"><svg><use href="#icon-check"/></svg><div><strong id="patch-result"></strong><p id="integrity"></p></div></div>
               <h4>副本新增字段</h4><pre id="new-fields"></pre>
-              <div class="actions"><button id="download" class="primary"><svg><use href="#icon-down"/></svg><span>下载补标 PNG</span></button><button id="reread">再次回读副本</button></div>
+              <div class="actions"><button id="download" class="primary"><svg><use href="#icon-down"/></svg><span>下载补标 PNG</span></button><button id="reread">再次回读副本</button><button id="verify-copy">核对下载文件</button></div>
+              <input type="file" id="copy-file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" hidden>
               <p id="reread-result" class="help"></p>
+              <p id="copy-result" class="help" role="status"></p>
             </div>
             <details><summary>原件字段与文件指纹</summary><pre id="before-fields"></pre><pre id="fingerprints"></pre></details>
             <button id="to-source" class="plain">登记素材来源<svg><use href="#icon-right"/></svg></button>
           </div>
           <div id="register-panel" class="tab" hidden>
             <div class="row"><h3>逐件登记</h3><div class="help" id="source-state"></div></div>
+            <div id="reuse" hidden>
+              <p id="reuse-hint" class="help"></p>
+              <button id="reuse-source" aria-describedby="reuse-hint">沿用上件来源</button>
+            </div>
             <div id="fields"></div>
             <button id="add-source" class="plain">＋ 添加另一份素材</button>
             <label>复核备注<input id="note" maxlength="400" placeholder="例如许可范围、署名要求或复核依据"></label>
-            <div class="actions"><button id="save-source" class="primary">保存来源登记</button><button id="source-csv">导出来源 CSV</button></div>
+            <div class="actions"><button id="save-source" class="primary">保存来源登记</button><button id="next-source">下一件待登记</button><button id="source-csv">导出来源 CSV</button></div>
             <div class="risk"><h3>核对提醒</h3><ul id="risk-list"></ul></div>
             <p class="help">修改会暂存在本页，刷新或重置前请导出 CSV。授权及版权归属需结合原始凭证核实。</p>
           </div>
@@ -152,6 +160,7 @@
     </section>
     <footer>未检出只表示当前识别范围内没有发现标识。作品的创作方式、版权归属和发布条件需另行核实。</footer>
   </main>
+  <section id="report" aria-hidden="true"></section>
   <div id="notification" role="status" hidden></div>
   <dialog id="viewer" aria-labelledby="view-title"><div class="row"><strong id="view-title"></strong><div class="actions"><button id="scale-down" aria-label="缩小">−</button><button id="fit">适应</button><button id="scale-up" aria-label="放大">＋</button><button id="close">关闭</button></div></div><div id="view-area" tabindex="0" role="region" aria-label="原图，可用方向键滚动"><img id="view-image" alt="原图放大查看"></div></dialog>
   <dialog id="clear" aria-labelledby="clear-title"><h2 id="clear-title">清空本批作品？</h2><p>图片、补标副本与来源记录都在本页暂存。请先下载需要的文件。</p><div class="actions"><button id="cancel-clear">取消</button><button id="do-clear" class="primary">清空并重置</button></div></dialog>

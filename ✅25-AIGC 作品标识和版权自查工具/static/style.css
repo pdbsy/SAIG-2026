@@ -291,6 +291,12 @@ dialog::backdrop{background:#092d32a8;backdrop-filter:blur(4px)}
   html[data-saig-tone] .hero:has(.example[hidden]) .intro>p{max-width:none}
   /* Batch index and work ledger. */
   html[data-saig-tone] .toolbar{padding:24px 0 20px}
+  html[data-saig-tone] .toolbar .actions{flex-shrink:0}
+  html[data-saig-tone] #reuse{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding-top:12px}
+  html[data-saig-tone] #reuse-hint{flex:1 1 220px}
+  html[data-saig-tone] :is(#reuse-hint,#copy-result){overflow-wrap:anywhere}
+  html[data-saig-tone] #copy-result:not(:empty){margin-top:8px;color:var(--ink);font-weight:600}
+  #report{display:none}
   html[data-saig-tone] .stats{gap:0;border-block:1px solid var(--line);padding:14px 0;margin-bottom:20px;grid-template-columns:1.35fr repeat(3,1fr)}
   html[data-saig-tone] .stats>div{gap:8px;min-width:0;padding:0 24px;border-color:var(--line)}
   html[data-saig-tone] .stats>div:first-child{padding-left:0;border:0}
@@ -402,7 +408,8 @@ dialog::backdrop{background:#092d32a8;backdrop-filter:blur(4px)}
   html[data-saig-tone] .stats>div:nth-child(even){border-left:1px solid var(--line)}
   html[data-saig-tone] .stats>div:nth-child(odd){padding-left:0;border:0}
   html[data-saig-tone] .stats>div:nth-child(even){padding-right:0}
-  html[data-saig-tone] .stats small{display:none}
+  html[data-saig-tone] .stats>div:first-child{flex-wrap:wrap;row-gap:0}
+  html[data-saig-tone] .stats>div:first-child small{display:block;flex-basis:100%;order:2;margin:0}
   html[data-saig-tone] #preview-image{max-height:36vh}
   html[data-saig-tone] .toolbar .help{overflow-wrap:anywhere}
   html[data-saig-tone] .show-detail .workbench{margin-top:16px}
@@ -470,6 +477,8 @@ dialog::backdrop{background:#092d32a8;backdrop-filter:blur(4px)}
   html[data-saig-tone] .controls{gap:6px}
   html[data-saig-tone] .toolbar .actions button svg{display:none}
   html[data-saig-tone] .toolbar .actions button{padding-inline:6px}
+  html[data-saig-tone] .toolbar .actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  html[data-saig-tone] #register-panel .actions>*{flex-basis:100%}
   html[data-saig-tone] .work-title small{font-size:14px}
   html[data-saig-tone] .example figcaption{font-size:14px}
 }
@@ -486,4 +495,14 @@ dialog::backdrop{background:#092d32a8;backdrop-filter:blur(4px)}
 @media screen and (forced-colors:active) {
   html[data-saig-tone] .tabs button[aria-pressed=true]{text-decoration:underline}
   html[data-saig-tone] #drop-zone{border-image:none;border-color:CanvasText}
+}
+@page{size:A4;margin:15mm}
+@media print {
+  html,body{background:white;color:black;color-scheme:light}
+  body:has(#report:not(:empty))>:not(#report){display:none!important}
+  #report{display:block;font:10pt/1.55 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+  #report h1{font-size:18pt;margin-bottom:3mm}
+  #report h2{font-size:12pt;margin-bottom:1mm;break-after:avoid}
+  #report article{break-inside:avoid;margin-top:4mm;padding:3mm 0 0;border-top:1px solid #888}
+  #report p{margin:0;orphans:2;widows:2}
 }
