@@ -155,7 +155,7 @@ def materialize(group, source, check_only):
 def project_dir(n):
     if not re.fullmatch(r"[0-9]{2}", n):
         raise ValueError("题号错误")
-    candidates = [p for p in [ROOT / "SAIG-60" / n, *ROOT.glob(n + "-*")]
+    candidates = [p for p in [ROOT / "SAIG-60" / n, *ROOT.glob(n + "-*"), *ROOT.glob("✅" + n + "-*")]
                   if p.is_dir() and (p / "server.py").is_file()]
     if len(candidates) != 1 or candidates[0].is_symlink() or candidates[0].resolve() != candidates[0]:
         raise ValueError(f"请在仓库内保留一份 #{n} 项目目录")

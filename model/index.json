@@ -42,9 +42,10 @@
       "projects": [
         "18",
         "27",
-        "29"
+        "29",
+        "33"
       ],
-      "purpose": "备料计算、报价与印刷规格提取",
+      "purpose": "备料建议、报价表头识别、印刷规格提取与本地信稿润色",
       "source": "https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct-GGUF/tree/13fb94bfda8c8cf22497dc57b78f391a9acb426a",
       "bytes": 4683089920,
       "parts": 47

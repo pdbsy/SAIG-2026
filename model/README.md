@@ -1,12 +1,16 @@
 # 本地模型库
 
-[下载分卷](https://github.com/pdbsy/SAIG-2026/releases/tag/saig-model-v1) · [机器可读目录](index.json)
+[分卷发布页](https://github.com/pdbsy/SAIG-2026/releases/tag/saig-model-v1) · [机器可读目录](index.json)
 
-默认的网页演示不要求安装权重或配置云端密钥。只在需要本地推理时下载。运行以下命令前请查看对应目录中的来源、许可与适用条件。
+本地推理需要对应权重和运行库。云端任务由服务端提供 API 授权。未就绪时请按项目说明补齐依赖，模型生成没有规则替代模式。运行以下命令前请查看对应目录中的来源、许可与适用条件。
 
 ## 按题恢复
 
+公开下载需要对应版本的 Release 已发布。如果发布页暂不可用，可通过已核验的本地分卷和 `--source` 恢复，或依各题说明从上游准备权重。
+
 #30 和 #33 共用同一份生图权重。只体验摊主本地配图时运行 `python3 model/restore.py 30`，稍后恢复 #33 时可直接复用。
+
+脚本兼容带 ✅ 标记的题目目录、普通题号目录及工作区布局。若保留了同题多份副本，请先确认使用哪一份。
 
 在仓库根目录用 Python 3.10 或更高版本运行。脚本只依赖标准库。
 
@@ -23,7 +27,7 @@ python3 model/restore.py --check 18 27 29
 | [vosk-web](vosk-web/) | #17 | Vosk 中文、英语小模型及浏览器识别组件 | 85.6 MiB |
 | [sensevoice](sensevoice/) | #18、#23、#34 | SenseVoiceSmall，sherpa-onnx 的 int8 版 | 228.5 MiB |
 | [whisper](whisper/) | #34 | OpenAI Whisper base 和 small Q5_1 的 GGML 版本 | 322.4 MiB |
-| [qwen-coder](qwen-coder/) | #18、#27、#29 | Qwen2.5-Coder-7B-Instruct Q4_K_M | 4.36 GiB |
+| [qwen-coder](qwen-coder/) | #18、#27、#29、#33 | Qwen2.5-Coder-7B-Instruct Q4_K_M | 4.36 GiB |
 | [qwen-asr](qwen-asr/) | #33 | Qwen3-ASR-0.6B，MLX 8 位版 | 964 MiB |
 | [qwen-tts](qwen-tts/) | #33 | Qwen3-TTS-12Hz-1.7B-CustomVoice，含语音分词器 | 2.87 GiB |
 | [z-image](z-image/) | #30、#33 | Z-Image-Turbo，MFLUX 4 位版 | 5.50 GiB |
@@ -34,7 +38,7 @@ python3 model/restore.py --check 18 27 29
 
 恢复时先在本机核对每个分卷，再逐个核对清单内的模型文件。已校验的模型保存在 `model/模型代号/files/`，每题按需创建相对链接。设备不支持符号链接时，依次尝试硬链接和复制。脚本保留已有的不同版本，发现冲突会停止并提示路径。中断后重复相同的命令可继续使用已下载的完整分卷。模型文件、数据库、密钥、推理程序和运行库均不纳入普通源码提交。
 
-文件校验只说明下载内容与清单相符。llama.cpp、sherpa-onnx、Whisper、MLX 和 MFLUX 等运行环境请按各题说明单独准备。#30、#33 的 MLX 本地推理需要适配设备。未安装时可使用页面提供的键盘输入、规则演示或预置样例。
+文件校验只说明下载内容与清单相符。llama.cpp、sherpa-onnx、Whisper、MLX 和 MFLUX 等运行环境请按各题说明单独准备。#30、#33 的 MLX 本地推理需要适配设备。第 33 题的本机信稿润色另需 llama.cpp 的 llama-completion。
 
 ## 来源与许可
 
