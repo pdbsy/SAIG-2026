@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>场记 · 活动布置方案智能体</title>
+<link rel="icon" href="data:,">
+<link href="style.css" rel="stylesheet">
+<script src="layout.js" defer></script>
+<script src="drawing.js" defer></script>
+<script src="deliver.js" defer></script>
+<script src="app.js" defer></script>
+
+  <script src="appearance.js"></script>
+  <link rel="stylesheet" href="appearance.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#135d4d" d="M20 1 38 11 20 21 2 11zM2 16l15 8.5V39L2 30.5z"/><path fill="#d08645" d="M22 24.5 38 16v7l-16 9zM22 35 38 26v4.5L22 39z"/></svg>
+    <b>场记</b><span>活动布置方案智能体</span>
+  </div>
+  <div class="switch" role="group" aria-label="虚构场地样例">
+    <button data-scene="a" aria-pressed="true"><i data-icon="hall"></i>室内会场</button>
+    <button data-scene="b" aria-pressed="false"><i data-icon="sun"></i>户外广场</button>
+  </div>
+  <div class="actions">
+    <span class="status" id="mode">本地计算 · 虚构样例</span>
+    <button id="openProject" class="ghost" aria-label="导入项目"><i data-icon="folder"></i><span>导入</span></button>
+    <button id="deliver" class="primary"><i data-icon="down"></i>导出方案</button>
+  <saig-appearance data-saig-switch></saig-appearance></div>
+</header>
+<main>
+  <aside id="sidebar">
+    <button id="mobileToggle" class="mobile" aria-expanded="false" aria-controls="edit"><span><i data-icon="settings"></i>编辑需求与场地</span><span>展开 ＋</span></button>
+    <section id="edit">
+      <div class="cap"><h2>场地与需求</h2><button class="link" id="reset"><i data-icon="reset"></i>恢复样例</button></div>
+      <div class="twins">
+        <button id="photoOpen" class="thumb"><img id="venueThumb" alt="场地照片"><span>场地照片 <i data-icon="edit"></i></span></button>
+        <button id="planOpen" class="thumb"><canvas id="planThumb" aria-label="平面图缩略图"></canvas><span>平面底图 <i data-icon="edit"></i></span></button>
+      </div>
+      <form id="brief">
+        <div class="customer">
+          <div class="cap request"><label for="request">客户要求与限制</label><button type="button" id="parse" class="link">提取需求</button></div>
+          <textarea id="request" name="note" maxlength="240" rows="2" aria-describedby="briefLimit" placeholder="例如 20×16米，96人，预算2万元，不要合影墙"></textarea>
+          <p id="briefLimit" class="mini">支持场宽 14–44 米、进深 12–32 米，2–400 人。复杂要求请人工核对。</p>
+        </div>
+        <label>主视觉标题<input name="title" maxlength="16" required></label>
+        <label>活动名称<input name="subtitle" maxlength="32" required></label>
+        <div class="twins">
+          <label>到场人数<input type="number" name="people" min="2" max="400" step="1" required></label>
+          <label>预算上限（元）<input type="number" name="budget" min="1" max="9999999" required></label>
+        </div>
+        <label>观礼方式<select name="standing"><option value="no">坐席 · 按人数配椅</option><option value="yes">站立 · 不设座椅</option></select></label>
+        <div class="twins measurements">
+          <label>场宽（米）<input type="number" name="w" min="14" max="44" step=".1" required></label>
+          <label>进深（米）<input type="number" name="d" min="12" max="32" step=".1" required></label>
+          <label>可用净高（米）<input type="number" name="h" min="3" max="20" step=".1" required></label>
+          <label>中央通道（米）<input type="number" name="aisle" min="1.5" max="5" step=".1" required></label>
+        </div>
+        <fieldset><legend>增选点位</legend><div id="options" class="four"></div></fieldset>
+        <button class="primary wide" id="generate"><i data-icon="spark"></i>生成布置方案</button>
+        <p class="mini">只改文案或预算会保留位置。改人数、尺寸或增选项将重新排位。</p>
+      </form>
+    </section>
+  </aside>
+  <section class="workspace">
+    <div class="cap project">
+      <div><h1 id="projectName"></h1><p id="projectMeta"><span id="eventName"></span> <span id="capacity"></span> <span id="floorSize"></span></p></div>
+      <div class="total">
+        <div class="estimate"><span>预计总价</span><strong id="amount"></strong></div>
+        <small id="remaining"><span id="balanceLabel"></span> <span id="balance"></span></small>
+      </div>
+    </div>
+    <div id="warning" role="alert" hidden></div>
+    <div class="card">
+      <nav aria-label="方案内容">
+        <button data-tab="effect" aria-pressed="true"><i data-icon="image"></i>效果示意</button>
+        <button data-tab="plan" aria-pressed="false"><i data-icon="grid"></i>平面点位</button>
+        <button data-tab="quote" aria-pressed="false"><i data-icon="list"></i>物料报价</button>
+        <button data-tab="summary" aria-pressed="false"><i data-icon="doc"></i>方案说明</button>
+      </nav>
+      <section id="effect" class="panel">
+        <div class="media">
+          <canvas id="scene" aria-label="场地布置效果示意图，AI 生成素材"></canvas>
+          <div class="float">
+            <button id="compare" aria-pressed="false">看原图</button>
+            <button id="cameraOpen"><i data-icon="settings"></i>校准</button>
+            <button data-zoom="scene" aria-label="放大效果示意"><i data-icon="zoom"></i></button>
+          </div>
+        </div>
+        <div class="themes"><b>主题配色</b><div id="themes"></div></div>
+        <p class="hint" id="photoHint">照片透视合成示意，可按地面调整视角。精确位置见平面点位图。</p>
+      </section>
+      <section id="plan" class="panel" hidden>
+        <label id="review" hidden><input type="checkbox" id="reviewCheck">已对照上传底图核实图幅和障碍。底图只作参照，柱位等须手动在禁摆区 X、Y 登记。</label>
+        <div class="media plan">
+          <canvas id="map" aria-label="可拖动点位的平面图"></canvas>
+          <div class="float"><button id="undo"><i data-icon="reset"></i>撤销</button><button data-zoom="map" aria-label="放大平面点位"><i data-icon="zoom"></i></button></div>
+        </div>
+        <form id="position"></form><button class="link" id="arrange">按当前尺寸自动重排</button><p id="positionIssues" class="error"></p>
+        <p class="hint">拖动色块或直接填写坐标。左上角为原点，横向向右、纵向向下，步长 0.1 米。主舞台高度指背板，另有 0.4 米地台。</p>
+      </section>
+      <section id="quote" class="panel" aria-label="物料与报价" hidden></section>
+      <section id="summary" class="panel" hidden></section>
+    </div>
+    <footer>虚构项目及价目 · 本地算法排位和核价 · AI 生成素材 · 交付前请复尺，离开前请导出项目</footer>
+  </section>
+</main>
+<dialog id="dialog"><div class="cap"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭"><i data-icon="close"></i></button></div><div id="dialogInner"></div></dialog>
+<input id="file" type="file" hidden>
+<div id="toast" role="status" hidden></div>
+</body></html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>场记 · 开幕式现场操作说明</title>
+<style>
+*{box-sizing:border-box}body{background:#e8ede9;margin:0;font:15px/1.62 "PingFang SC","Microsoft YaHei",sans-serif;color:#24372f}
+main{max-width:810px;padding:39px 45px;background:white;margin:26px auto}header,footer,.rows{display:flex;justify-content:space-between;align-items:center}
+header{color:#135d4d;font-size:17px;font-weight:650;border-bottom:2px solid #135d4d;padding-bottom:14px}header span{font-size:13px;font-weight:500}
+h1{font-size:33px;margin:18px 0 0;letter-spacing:.2px}h2{font-size:17px;margin:0 0 3px}p{margin:2px 0 0}.intro{color:#5f6e67;margin:2px 0 18px}
+.rows{gap:14px;margin-bottom:10px}.case{flex:1;padding:12px 16px;border-radius:10px;background:#edf4f1}.case:last-child{background:#fff3e8}
+.case b{display:block;font-size:16px}.case strong{font-size:21px;color:#125f50;font-weight:650}.case:last-child strong{color:#993f1b}
+section{border-bottom:1px solid #d5dfd8;display:grid;grid-template-columns:50px auto;gap:11px;padding:16px 0}
+section>span{font-size:28px;color:#a77039;font-weight:600;line-height:1.1}.end{font-size:13px;color:#58675f;margin:14px 0}code{font-size:13px;overflow-wrap:anywhere}
+footer{font-size:12px;color:#135d4d;border-top:2px solid #135d4d;padding:13px 0 0}
+@page{size:A4 portrait;margin:12mm}
+@media print{body{background:white;font-size:14px;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{padding:0;margin:0}section{padding:15px 0}}
+@media screen and (max-width:650px){main{margin:0;padding:20px}header,footer,.rows{display:block}.case{margin-top:10px}h1{font-size:24px}section{grid-template-columns:35px auto}header span{display:block}}
+</style>
+<script src="./static/appearance.js"></script><link rel="stylesheet" href="./static/appearance.css">
+
+<main><div class="saig-guide-switch" data-journal-guide="g26-0"><saig-appearance data-saig-switch></saig-appearance></div>
+<header>场记　/　活动布置方案智能体 <span>第 26 题　·　开幕式现场发单</span></header>
+<h1>从场地资料到一套客户方案</h1>
+<p class="intro">先选室内或户外。两个项目分别保存于本页，离开前请导出可编辑项目。</p>
+<div class="rows">
+  <div class="case"><b>潮起新境　/　室内会场</b>20 × 16 米　·　96 席　·　2.4 米通道<br><strong>¥14,656.40</strong></div>
+  <div class="case"><b>花开在野　/　户外广场</b>28 × 21 米　·　144 席　·　3.2 米通道<br><strong>¥22,918.00</strong></div>
+</div>
+<section><span>01</span><div><h2>收资料，确认客户需求</h2>
+<p>在本题目录运行 <code>python3 -B server.py --port 8726</code>，用浏览器打开 <code>http://127.0.0.1:8726/</code>。手机窄屏先展开“编辑需求与场地”。点缩略图可换授权照片与平面图，支持 JPG、PNG、WebP，每张不超过 12 MB。</p>
+<p>填写需求，或输入“20×16米，96人，预算2万元，通道宽2.4米”，点“提取需求”并核对。支持场宽 14–44 米、进深 12–32 米。可选坐席或站立，站立不计座椅。</p></div></section>
+<section><span>02</span><div><h2>生成方案，对齐照片和图纸</h2>
+<p>点“生成布置方案”，切换主题配色。效果示意中点“校准”，让黄线贴合照片地面。上传平面图后按百分比裁出场地矩形，入口在下方。示例平面自绘、尺寸虚构，室内两根前柱按样例估算。</p></div></section>
+<section><span>03</span><div><h2>调整点位，核对物料和单价</h2>
+<p>在“平面点位”拖动色块，或选点后按 0.1 米调整左距、上距和尺寸。左上角为原点。越界、占通道、重叠、超高或座位不足时先修正再导出。底图仅作参照，可标 X、Y 两块禁摆区，核实后勾选确认。</p>
+<p>在“物料报价”改虚构单价，同类物料联动，逐行四舍五入到分后相加。超预算会提示。改标题和预算保留点位，改人数、尺寸或增选项会重排。</p></div></section>
+<section><span>04</span><div><h2>交付客户，留一份可编辑底稿</h2>
+<p>点“导出方案”。客户 ZIP 中有四页方案、效果示意、点位图、物料清单、报价单和点位尺寸表。打开 HTML 可打印为 PDF。JSON 内含自选图片，供设计师本机导入续改。发送前核对图片授权、备注及报价范围。</p></div></section>
+<div class="end">默认由浏览器本地排位、绘图和核价。可选云端只接收固定的虚构命题，需主动点击，可能消耗额度。照片、图纸和客户输入不上传。示意图不作施工依据，承重、通电、户外配重及通道须现场复核。</div>
+<footer>虚构示例与价目　·　AI 生成素材　·　效果图均为示意 <span>现场操作说明　1 / 1</span></footer>
+</main></html>
