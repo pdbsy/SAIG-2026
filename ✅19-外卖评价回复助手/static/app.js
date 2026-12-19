@@ -209,6 +209,9 @@ async function update(action, data, message, area = scope) {
     else if (alerts.length) announce(`已读入 ${newRows.length} 条，收到 ${alerts.length} 条差评提醒。`);
     else if (message) notice(message);
     if (action === "import" || action === "load") scrollTo(0,0);
+    if (action === "load" && state.cloud_enabled && current() && !viewing) setTimeout(()=>{
+      const row=current(); if(row && state.scope==="demo"&&!row.model_generated) fetchSuggestion(row);
+    },0);
     return true;
   } catch (error) {
     if (action === "import") {
@@ -261,11 +264,11 @@ function render() {
   const empty = !state.rows.length;
   const report = page === "stats";
   $("role").textContent = hosted ? "员工" : viewing ? "访客" : "店主";
-  $("mode").textContent = hosted ? "商户工作台" : viewing ? "只读预览" : state.cloud_enabled ? "云端可选" : "本地模拟";
+  $("mode").textContent = hosted ? "商户工作台" : viewing ? "只读预览" : state.cloud_enabled ? "模型演练" : "模型未配置";
   $("switch").hidden = viewing || hosted;
   $("refresh").hidden = !hosted;
-  $("scope-note").textContent = hosted ? state.actor+" · 本店共享 "+state.stats.total+"/500 · 规则初稿需人工复核" : viewing ? "只读 · 仅展示内置评价和初始草稿" :
-    demo ? "50 条模拟评价 · 本地规则" : "文本仅保存在本机本次演练中";
+  $("scope-note").textContent = hosted ? state.actor+" · 本店共享 "+state.stats.total+"/500 · 回复由员工手工填写并复核" : viewing ? "只读 · 仅展示内置评价及已生成的模型初稿" :
+    demo ? (state.stats.batch_count?"50 条模拟评价 · 模型初筛已完成":"50 条模拟评价 · 待模型初筛") : "文本仅保存在本机，回复由店主手工填写";
   document.querySelectorAll("[data-scope]").forEach(b=>{
     b.classList.toggle("on", b.dataset.scope === scope);
     b.setAttribute("aria-pressed", String(b.dataset.scope === scope));
@@ -344,7 +347,7 @@ function renderList() {
   }).join("");
   $("review-list").innerHTML = rows.slice(0,pageSize).map(r=>`
     <button class="review ${r.id === selected?"selected":""}" data-review="${r.id}" aria-pressed="${r.id===selected}">
-      <div class="review-top">${pill(r.category)} ${r.id}
+      <div class="review-top">${state.scope==="demo"&&!r.model_generated&&!r.batch_class?'<span class="pill">待模型初筛</span>':pill(r.batch_class&&!r.model_generated?r.batch_class:r.category)} ${r.id}
         ${negative(r) && !r.alert_read ? '<span class="unread">未读</span>':""}
         <time>${createdAt(r)}</time>
       </div>
@@ -368,20 +371,21 @@ function renderDetail() {
   $("queue").disabled = $("search").disabled = false;
   if (!r) {
     $("main").classList.remove("focused");
-    $("detail").innerHTML = '<p class="empty">选择收件箱里的评价，查看草稿。</p>';
+    $("detail").innerHTML = '<p class="empty">选择收件箱里的评价，开始审核或查看模型草稿。</p>';
     return;
   }
   const locked = viewing || complete(r);
+  const awaitingModel = state.scope === "demo" && !viewing && !r.model_generated;
   const signal = negative(r) ? `<div class="alert">
-    <strong>${icon("bell")}差评提醒</strong><span>${escapeHTML(r.topic)}</span>
+    <strong>${icon("bell")}${awaitingModel?"预筛差评提醒":"差评提醒"}</strong><span>${escapeHTML(r.topic)}</span>
     ${viewing ? "" : r.alert_read ? '<small>已读</small>' : '<button data-action="read">标记已读</button>'}
     </div>` : `<div class="row context">${pill(r.category)}<small>${escapeHTML(r.topic)}</small></div>`;
-  const quality = locked ? "" : `<div class="audit"><span>草稿质量</span>
+  const quality = locked || awaitingModel ? "" : `<div class="audit"><span>草稿质量</span>
     <button class="btn tiny" aria-pressed="${r.quality === "合格"}" data-action="pass">合格</button>
     <button class="btn tiny" aria-pressed="${r.quality === "需改进"}" data-action="fail">需改进</button>
-    <button class="plain" data-action="restore">还原初稿</button>
+    <button class="plain" data-action="restore">${state.scope === "demo"?"还原模型初稿":"清空草稿"}</button>
   </div>`;
-  const controls = locked ? "" : `<div class="actions">
+  const controls = locked || awaitingModel ? "" : `<div class="actions">
     <button class="btn" id="save-draft" data-action="edit" disabled>保存修改</button>
     <button class="btn" id="confirm-draft" data-action="confirm">${hosted?"确认草稿":"店主确认"}</button>
     ${hosted ? '<button class="btn" id="copy-draft" data-action="copy">复制回复</button>' :
@@ -395,17 +399,18 @@ function renderDetail() {
     ${r.risk ? `<div class="risk-note"><b>${risk(r)?"餐品风险待核实":"已人工核实"}</b>
       <p>原文可能涉及卫生、异物或过敏等问题。请先查明情况，评分和分类不能代替核实。</p>
       ${risk(r) && !locked ? '<button class="btn" data-action="verify">登记核实</button>' : ""}</div>` : ""}
-    <div class="flags"><span>首次预测 <b>${r.initial}</b></span>
-      <span>当前来源 <b>${r.mode}</b></span>
-      ${locked?"":`<label>人工校正<select id="correct" aria-label="人工校正分类">
+    <div class="flags"><span>规则基准 <b>${r.initial}</b></span>
+      <span>当前来源 <b>${awaitingModel?"待模型审核":r.mode}</b></span>
+      ${locked||awaitingModel?"":`<label>人工校正<select id="correct" aria-label="人工校正分类">
         ${labels.map(l=>`<option ${l===r.category?"selected":""}>${l}</option>`).join("")}
       </select></label>`}
     </div>
+    <div id="cloud-slot"></div>
     <div class="editor">
-      <div class="line"><h2>${viewing?"规则初稿":r.sent?"回执内容":"回复草稿"}</h2>
+      <div class="line"><h2>${viewing?"模型初稿":r.sent?"回执内容":awaitingModel?"等待模型回复":"回复草稿"}</h2>
         <small class="draft-title">V${viewing?1:draftVersion(r)} · ${viewing?"只读":statusOf(r)}</small></div>
-      <textarea id="draft" rows="3" maxlength="500" autocomplete="off" spellcheck="false" aria-label="回复草稿" aria-describedby="editor-hint editor-error" ${locked?"readonly":""}>${escapeHTML(r.draft)}</textarea>
-      <div class="line"><small id="editor-hint">${viewing?"访客仅可查看初稿":r.sent?"此版本已锁定":"请核对具体事由、措辞和隐私。"}</small>
+      <textarea id="draft" rows="3" maxlength="500" autocomplete="off" spellcheck="false" aria-label="回复草稿" aria-describedby="editor-hint editor-error" ${locked||awaitingModel?"readonly":""}>${escapeHTML(awaitingModel?"":r.draft)}</textarea>
+      <div class="line"><small id="editor-hint">${viewing?(r.initial_draft?"访客仅可查看模型初稿":"此评价尚未生成模型初稿"):r.sent?"此版本已锁定":"请核对具体事由、措辞和隐私。"}</small>
       <small id="draft-length"></small></div>
       <p id="editor-error" role="alert" hidden></p>
       <div id="conflict" tabindex="-1" hidden>
@@ -422,39 +427,40 @@ function renderDetail() {
       confirmed(r) ? `<div class="status-info">${icon("tick")}已确认 V${draftVersion(r)}，修改后须重新确认。
         ${hosted ? '<button class="btn" data-action="resolve">登记已处理</button>' : ""}</div>` : ""}
     ${viewing ? "" : '<button class="plain next" data-action="next" '+(nextReview()?"":"disabled")+'>下一条待处理 '+icon("arrow")+'</button>'}
-    <div id="cloud-slot"></div>`;
+    `;
   draftChanged();
   renderCloud();
 }
 function draftChanged() {
   const r = current();
   const draft = $("draft").value;
-  dirty = draft.trim() !== r.draft;
+  dirty = draft.trim() !== (state.scope==="demo"&&!viewing&&!r.model_generated?"":r.draft);
   $("queue").disabled = $("search").disabled = dirty;
   $("draft-length").textContent = draft.length + "/500";
   $("editor-error").hidden = true;
   $("draft").removeAttribute("aria-invalid");
   if (!$("save-draft")) return;
   $("save-draft").disabled = !dirty || Boolean(conflict);
-  $("confirm-draft").disabled = dirty || confirmed(r) || risk(r) || r.quality === "需改进" || Boolean(conflict);
+  $("confirm-draft").disabled = (state.scope === "demo" && !r.model_generated) || dirty || confirmed(r) || risk(r) || r.quality === "需改进" || Boolean(conflict);
   $(hosted ? "copy-draft" : "send-draft").disabled = dirty || !confirmed(r) || Boolean(conflict);
   for (const b of document.querySelectorAll(".actions .btn")) b.classList.toggle("dark", !b.disabled);
   for (const b of document.querySelectorAll(".audit .btn")) b.disabled = dirty;
-  document.querySelector('[data-action="restore"]').textContent = dirty ? "撤销修改" : "还原初稿";
+  document.querySelector('[data-action="restore"]').textContent = dirty ? "撤销修改" : state.scope === "demo"?"还原模型初稿":"清空草稿";
   document.querySelector(".draft-title").textContent = "V" + draftVersion(r) + " · " + (dirty ? "未保存" : statusOf(r));
   const previous = document.querySelector("#detail .status-info");
   if (previous) previous.hidden = dirty;
   $("editor-hint").textContent = dirty ? "修改尚未保存，保存后需重新确认。" :
-      risk(r) ? "请先登记人工核实结果。" : r.quality === "需改进" ? "请完善草稿或重新标记质量。" : "请核对具体事由、措辞和隐私。";
+      risk(r) ? "请先登记人工核实结果。" : r.quality === "需改进" ? "请完善草稿或重新标记质量。" : state.scope!=="demo"?"真实或匿名评价不发送云端，回复由店主手工填写。":"请核对具体事由、措辞和隐私。";
 }
 function renderCloud() {
   const r = current();
-  if (!$("cloud-slot") || !r || !state.cloud_enabled || r.sent || confirmed(r)) return;
+  if (!$("cloud-slot") || !r || state.scope !== "demo" || viewing || r.sent || confirmed(r) || r.model_generated) return;
+  if (!state.cloud_enabled) { $("cloud-slot").textContent = "模型未配置，请配置 SAIG API 后重试。"; return; }
   const suggestion = r.suggestion;
   const working = cloudJobs.has(state.epoch+r.id);
   $("cloud-slot").innerHTML = `<div class="cloud">
-    <div class="line"><small>可选云端复核 · 仅提交内置样例</small>
-      <button class="btn tiny" data-action="cloud" ${working?"disabled":""}>${working?"等待响应…":"获取建议"}</button></div>
+    <div class="line"><small>选中本条评价即进入模型审核 · 仅提交内置样例</small>
+      ${suggestion?.draft?"":`<button class="btn tiny" data-action="cloud" ${working?"disabled":""}>${working?"等待响应…":"开始审核 / 重试"}</button>`}</div>
     ${suggestion ? `<p>云端建议 ${pill(suggestion.category)} ${suggestion.category==="差评"?"差评提醒":""}</p>` : ""}
     ${suggestion?.draft ? `<p>${escapeHTML(suggestion.draft)}</p><button class="btn tiny" data-action="adopt">采纳为新草稿</button>` : ""}</div>`;
 }
@@ -501,7 +507,8 @@ function renderStats() {
   const matrix = !demo ? "" : labels.map(a=>`<tr><th>${a}</th>${labels.map(p=>`<td class="${a===p?"diag":s.matrix[a][p]?"miss":""}">${s.matrix[a][p]}</td>`).join("")}</tr>`).join("");
   const rows = state.rows.filter(r=>r.corrections || (r.expected && r.expected!==r.initial));
   const lines = [
-    ["有人工校正的评价",s.adjusted+" 条"],["不同的规则初稿",s.unique+" / "+s.total],
+    ["有人工校正的评价",s.adjusted+" 条"],
+    ...demo ? [["已生成的模型初稿",s.model_draft_count+" / "+s.total],["不同的模型初稿",s.unique+" / "+s.model_draft_count]] : [],
     ["草稿合格 / 需改进 / 未标记", [s.quality_pass,s.quality_fail,s.total-s.quality_pass-s.quality_fail].join(" / ")],
     ["风险待核实",s.unverified+" 条"],
     ...hosted ? [["已确认待登记",(s.confirmed-s.handled)+" 条"],["已登记处理",s.handled+" 条"]] :
@@ -511,7 +518,7 @@ function renderStats() {
   if (demo) lines.push(["逐条云端复核",s.cloud_count ? s.cloud_correct+" / "+s.cloud_count : "未运行"]);
   $("stats").innerHTML = `<div class="line report-head"><h1><span>${hosted?"商户工作台":demo?"内置样例":"匿名演练"}</span> 质量报告</h1>
     ${viewing || !s.total ? "" : `<div class="end">
-      ${demo?'<button class="btn" id="csv">导出初稿 CSV</button>':""}
+      ${demo?'<button class="btn" id="csv">导出模型初稿 CSV</button>':""}
       <button class="btn dark" id="report">${icon("down")}导出报告 JSON</button></div>`}</div>
     <div class="report-grid">
     <section class="panel"><h2>${demo?"首次分类准确率":"当前分类分布"}</h2>
@@ -577,29 +584,37 @@ async function openReview(id, resetFilters=false) {
   } else if (resetFilters) scrollTo(0,0);
   $("review-title")?.focus({preventScroll:true});
   $("review-title")?.scrollIntoView({block:"nearest"});
+  const row=current();
+  if (state.scope==="demo" && state.cloud_enabled && row && !viewing && !row.sent && !confirmed(row) && !row.model_generated) await fetchSuggestion(row);
 }
 async function fetchSuggestion(row) {
   const key = state.epoch + row.id;
-  if (cloudJobs.has(key)) return;
-  if (!await ask("获取云端建议？", "将仅提交这一条内置合成评价，分类和拟稿各调用一次比赛接口，可能消耗额度。只有采纳才会替换当前草稿。", "获取建议")) return;
-  const target = ref(row);
+  if (cloudJobs.has(key) || cloudJobs.has(state.epoch) || $("ask").open || state.scope!=="demo" || !state.cloud_enabled || row.model_generated) return;
+  const screen = !state.stats.batch_count;
   cloudJobs.add(key);
-  renderCloud();
   try {
-    for (const phase of ["classify","draft"]) {
-      const next = await request("cloud/"+phase, target, "demo");
-      if (state.epoch !== next.epoch) return;
-      const updated = next.rows.find(r=>r.id===row.id);
-      const local = state.rows.find(r=>r.id===row.id);
-      if (!local || local.version !== updated.version || confirmed(local)) return;
-      local.suggestion = updated.suggestion;
-      if (phase === "classify" && updated.suggestion?.category === "差评") announce(row.id + " 云端建议判为差评，请复核。");
-      if (selected === row.id) renderCloud();
-    }
+    const title=screen?"开始模型初筛与回复？":"审核该条评价？";
+    const description=screen?"一次提交固定的 50 条虚构评价进行模型分类，同时生成当前选中评价的待审回复。可能计费。":"仅提交当前一条虚构评价，模型一次生成待审分类和回复，可能计费。";
+    if (!await ask(title, description, "开始审核")) return;
+    if (state.scope!=="demo" || !state.epoch || state.epoch+row.id!==key || current()?.id!==row.id) return;
+    const target = ref(row);
+    renderCloud();
+    if(screen)cloudJobs.add(state.epoch);
+    const next = await request(screen?"cloud/screen":"cloud/generate",screen?{...target,consent:true}:target,"demo");
+    if (state.epoch !== next.epoch || state.scope !== "demo") return;
+    const updated = next.rows.find(r=>r.id===row.id);
+    const local = state.rows.find(r=>r.id===row.id);
+    if (!local || !updated || local.version !== target.version || confirmed(local)) return;
+    if(screen)state.rows=next.rows;
+    else Object.assign(local,updated);
+    state.stats=next.stats;
+    if (updated.category === "差评") announce(row.id + " 模型判为差评，请复核。");
+    if (selected === row.id) render();
   } catch (error) {
     notice(error.message, true);
   } finally {
     cloudJobs.delete(key);
+    if(screen)cloudJobs.delete(state.epoch);
     if (selected === row.id) renderCloud();
   }
 }
@@ -674,8 +689,11 @@ async function act(action) {
   }
   if (action === "send")
     return update("send",{...data,ticket:state.tickets[r.id]},"已生成本地模拟回执。");
-  if (action === "restore" && await ask("还原为初始分类和草稿？","将清除当前修改、质量标记及确认。","还原初稿"))
-    return update("restore",data,"已恢复首次规则结果。");
+  if (action === "restore") {
+    const demo = state.scope === "demo";
+    if (await ask(demo?"还原首份模型回复？":"清空人工草稿？","将清除当前修改、质量标记及确认。",demo?"还原模型初稿":"清空草稿"))
+      return update("restore",data,demo?"已还原模型初稿。":"已清空人工草稿。");
+  }
   if (action === "cloud") return fetchSuggestion(r);
   if (action === "adopt" && await ask("采纳云端建议？", "将以云端分类与草稿替换当前版本，需重新审核。","采纳建议"))
     return update("adopt",{...data,suggestion:r.suggestion.id},"已采纳为新版本，请审核。");
@@ -758,7 +776,7 @@ $("detail").onchange = async e => {
   const r = current(), next = e.target.value;
   e.target.value = r.category;
   if (!await discard()) return;
-  if (await ask("将当前评价改为"+next+"？","保留首次预测，重新生成草稿并撤销先前确认。","校正并重拟"))
+  if (await ask("将当前评价改为"+next+"？","保留首次预测，撤销先前确认，请重新审核回复草稿。","校正并审核"))
     await update("correct",{...ref(r),category:next},next==="差评"?"已校正为差评，请立即处理。":"已校正分类，初始预测已保留。");
 };
 $("reset").onclick = async () => {

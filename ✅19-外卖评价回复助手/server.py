@@ -11,7 +11,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from engine import LABELS, draft_reply, needs_verification
+from engine import LABELS, needs_verification
 from workbench import TENANT_LIMIT, Problem, Workbench, check_draft
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -184,10 +184,10 @@ def cloud_action(area, data, phase):
     """先显示分类建议，再请求草稿。响应只能附加到发起请求的版本。"""
     with area.lock:
         if not area.cloud_enabled or area.scope != "demo":
-            raise Problem("仅允许已启用云端的内置样例。", 403)
+            raise Problem("仅内置虚构样例可请求模型，请检查服务端比赛授权。", 403)
         row = area.row(data)
-        if not row["expected"] or row["confirmed_version"]:
-            raise Problem("请选择待审核的内置样例。")
+        if not row["expected"] or row["confirmed_version"] or (phase == "generate" and row.get("model_generated")):
+            raise Problem("请选择尚未生成模型回复的待审核样例。")
         previous = row.get("suggestion")
         if phase == "draft" and not previous:
             raise Problem("请先进行云端分类。")
@@ -195,13 +195,11 @@ def cloud_action(area, data, phase):
         category = previous["category"] if phase == "draft" else row["category"]
     try:
         result = cloud_request(text, phase, category)
-        if phase == "classify":
+        if phase in ("classify", "generate"):
             category = result.get("category")
             if category not in LABELS:
                 raise ValueError()
-            draft = None
-        else:
-            draft = check_draft(result.get("draft"))
+        draft = check_draft(result.get("draft")) if phase != "classify" else None
     except Exception:
         raise Problem("云端响应异常或含敏感内容，当前草稿已保留。", 502) from None
     with area.lock:
@@ -209,14 +207,17 @@ def cloud_action(area, data, phase):
         if row["confirmed_version"] or row.get("suggestion") is not previous:
             raise Problem("当前审核状态已变化，已丢弃过期建议。", 409)
         row["cloud_class"] = category
-        row["suggestion"] = {"category": category, "draft": draft, "id": secrets.token_hex(8)}
+        if phase == "generate":
+            area.accept_model(row, category, draft)
+        else:
+            row["suggestion"] = {"category": category, "draft": draft, "id": secrets.token_hex(8)}
 
 
 def batch_action(area, data):
     """Record one separate, immutable comparison in this demo. Never replace a draft."""
     with area.lock:
         if not area.cloud_enabled or area.scope != "demo":
-            raise Problem("批量复核只适用于云端模式的内置模拟评价。", 403)
+            raise Problem("批量复核只允许内置虚构评价，请检查服务端比赛授权。", 403)
         if data != {"epoch": area.epoch, "consent": True} or data.get("consent") is not True:
             raise Problem("请确认当前演练的云端操作。", 409)
         rows = list(area.rows.values())
@@ -237,6 +238,44 @@ def batch_action(area, data):
                 raise Problem("已重置演练，本次请求结果已丢弃。", 409)
             for row, label in zip(rows, predictions):
                 row["batch_class"] = label
+    finally:
+        with area.lock:
+            area.batch_running = False
+
+
+def screen_action(area, data):
+    """One explicit model request screens the fixed set and drafts the selected review."""
+    from cloud_batch import screen_batch
+    with area.lock:
+        if not area.cloud_enabled or area.scope != "demo":
+            raise Problem("仅允许内置虚构评价使用模型。",403)
+        if set(data)!={"epoch","id","version","consent"} or data.get("consent") is not True:
+            raise Problem("请确认当前内置样例的模型审核。",409)
+        selected = area.row(data)
+        rows = list(area.rows.values())
+        if len(rows)!=50 or any(not row["expected"] for row in rows):
+            raise Problem("请先载入内置样例。")
+        if area.batch_running or any(row["batch_class"] for row in rows) or selected.get("model_generated"):
+            raise Problem("本轮已执行分类，请逐条审核。",409)
+        area.batch_running = True
+        index = rows.index(selected)
+        versions = [row["version"] for row in rows]
+    try:
+        try:
+            labels, draft = screen_batch([row["text"] for row in rows], index)
+            if len(labels)!=len(rows) or any(label not in LABELS for label in labels):
+                raise ValueError()
+            draft = check_draft(draft)
+        except Exception:
+            raise Problem("模型未返回完整分类与回复，本轮没有生成结果。",502) from None
+        with area.lock:
+            selected = area.row(data)
+            for row, label, version in zip(rows, labels, versions):
+                row["batch_class"] = label
+                if row is not selected and row["version"] == version and not row.get("model_generated"):
+                    area.revise(row, mode="云端初筛", category=label, alert_read=False, alert_ms=0 if label=="差评" else None)
+            selected["cloud_class"] = labels[index]
+            area.accept_model(selected, labels[index], draft)
     finally:
         with area.lock:
             area.batch_running = False
@@ -286,6 +325,8 @@ def change(area, action, data):
         elif action == "quality":
             area.quality(row, data.get("value"))
         elif action == "confirm":
+            if area.scope == "demo" and not row.get("model_generated"):
+                raise Problem("请先生成模型回复，再审核确认。", 409)
             area.confirm(row)
         elif action == "send":
             if set(data) != {"id", "epoch", "version", "ticket"}:
@@ -298,9 +339,7 @@ def change(area, action, data):
             if data.get("suggestion") != suggestion["id"]:
                 raise Problem("建议已经更新，请重新核对。", 409)
             category = suggestion["category"]
-            area.revise(row, mode="云端推理", category=category, draft=check_draft(suggestion["draft"]),
-                        topic=draft_reply(row["text"], category)[0], alert_read=False,
-                        alert_ms=0 if category == "差评" else None)
+            area.accept_model(row, category, suggestion["draft"])
         elif action == "restore":
             area.restore(row)
         else:
@@ -396,9 +435,11 @@ class Handler(BaseHTTPRequestHandler):
         if scope not in workspace.areas:
             raise Problem("演练区不存在。")
         area = workspace.areas[scope]
-        cloud = not get and action in ("cloud/classify", "cloud/draft", "cloud/batch")
+        cloud = not get and action in ("cloud/classify", "cloud/draft", "cloud/generate", "cloud/batch", "cloud/screen")
         if cloud and action == "cloud/batch":
             batch_action(area, data)
+        elif cloud and action == "cloud/screen":
+            screen_action(area, data)
         elif cloud:
             cloud_action(area, data, action.split("/")[1])
         with area.lock:
@@ -435,7 +476,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8719)
     parser.add_argument("--enable-cloud", action="store_true")
     args = parser.parse_args()
-    with Service(args.port, "SAIG_TENANT" not in os.environ and args.enable_cloud and bool(os.environ.get("SAIG_API_KEY"))) as server:
+    with Service(args.port, "SAIG_TENANT" not in os.environ and bool(os.environ.get("SAIG19_API_KEY") or os.environ.get("SAIG_API_KEY"))) as server:
         print(f"SAIG #19  http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()

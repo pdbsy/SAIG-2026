@@ -91,11 +91,8 @@ class Workbench:
 
     def flag_for_review(self, row):
         row["risk"] = True
-        topic, draft = self.review_draft(row, row["category"])
-        # 保留已编辑的草稿，但原有确认和核实均失效。
-        if row["draft"] != row["initial_draft"]:
-            draft = row["draft"]
-        self.revise(row, topic=topic, draft=draft, alert_read=False)
+        # Preserve manually written text but invalidate previous approval.
+        self.revise(row, topic="餐品情况待核实", alert_read=False)
 
     def add(self, text, expected=None, *, flagged=False):
         started = time.perf_counter()
@@ -113,11 +110,12 @@ class Workbench:
         if category == "差评":
             row["alert_ms"] = round((time.perf_counter() - started) * 1000, 3)
         row["initial_alert_ms"] = row["alert_ms"]
-        row["topic"], row["draft"] = draft_reply(text, category)
+        row["topic"] = draft_reply(text, category)[0]
         row.update(risk=flagged or needs_verification(text), verified=False)
         if row["risk"] and self.scope != "demo":
-            row["topic"], row["draft"] = self.review_draft(row, category)
-        row["initial_draft"] = row["draft"]
+            row["topic"] = "餐品情况待核实"
+        row["draft"] = ""
+        row["initial_draft"] = ""
         row["initial_topic"] = row["topic"]
         if self.scope == "tenant":
             for key in ("expected", "cloud_class", "batch_class", "sent"):
@@ -126,10 +124,17 @@ class Workbench:
         self.rows[rid] = row
 
     @staticmethod
-    def review_draft(row, category):
-        if row["risk"]:
-            return ("餐品情况待核实", "感谢您反馈餐品情况。我们会核对备餐和包装记录，请通过平台订单页补充相关细节，方便我们跟进。")
-        return draft_reply(row["text"], category)
+    def review_topic(row, category):
+        return "餐品情况待核实" if row["risk"] else draft_reply(row["text"], category)[0]
+
+    def accept_model(self, row, category, draft):
+        draft = check_draft(draft)
+        topic = self.review_topic(row, category)
+        if not row["initial_draft"]:
+            row.update(initial_draft=draft, model_initial_category=category, model_initial_topic=topic)
+        self.revise(row, mode="云端推理", model_generated=True, category=category,
+                    topic=topic, draft=draft, alert_read=False,
+                    alert_ms=0 if category == "差评" else None)
 
     def load(self):
         if self.scope != "demo":
@@ -174,6 +179,8 @@ class Workbench:
 
     def edit(self, row, text):
         text = check_draft(text)
+        if self.scope == "demo" and not row.get("model_generated"):
+            raise Problem("请先生成模型回复，再编辑草稿。", 409)
         if text == row["draft"]:
             raise Problem("草稿没有变化。")
         self.revise(row, draft=text)
@@ -181,8 +188,8 @@ class Workbench:
     def correct(self, row, category):
         if category not in LABELS or category == row["category"]:
             raise Problem("请选择与当前分类不同的类别。")
-        topic, draft = self.review_draft(row, category)
-        self.revise(row, category=category, topic=topic, draft=draft, mode="人工校正",
+        topic = self.review_topic(row, category)
+        self.revise(row, category=category, topic=topic, mode="人工校正",
                     corrections=row["corrections"] + 1, alert_read=False,
                     alert_ms=0 if category == "差评" else None)
 
@@ -221,13 +228,15 @@ class Workbench:
                        "time": now(), "version": row["version"]}
 
     def restore(self, row):
-        if row["risk"] and self.scope != "demo":
-            topic, draft = self.review_draft(row, row["initial"])
-            return self.revise(row, category=row["initial"], topic=topic, draft=draft, mode="本地规则",
-                               alert_read=False, alert_ms=row["initial_alert_ms"])
-        self.revise(row, category=row["initial"], topic=row["initial_topic"],
-                    draft=row["initial_draft"], mode="本地规则",
-                    alert_read=False, alert_ms=row["initial_alert_ms"])
+        if self.scope == "demo" and row.get("model_generated") and row["initial_draft"]:
+            category = row["model_initial_category"]
+            return self.revise(row, category=category, topic=row["model_initial_topic"],
+                               draft=row["initial_draft"], mode="云端推理", alert_read=False,
+                               alert_ms=0 if category == "差评" else None)
+        if self.scope == "demo":
+            row.pop("model_generated", None)
+        self.revise(row, category=row["initial"], topic=self.review_topic(row, row["initial"]),
+                    draft="", mode="本地规则", alert_read=False, alert_ms=row["initial_alert_ms"])
 
     def stats(self):
         rows = list(self.rows.values())
@@ -240,7 +249,7 @@ class Workbench:
             "unverified": sum(r["risk"] and not r["verified"] for r in rows),
             "adjusted": sum(r["corrections"] > 0 for r in rows),
             "alert_max_ms": max((r["initial_alert_ms"] for r in rows if r["initial_alert_ms"] is not None), default=None),
-            "unique": len({row["initial_draft"] for row in rows}),
+            "unique": len({row["initial_draft"] for row in rows if row["initial_draft"]}),
         }
         if self.scope == "tenant":
             counts["handled"] = sum(r["handled"] for r in rows)
@@ -258,6 +267,7 @@ class Workbench:
             "negative_missed": sum(r["expected"] == "差评" and r["initial"] != "差评" for r in labeled),
             "false_alerts": sum(r["expected"] != "差评" and r["initial"] == "差评" for r in labeled),
             "cloud_count": len(cloud), "cloud_correct": sum(r["cloud_class"] == r["expected"] for r in cloud),
+            **({"model_draft_count": sum(bool(r["initial_draft"]) for r in labeled)} if self.scope == "demo" else {}),
             "batch_count": sum(bool(r["batch_class"]) for r in labeled),
             "batch_correct": sum(r["batch_class"] == r["expected"] for r in labeled),
         }
@@ -272,7 +282,7 @@ class Workbench:
                 "version", "quality", "confirmed_version", "sent", "cloud_class", "topic")
         if self.scope == "demo":
             keys += ("text", "initial_draft", "batch_class")
-        description = ("内置评价以首次预测对比预标答案。人工校正与云端复核另记。" if self.scope == "demo"
+        description = ("内置评价的规则分类用于对比预标答案。模型原稿为空即表示尚未生成；人工改稿不纳入报表。" if self.scope == "demo"
                        else "输入无预标答案，仅统计当前分布、审核与校正，不计算分类准确率。")
         return {"范围": "内置模拟评价" if self.scope == "demo" else "匿名演练 · 仅统计与状态",
                 "口径": description + "耗时仅计服务端首次提醒，单位毫秒。",
@@ -283,10 +293,10 @@ class Workbench:
             raise Problem("请先载入内置样例。")
         output = io.StringIO()
         writer = csv.writer(output)
-        writer.writerow(["模拟编号", "仅供测试的合成评价", "预标分类", "首次规则分类", "命中", "触发差评提醒", "事由", "初始草稿"])
+        writer.writerow(["模拟编号", "仅供测试的合成评价", "预标分类", "首次规则分类", "命中", "触发差评提醒", "事由", "模型初稿状态", "模型初稿"])
         for i, row in enumerate(self.rows.values(), 1):
             writer.writerow([f"SIM-{i:03}", row["text"], row["expected"], row["initial"],
                              "是" if row["initial"] == row["expected"] else "否",
                              "是" if row["initial_alert_ms"] is not None else "否",
-                             row["initial_topic"], row["initial_draft"]])
+                             row["initial_topic"], "已生成" if row["initial_draft"] else "未生成", row["initial_draft"]])
         return output.getvalue().encode("utf-8-sig")
