@@ -1,9 +1,10 @@
 // UI locale belongs to this browser. Server IDs, modes, prices and quantities never change.
-export let en=localStorage.getItem('taoxianju.language')==='en'
+export let en=false
+try { en=localStorage.getItem('taoxianju.language')==='en' } catch { /* Private browsing. */ }
 export function setLanguage(english){
   en=english
   document.documentElement.lang=en?'en':'zh-CN'
-  localStorage.setItem('taoxianju.language',en?'en':'zh')
+  try { localStorage.setItem('taoxianju.language',en?'en':'zh') } catch { /* Page-local selection. */ }
 }
 export const t=(zh,english)=>en?english:zh
 export const categories=['主食','小菜','饮品','汤品','甜品']

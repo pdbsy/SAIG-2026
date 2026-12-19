@@ -44,7 +44,10 @@ function codewords(url,capacity) {
 export function qrSvg(url) {
   const lan=/^https?:\/\/[\d.]+:\d+\/join\/[A-Za-z0-9_-]+$/.test(url)
   const hosted=/^https:\/\/[a-z0-9.-]+\/join\/[A-Za-z0-9_-]+$/.test(url)
-  if(!(lan||hosted)||url.length>134)
+  // The hosted ordering QR contains only the current site's root URL.
+  const shop=typeof document!=='undefined'&&document.body?.hasAttribute('data-hosted')&&
+    url===location.origin+'/'&&/^https?:\/\/[a-z0-9.-]+(?::[0-9]+)?\/$/.test(url)
+  if(!(lan||hosted||shop)||url.length>134)
     throw new Error('手机链接格式无效，请重新开启。')
   const n=url.length>62?41:33
   const grid=Array.from({length:n},()=>Array(n).fill(null))

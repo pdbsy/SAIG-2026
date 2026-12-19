@@ -612,8 +612,8 @@ html[data-saig-tone="dark"]:root{
  --edge:var(--af-border-control,#909090);--red:var(--af-primary,#eee);
  --contrast:var(--af-on-primary,#202020);--chosen:var(--af-selected,#414141)
 }
-/* Keep the restaurant's original light palette when the OS resolves to light, too. */
-html[data-saig-tone="light"]{
+/* The offline sample retains its restaurant branding. Hosted shops use the shared paper. */
+html[data-saig-tone="light"]:where(:has(> body:not([data-hosted]))){
  --af-canvas:#fffaf0;--af-surface:#fffefa;--af-surface-subtle:#fff0e5;--af-surface-hover:#ffe2ce;
  --af-text:#33231c;--af-text-secondary:#79695e;--af-border:#e7ddcd;--af-border-control:#af9785;
  --af-primary:#bf3020;--af-primary-hover:#9d2014;--af-on-primary:#fff;
@@ -816,26 +816,27 @@ html[data-saig-tone] #memberView :is(.voucher.used,.voucher.expired){background:
 html[data-saig-tone] #memberView .directory tr+tr>*{border-color:var(--line)}
 html[data-saig-tone] .spend-points input{accent-color:var(--red)}
 
-/* The same grid, type and controls in both themes. */
-html[data-saig-tone="light"] .brand span,
-html[data-saig-tone="light"] nav a:is(:hover,[aria-current]),
-html[data-saig-tone="light"] .display-tools :is(#language,#large[aria-pressed=true]),
-html[data-saig-tone="light"] :is(#categories,#kitchenModes) button:is(:hover,[aria-pressed=true]),
-html[data-saig-tone="light"] #cart :is(h2 svg,.cart-link,.price),
-html[data-saig-tone="light"] #menu .price,
-html[data-saig-tone="light"] #pastTickets .price,
-html[data-saig-tone="light"] .switcher button[aria-pressed=true],
-html[data-saig-tone="light"] #memberView .loyal-tabs button[aria-pressed=true],
-html[data-saig-tone="light"] .controls button:not(.add),
-html[data-saig-tone="light"] #reply :is(.listen,.transcript b,.transcript svg,strong),
-html[data-saig-tone="light"] #voiceState button,
-html[data-saig-tone="light"] #bill :is(.review-mic,.receipt>strong,.qr-dialog h2),
-html[data-saig-tone="light"] :is(#chooseAssistant,.pick-dish button,.warn,em,.sold,.loyal-error,.blank .ico){color:var(--red)}
-html[data-saig-tone="light"] :is(#menu .dish-title small,.owner-columns .product-name .selling,.live){color:var(--green)}
-html[data-saig-tone="light"] .owner-columns .product-name .sold{color:var(--red)}
-html[data-saig-tone="light"] .poster{
- --inset:clamp(12px,2vw,28px);
- background:#c03922;color:var(--paper);padding:16px var(--inset) 6px;border-radius:12px
+/* Keep theme-independent grid and controls in hosted shops. */
+html[data-saig-tone="light"]:where(:has(> body:not([data-hosted]))) {
+  .brand span,
+  nav a:is(:hover,[aria-current]),
+  .display-tools :is(#language,#large[aria-pressed=true]),
+  :is(#categories,#kitchenModes) button:is(:hover,[aria-pressed=true]),
+  #cart :is(h2 svg,.cart-link,.price),
+  #menu .price,
+  #pastTickets .price,
+  .switcher button[aria-pressed=true],
+  #memberView .loyal-tabs button[aria-pressed=true],
+  .controls button:not(.add),
+  #reply :is(.listen,.transcript b,.transcript svg,strong),
+  #voiceState button,
+  #bill :is(.review-mic,.receipt>strong,.qr-dialog h2),
+  :is(#chooseAssistant,.pick-dish button,.warn,em,.sold,.loyal-error,.blank .ico){color:var(--red)}
+  :is(#menu .dish-title small,.owner-columns .product-name .selling,.live){color:var(--green)}
+  .owner-columns .product-name .sold{color:var(--red)}
+  .poster{
+  --inset:clamp(12px,2vw,28px);
+  background:#c03922;color:var(--paper);padding:16px var(--inset) 6px;border-radius:12px
 }
 html[data-saig-tone="light"] .poster::before{content:'';background:radial-gradient(#f57c45 1px,transparent 1px) 0 0/6px 6px}
 html[data-saig-tone="light"] .poster #provider{top:16px;left:var(--inset);color:#fff7e3}
@@ -879,6 +880,7 @@ html[data-saig-tone="light"] #memberView :is(#bulkForm .coupon-preview,.director
 html[data-saig-tone="light"] #memberView :is(#issueResult.loyal-error,.ledger-line .debit,.voucher .face-value,.notify-line button){color:var(--red)}
 html[data-saig-tone="light"] #memberView .voucher:is(.used,.expired) .face-value{color:var(--quiet)}
 html[data-saig-tone="light"] .spend-points input{accent-color:var(--jade)}
+}
 
 
 /* On the guest link the question stays within reach below the order bar. */
@@ -930,9 +932,11 @@ html[data-saig-tone].large .brand span{display:none}
  html[data-saig-tone] .ask{width:100%}
  html[data-saig-tone] .ask h1{width:66%;font-size:1.375rem;line-height:1.4;min-height:36px}
  html[data-saig-tone] .scene{height:68px;width:32%}
- html[data-saig-tone="light"] .poster{padding-block:10px 0}
- html[data-saig-tone="light"] .poster #provider{top:10px}
- html[data-saig-tone="light"] .poster .scene{top:4px;height:68px}
+ html[data-saig-tone="light"]:where(:has(> body:not([data-hosted]))) {
+   .poster{padding-block:10px 0}
+   .poster #provider{top:10px}
+   .poster .scene{top:4px;height:68px}
+ }
  html[data-saig-tone] .ask .quick{gap:0 14px;padding-top:4px}
  html[data-saig-tone] .member-door,html[data-saig-tone] .member-door.boss{margin-top:8px;padding:8px 2px;min-height:52px;gap:8px}
  html[data-saig-tone="light"] main .member-door{padding-inline:10px}
@@ -1006,4 +1010,75 @@ html[data-saig-tone].large .brand span{display:none}
  html[data-saig-tone] :is(#categories,#kitchenModes) button[aria-pressed=true],html[data-saig-tone] nav a[aria-current]{text-decoration:underline}
  html[data-saig-tone] :is(#menu article,.product,.member-door,.selection){border-bottom:1px solid CanvasText}
 }
+}
+
+@media screen {
+  body[data-hosted] nav { display:none!important }
+  html[data-saig-tone] body[data-hosted] .bar {
+    display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 10px;
+  }
+  html[data-saig-tone] body[data-hosted] .staff-tools {
+    display:flex; flex-wrap:wrap; gap:8px; flex-shrink:1;
+  }
+  html[data-saig-tone] body[data-hosted] .queue-stages {
+    display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:8px 0;
+  }
+  html[data-saig-tone] .queue-stages button {
+    min-height:44px; padding:6px 12px; border-radius:6px; color:var(--af-text-secondary);
+  }
+  html[data-saig-tone] .queue-stages button[aria-pressed=true] {
+    color:var(--af-on-primary); background:var(--af-primary); font-weight:700;
+  }
+  html[data-saig-tone] .queue-stages span { font-variant-numeric:tabular-nums }
+  html[data-saig-tone] .order-progress {
+    list-style:none; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px;
+    margin:14px 0; padding:0; font-size:.9rem; text-align:center;
+  }
+  html[data-saig-tone] .order-progress li {
+    border-top:2px solid var(--af-border); padding:8px 2px; color:var(--af-text-secondary);
+    overflow-wrap:anywhere;
+  }
+  html[data-saig-tone] .order-progress li[aria-current] {
+    border-color:var(--af-text); color:var(--af-text); font-weight:bold;
+  }
+  html[data-saig-tone] .order-progress small { display:block; font-variant-numeric:tabular-nums }
+  html[data-saig-tone] .ticket [data-transition] { width:100%; min-height:48px }
+  html[data-saig-tone] #queueNote { margin:10px 0 }
+  html[data-saig-tone] #shop-code { text-align:center; overflow-wrap:anywhere }
+  html[data-saig-tone] #shop-code svg { max-width:260px; width:100%; background:white; filter:none }
+  html[data-saig-tone] #shop-code p { margin:12px 0 }
+  html[data-saig-tone] .stock-conflict {
+    grid-column:1/-1; padding:12px; background:var(--af-surface-subtle); color:var(--af-text);
+    border-left:3px solid var(--af-text); overflow-wrap:anywhere;
+  }
+  html[data-saig-tone] .stock-conflict button { margin-top:6px; display:block }
+  html[data-saig-tone] body[data-hosted] :is(.product-name h3,.line b,.dish-title h3,#pastTickets h3) {
+    overflow-wrap:anywhere; min-width:0;
+  }
+  @media(max-width:400px) {
+    html[data-saig-tone] body[data-hosted] .brand { font-size:1.125rem }
+    html[data-saig-tone] body[data-hosted] .display-tools { margin-left:auto }
+    html[data-saig-tone] body[data-hosted] .queue-stages button { flex:1 0 44%; padding-inline:4px }
+    html[data-saig-tone] body[data-hosted] .past-header { position:static }
+    html[data-saig-tone] body[data-hosted] .receipt .buttons { flex-wrap:wrap }
+    html[data-saig-tone] body[data-hosted] .order-progress { gap:2px; font-size:.875rem }
+  }
+}
+@media print {
+  body[data-hosted] > :not(dialog[open]:has(#shop-code, .receipt)) { display:none !important }
+  body[data-hosted],body[data-hosted] dialog[open] {
+    color:#111; background:white; height:auto; width:auto; max-height:none; overflow:visible;
+    box-shadow:none; border:0; position:static; margin:0 auto; padding:0;
+  }
+  body[data-hosted] dialog::backdrop { background:transparent }
+  body[data-hosted] dialog :is(.buttons,button) { display:none!important }
+  body[data-hosted] #shop-code { text-align:center; overflow-wrap:anywhere }
+  body[data-hosted] #shop-code svg { display:block; width:75mm; height:75mm; margin:10mm auto; filter:none }
+  body[data-hosted] #shop-code :is(h2,p) { margin:5mm 0; color:black }
+  body[data-hosted] .receipt { text-align:center }
+  body[data-hosted] .receipt .order-progress { display:flex; gap:1em; list-style:none; justify-content:center }
+  body[data-hosted] .receipt .order-progress small { display:block }
+  body[data-hosted]:not(:has(dialog[open] .receipt,dialog[open] #shop-code))::before {
+    content:"请打开点单码或本人下单回执后打印。"
+  }
 }

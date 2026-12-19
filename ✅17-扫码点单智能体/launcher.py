@@ -19,6 +19,7 @@ NUMBER = "17"
 PAGES = [("顾客点单", "/"), ("店主后台", "/owner"), ("模拟后厨", "/kitchen")]
 REQUIRED = (
     'agent.py',
+    'hosted.py',
     'english.py',
     'launcher.py',
     'membership.py',
@@ -173,6 +174,8 @@ def main():
     if not 0 <= args.port <= 65535:
         raise SetupError("端口应在 0 到 65535 之间。")
     print("扫码点单智能体", platform.system(), "Python", platform.python_version())
+    if "SAIG_TENANT" in os.environ:
+        raise SetupError("独立启动器不接受托管身份，请使用独立的本机环境。")
     check_files()
     import sqlite3
     import tempfile

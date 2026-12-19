@@ -4,12 +4,15 @@ from http.cookies import SimpleCookie, CookieError
 from mobile import GuestListener, lan_addresses
 import json
 import mimetypes
+import os
 from pathlib import Path
 import re
+import secrets
 import shutil
+import sqlite3
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import agent
 import providers
@@ -22,6 +25,9 @@ STATIC = ROOT / 'static'
 DICTATION = ROOT / 'models' / 'web'
 DESKTOP_FILES = {'worker.js','vosk.js','zh.tar.gz','en.tar.gz'}
 VIEWS = ('/', '/owner', '/kitchen')
+HOSTED_ASSETS = {'app.js', 'advice.js', 'art.js', 'language.js', 'qr.js', 'style.css',
+                 'appearance.js', 'appearance.css', 'logo.svg', 'af-rule.svg', 'af-frame.svg',
+                 'af-crayon-hand.woff2'}
 LIMIT = 16 * 1024
 DIAGNOSTICS = {
     'validated': '模型回复已通过校验。',
@@ -42,16 +48,29 @@ class Shop(ThreadingHTTPServer):
 
     # A notification only invalidates the client's view. Reloading the DB
     # after each reconnect also covers missed events and process restarts.
-    def __init__(self, port, database, session=None):
-        self._session = session
+    def __init__(self, port, database, session=None, *, hosted_dir='/state'):
+        self.hosted = 'SAIG_TENANT' in os.environ
+        self._session = providers.bind({'assistant':'local'}) if self.hosted else session
         self._session_lock = threading.Lock()
         self._diagnostic = ''
         self.guest = None
         self.guest_lock = threading.Lock()
-        self.store = Store(database)
         self.condition = threading.Condition()
         self.revision = {'menu': 0, 'orders': 0, 'config': 0, 'members': 0}
-        super().__init__(('127.0.0.1', port), Handler)
+        self.active = True
+        if self.hosted:
+            from hosted import HostedStore
+            self.epoch = secrets.token_urlsafe(24)
+            self.daemon_threads = False
+            self.store = HostedStore(hosted_dir, self.notify)
+        else:
+            self.store = Store(database)
+        try:
+            super().__init__(('127.0.0.1', port), Handler)
+        except BaseException:
+            if self.hosted:
+                self.store.close()
+            raise
 
     def settings(self, guest):
         with self._session_lock:
@@ -118,6 +137,13 @@ class Shop(ThreadingHTTPServer):
             return dict(addresses=addresses, link=self.guest.link if self.guest else None)
 
     def server_close(self):
+        if self.hosted:
+            with self.condition:
+                self.active = False
+                self.condition.notify_all()
+            super().server_close()
+            self.store.close()
+            return
         with self._session_lock:
             self._session = None
         with self.guest_lock:
@@ -171,6 +197,11 @@ def ask(store, body, session=None):
 
 
 class Handler(BaseHTTPRequestHandler):
+    def setup(self):
+        super().setup()
+        if getattr(self.server, 'hosted', False):
+            self.connection.settimeout(10)
+
     def log_message(self, *args):
         # Do not store questions, tokens or requests.
         pass
@@ -205,7 +236,7 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 changed = [k for k, v in seen.items() if shop.revision[k] != v]
                 seen = shop.revision.copy()
-            if changed and isinstance(self.server,GuestListener):
+            if changed and (getattr(shop,'hosted',False) or isinstance(self.server,GuestListener)):
                 # Guest browsers never need staff activity names.
                 changed=['sync']
             msg = 'data: '+','.join(changed) if changed else ': keepalive'
@@ -252,6 +283,8 @@ class Handler(BaseHTTPRequestHandler):
         scheme = self.server.scheme if guest else 'http'
         if host not in hosts or (origin and origin != scheme+'://'+host):
             raise StoreError(403, '仅供本机同源访问。')
+        if getattr(shop,'hosted',False):
+            return self.hosted_route(shop, post)
         path = urlsplit(self.path).path
         jar = SimpleCookie()
         try:
@@ -375,6 +408,74 @@ class Handler(BaseHTTPRequestHandler):
                 return self.respond(result)
         raise StoreError(404, '未找到内容。')
 
+    def hosted_route(self, shop, post):
+        users = self.headers.get_all('X-Saig-User', [])
+        roles = self.headers.get_all('X-Saig-Role', [])
+        if (len(users) != 1 or len(roles) != 1 or roles[0] not in ('owner', 'kitchen', 'customer')
+                or len(self.headers.get_all('Host', [])) != 1
+                or self.headers.get_all('Origin', []) not in ([], ['http://' + self.headers['Host']])):
+            raise StoreError(403, '请登录本店授权账号。')
+        actor, role = users[0], roles[0]
+        prefix = 'guest_' if role == 'customer' else 'staff_'
+        if not re.fullmatch(prefix + r'[a-z0-9_]{1,40}', actor):
+            raise StoreError(403, '账号与角色不匹配。')
+        url = urlsplit(self.path)
+        path, db = url.path, shop.store
+        if post:
+            allowed = ((role == 'owner' and path in ('/api/menu/add', '/api/menu')) or
+                       (role == 'customer' and path in ('/api/ask', '/api/orders')) or
+                       (role == 'kitchen' and re.fullmatch(r'/api/orders/[0-9]{1,18}/(ack|complete)', path)))
+            if not allowed:
+                raise StoreError(403, '本店当前角色不提供该操作。')
+            if self.headers.get_all('X-Saig-Epoch', []) != [shop.epoch]:
+                return self.respond({'code':'stale_epoch','error':'店铺服务已重新启动，请刷新页面再操作。'}, 409)
+        if not post:
+            if path == '/' or (role in ('owner', 'kitchen') and path == '/' + role):
+                html = (STATIC / 'index.html').read_bytes()
+                html = html.replace(b'<body>', f'<body data-role="{role}" data-hosted data-epoch="{shop.epoch}">'.encode())
+                html = html.replace(b'<link rel="stylesheet" href="/static/members.css">', b'')
+                return self.respond(html, mime='text/html')
+            if path.startswith('/static/') and path[8:] in HOSTED_ASSETS:
+                file = STATIC / path[8:]
+                return self.respond(file.read_bytes(), mime=mimetypes.guess_type(file.name)[0] or 'application/octet-stream')
+            if path == '/api/config':
+                return self.respond({'hosted':True, 'role':role, 'epoch':shop.epoch, 'provider':'local', 'ready':True})
+            if path == '/api/events':
+                return self.events(shop)
+            if path == '/api/menu':
+                return self.respond(customer_menu(db.menu()))
+            if role == 'owner' and path == '/api/owner/menu':
+                return self.respond(db.menu())
+            if path == '/api/orders':
+                query = parse_qs(url.query, keep_blank_values=True)
+                scope = query.get('scope', ['all'])
+                if query.keys() - {'scope'} or len(scope) != 1:
+                    raise StoreError(400, '请只选择一个订单范围。')
+                return self.respond(db.orders(actor if role == 'customer' else None, scope[0]))
+            if match := re.fullmatch(r'/api/orders/([0-9]{1,18})', path):
+                order_id = int(match[1])
+                if role == 'customer':
+                    keys = self.headers.get_all('X-Order-Key', [])
+                    return self.respond(db.guest_order(order_id, keys[0] if len(keys)==1 else '', actor))
+                return self.respond(db.get(order_id))
+        elif role == 'owner' and path in ('/api/menu/add', '/api/menu'):
+            data = self.read_body()
+            result = db.add(data, actor=actor) if path.endswith('/add') else db.update(data, actor=actor)
+            return self.respond(result)
+        elif role == 'customer' and path == '/api/ask':
+            data = self.read_body()
+            if not db.menu():
+                raise StoreError(409, '店主尚未上架菜品。')
+            result = ask(db, data, shop._session)
+            return self.respond({k:result[k] for k in ANSWER_FIELDS if k in result})
+        elif role == 'customer' and path == '/api/orders':
+            return self.respond(db.place(self.read_body(), actor))
+        elif role == 'kitchen' and (match := re.fullmatch(r'/api/orders/([0-9]{1,18})/(ack|complete)', path)):
+            if self.read_body():
+                raise StoreError(400, '请按订单号操作，无需额外字段。')
+            return self.respond(db.transition(int(match[1]), match[2], actor))
+        raise StoreError(403, '本店当前角色不提供该操作。')
+
     def do_GET(self):
         try:
             self.route(self.command == 'POST')
@@ -382,12 +483,16 @@ class Handler(BaseHTTPRequestHandler):
             self.respond({'error':str(err)}, err.status)
         except (BrokenPipeError, ConnectionResetError):
             pass
+        except (sqlite3.Error, OSError, RuntimeError):
+            self.respond({'error':'店铺服务暂不可用，请刷新核对后再试。'}, 503)
+        except (ValueError, OverflowError, RecursionError):
+            self.respond({'error':'请求内容无效，请核对后重试。'}, 400)
 
     do_POST = do_GET
 
 
-def make_server(port, database, session=None):
-    return Shop(port, database, session)
+def make_server(port, database, session=None, *, hosted_dir='/state'):
+    return Shop(port, database, session, hosted_dir=hosted_dir)
 
 
 if __name__ == '__main__':

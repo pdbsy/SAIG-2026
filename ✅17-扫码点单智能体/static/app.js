@@ -1,13 +1,21 @@
 import {en,setLanguage,t,categories,label,dishName,englishIntro,countLabel,message,answerText} from './language.js'
 import {banner,dish} from './art.js'
 import {qrSvg} from './qr.js'
-import {membership,savings} from './members.js'
 import {intro,detail,advice} from './advice.js'
-import {readAloud,stopReading,dictate,cancelVoice,mountVoice,touchTurn,voiceHint} from './speech.js'
-import {voiceAction,orderRequest} from './voice-actions.js'
+
+const hosted=document.body.hasAttribute('data-hosted')
+const role=document.body.dataset.role
+const epoch=document.body.dataset.epoch
+const hostedRoutes={customer:'/',owner:'/owner',kitchen:'/kitchen'}
+if(hosted && !Object.hasOwn(hostedRoutes,role))throw Error('未识别门店身份')
+// 托管版不加载本机会员、听写或系统语音模块。
+const {membership,savings}=hosted?{savings:()=>''}:await import('./members.js')
+const {readAloud,stopReading,dictate,cancelVoice,mountVoice,touchTurn,voiceHint}=hosted?
+  {stopReading(){},cancelVoice(){},mountVoice(){},touchTurn:run=>run()}:await import('./speech.js')
+const {voiceAction,orderRequest}=hosted?{}:await import('./voice-actions.js')
 
 const $ = sel => document.querySelector(sel)
-const route = location.pathname
+const route = hosted?hostedRoutes[role]:location.pathname
 const phone = document.body.classList.contains('phone')
 const main = $('#main')
 const bill = $('#bill')
@@ -36,6 +44,10 @@ const ticket = id => 'A'+String(id).padStart(3,'0')
 const clock = ms => new Date(ms).toLocaleTimeString('zh-CN',{hour12:false})
 const pictures = Object.fromEntries(['noodle','soy','egg','tomato'].map(id=>[id,dish(id)]))
 const desc = {noodle:'鱼籽、炸酱、黄瓜丝',soy:'温热豆浆，细腻微甜',egg:'酱香卤蛋，整颗入味',tomato:'番茄酸甜，鸡蛋鲜嫩'}
+if(hosted){
+  $('nav')?.remove()
+  $('#memberView')?.remove()
+}
 const nav = [...document.querySelectorAll('nav a')]
 function header(){
   $('#language').textContent=t('English','中文')
@@ -45,6 +57,11 @@ function header(){
   $('#large').innerHTML=`<span aria-hidden="true">A<sup>+</sup></span>${t('大字模式','Large text')}`
   $('#large').title=t('大字模式','Large text')
   document.title=t('陶仙居 · 鱼籽炸酱面','Taoxianju · Noodles')
+  if(hosted){
+    $('.brand').textContent=t('门店点单','Ordering')
+    document.title=t('门店点单','Ordering')
+    $('footer').textContent=t('由门店接单与备餐 · 本页不收款','Prepared by the shop · No online payment')
+  }
   $('nav')?.setAttribute('aria-label',t('切换演示页面','Switch view'))
   nav.forEach((a,i)=>{
     if(a.pathname===route)a.setAttribute('aria-current','page')
@@ -57,9 +74,9 @@ header()
 function large(on) {
   document.documentElement.classList.toggle('large',on)
   $('#large').setAttribute('aria-pressed',String(on))
-  localStorage.setItem('large',on?'1':'0')
+  try { localStorage.setItem('large',on?'1':'0') } catch { /* 当前页面仍可切换字号。 */ }
 }
-large(localStorage.getItem('large')==='1')
+try { large(localStorage.getItem('large')==='1') } catch { large(false) }
 $('#large').onclick = ()=>large(!document.documentElement.classList.contains('large'))
 let toastTimer
 function toast(text) {
@@ -69,27 +86,53 @@ function toast(text) {
   toastTimer=setTimeout(()=>$('#toast').hidden=true,3500)
 }
 
+let stale=false
+function staleView(){
+  stale=true
+  if($('#stale-view'))return
+  const notice=document.createElement('dialog')
+  notice.id='stale-view'
+  notice.setAttribute('aria-labelledby','stale-title')
+  notice.innerHTML=`<h2 id="stale-title">${t('店铺服务已更新','Shop service changed')}</h2>
+    <p>${t('请刷新后先核对已有订单，再决定是否重新提交。未保存的修改不会保留。','Refresh and check your orders before submitting again. Unsaved edits will not be retained.')}</p>
+    <button class="primary">${t('刷新并重新核对','Refresh and check')}</button>`
+  notice.oncancel=e=>e.preventDefault()
+  notice.querySelector('button').onclick=()=>location.reload()
+  document.body.append(notice)
+  notice.showModal()
+}
 async function api(path,body,headers={}) {
+  if(stale)throw new Error(t('请刷新页面。','Please refresh.'))
   const stop=new AbortController()
   const timer=setTimeout(()=>stop.abort(),['/ask','/menu/add'].includes(path)?8500:6500)
   try {
     const opts=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{headers}
+    if(hosted&&body)opts.headers['X-Saig-Epoch']=epoch
     const res=await fetch('/api'+path,{...opts,signal:stop.signal})
     const data=await res.json()
+    if(hosted&&data.code==='stale_epoch')staleView()
     if(!res.ok) throw Object.assign(new Error(message(data.error)),{status:res.status})
     return data
   } catch(e) {
     if(e.status) throw e
-    throw new Error(t('连接中断，请检查演示服务后重试。','Connection lost. Check the shop server and try again.'))
+    throw new Error(t('连接中断，请检查门店服务后重试。','Connection lost. Check the shop server and try again.'))
   } finally {clearTimeout(timer)}
 }
 
 let menu=[], cart={}, mode='堂食', notice='', draft=null, previous=[], suggestion=0
 let pending=null, sending=false, receipt=null, receiptKey='', reviewChanged=false
+// 已确认但结果未知的订单仅在当前托管页面重试。刷新后从本人订单核对。
+let inFlight=null
+const savedSubmission=()=>hosted?inFlight:sessionStorage.getItem('confirmed')
+function saveSubmission(value){
+  if(hosted)inFlight=value
+  else if(value)sessionStorage.setItem('confirmed',JSON.stringify(value))
+  else sessionStorage.removeItem('confirmed')
+}
 const chosen = ()=>menu.filter(i=>cart[i.id]).map(i=>({...i,qty:cart[i.id]}))
 const invalid = i => unavailable(i) || i.qty>maxQuantity
 
-const loyalty=route==='/kitchen'?null:membership({api,owner:route==='/owner',toast,newKey,
+const loyalty=hosted||route==='/kitchen'?null:membership({api,owner:route==='/owner',toast,newKey,
   menu:()=>menu,picture:id=>pictures[id]||'',
   ensureDish:id=>{if(!cart[id])pageAction({action:'plus',id})},
   leaveMenu:()=>{cancelVoice();stopReading();$('#toast').hidden=true}})
@@ -100,20 +143,20 @@ function customer() {
   const opts={signal:customerEvents.signal}
   main.innerHTML=`
     <section class="poster">
-      <small id="provider">${t('点单演示','Demo')}</small>
+      <small id="provider">${hosted?t('店内点单','Menu'):t('点单演示','Demo')}</small>
       <div class="scene">${banner()}</div>
       <div class="ask">
         <h1>${t('今天想吃点什么<span>？</span>','What sounds good?')}</h1>
         <form id="ask">
           <span class="face">${ico('smile')}</span>
           <input id="question" aria-label="${t('问小陶','Ask Tao')}" placeholder="${t('问小陶，想吃点什么？','Ask Tao about the menu')}" enterkeyhint="send" maxlength="160" autocomplete="off" required>
-          <button id="speak" type="button" aria-label="${t('语音输入','Voice order')}" title="${voiceHint()}" aria-pressed="false">${ico('mic')}</button>
+          ${hosted?'':`<button id="speak" type="button" aria-label="${t('语音输入','Voice order')}" title="${voiceHint()}" aria-pressed="false">${ico('mic')}</button>`}
           <button aria-label="${t('发送','Send')}" type="submit">${ico('arrow')}</button>
         </form>
         <div class="quick">${t(['20元怎么搭配？','想吃酸甜的','推荐一道菜'],['¥20 combo','Sweet and sour','Pick a dish']).map(q=>`<button data-action="ask">${q}</button>`).join('')}</div>
       </div>
     </section>
-    ${loyalty.link()}
+    ${loyalty?.link()||''}
     <div id="voiceState" role="status" hidden></div>
     <section id="reply" aria-live="polite" hidden></section>
     <div class="columns">
@@ -125,7 +168,7 @@ function customer() {
       <aside id="cart" tabindex="-1" aria-label="${t('我的餐单','Your order')}"></aside>
     </div>`
   const field=$('#question')
-  $('#speak').onclick=startVoice
+  if(!hosted)$('#speak').onclick=startVoice
   field.addEventListener('focus',cancelVoice,opts)
   field.addEventListener('input',e=>{
     // Some keyboards identify dictation even when opened directly in the
@@ -139,7 +182,7 @@ function customer() {
     field.blur()
     // A keyboard dictation fallback only gets text. It has no microphone
     // access and can never supply the separate live order confirmation.
-    if(field.dataset.dictation==='keyboard'){
+    if(!hosted&&field.dataset.dictation==='keyboard'){
       delete field.dataset.dictation
       const command=voiceAction(text,menu)
       if(command?.action==='submit'){
@@ -367,7 +410,7 @@ async function runSpeech(command,signal,turn,partial){
   if(action==='stop'||action==='finish'||action==='checkout')return finishVoice(action)
   if(action==='help')return t('说「结束语音」可以退出','Say “Stop listening” to exit')
   if(bill.open){
-    if(sessionStorage.getItem('confirmed'))return cancelVoice()
+    if(savedSubmission())return cancelVoice()
     if(action==='back'||command?.generic){bill.close();mountVoice();return}
     if(bill.classList.contains('past-dialog')){
       if(action==='more'&&!$('#olderTickets').hidden)$('#olderTickets').click()
@@ -468,7 +511,7 @@ function showAnswer(result){
     <strong>${price(i.price)}<small> × ${i.qty}</small></strong></button>`).join('')
   reply.innerHTML=`<div class="response"><div class="reply-title">
       <strong>${t('小陶','Tao')}</strong><small>${source}</small>
-      <button class="listen" data-action="listen">${t('听介绍','Listen')}</button>
+      ${hosted?'':`<button class="listen" data-action="listen">${t('听介绍','Listen')}</button>`}
       <button class="close" data-action="dismiss" aria-label="${t('关闭回复','Close reply')}">${ico('close')}</button></div>
       ${choices}<p></p>
       ${result.choices?.length?`<div class="pick-dish">${result.choices.map(line=>`<button data-action="detail" data-id="${line.id}">${dishName(menu.find(i=>i.id===line.id))}</button>`).join('')}</div>`:''}
@@ -670,11 +713,24 @@ function savedReceipts() {
   } catch { /* In-memory fallback for private browsers. */ }
   return [...proofs.keys()].sort((a,b)=>b-a)
 }
+function stageName(status){
+  return ({pending:t('待接单','Awaiting kitchen'),accepted:t('备餐中','Preparing'),
+           completed:t('已完成','Ready')})[status]||t('待核对','Check status')
+}
+function progress(order){
+  const steps=['pending','accepted','completed']
+  const times=[order.createdAt,order.receivedAt,order.completedAt]
+  return `<ol class="order-progress">${steps.map((status,i)=>
+    `<li ${status===order.status?'aria-current="step"':''}>${stageName(status)}
+      <small>${times[i]?clock(times[i]):'—'}</small></li>`).join('')}</ol>`
+}
 function pastTicket(order){
   const date=new Date(order.createdAt).toLocaleDateString(t('zh-CN','en-US'))
+  const status=hosted?stageName(order.status):order.receivedAt?t('后厨已收单','Received by kitchen'):t('等待后厨收单','Waiting for kitchen')
   return `<div class="past-head"><h3>${ticket(order.id)} <span>${label(order.mode)}</span></h3>
-    <strong class="${order.receivedAt?'taken':'waiting'}">${order.receivedAt?t('后厨已收单','Received by kitchen'):t('等待后厨收单','Waiting for kitchen')}</strong></div>
+    <strong class="${order.receivedAt?'taken':'waiting'}">${status}</strong></div>
     <p>${date}　${clock(order.createdAt)} ${t('下单','placed')}</p>
+    ${hosted?progress(order):''}
     <div class="selection">${lines(order.items)}</div>${savings(order)}
     <div class="sum"><span>${countLabel(order.items.reduce((n,i)=>n+i.qty,0))}</span>
       <b>${t('合计','Total')} <span class="price">${price(order.total)}</span></b></div>`
@@ -696,9 +752,38 @@ async function loadTicket(card,id) {
     if(e.status===404)delete card.dataset.pending
   }
 }
+async function hostedHistory(){
+  const target=$('#pastTickets')
+  if(!bill.open||!target)return
+  const key=target.latest=Symbol()
+  try{
+    const orders=await api('/orders')
+    if(!target.isConnected||target.latest!==key)return
+    const signature=JSON.stringify(orders.map(o=>[o.id,o.status]))
+    if(target.signature===signature)return
+    target.signature=signature
+    target.innerHTML=orders.map(o=>`<article id="history-${o.id}">${pastTicket(o)}</article>`).join('')||
+      `<p>${t('还没有已提交的订单','No orders yet')}</p>`
+  }catch(err){
+    if(!target.isConnected||target.latest!==key)return
+    target.signature=null
+    target.textContent=err.message
+  }
+}
 function openHistory(){
   if(bill.open||sending)return
   stopReading()
+  if(hosted){
+    bill.innerHTML=`<div class="past-header"><div><h2 id="billTitle">${t('我的订单','My orders')}</h2>
+      <small>${t('仅本人订单 · 在制和最近 100 条已完成','Your active orders and last 100 completed orders')}</small></div>
+      <button class="secondary" data-action="back">${t('返回点单','Back to menu')}</button></div>
+      <button class="secondary" data-action="refresh-history">${t('刷新进度','Refresh')}</button>
+      <section id="pastTickets" aria-live="polite">${t('正在核对订单…','Loading orders…')}</section>`
+    bill.classList.add('past-dialog')
+    bill.showModal()
+    bill.scrollTop=0
+    return hostedHistory()
+  }
   const member=loyalty.member()
   const memberOrders=loyalty.orders()
   const ids=member?memberOrders.map(o=>o.id):savedReceipts()
@@ -741,21 +826,21 @@ function review() {
   $('#toast').hidden=true
   reviewChanged=false
   pending={key:newKey(),mode,items:items.map(({id,qty,version})=>({id,qty,version}))}
-  loyalty.prepare(pending,total(items))
+  loyalty?.prepare(pending,total(items))
   drawReview()
   bill.showModal()
   mountVoice()
 }
 function drawReview() {
   const items=chosen()
-  const info=loyalty.review(pending,total(items))
+  const info=loyalty?.review(pending,total(items))||{html:'',total:total(items)}
   bill.innerHTML=`<h2 id="billTitle">${t('确认餐单','Review order')}</h2>${switcher()}
     <div class="selection">${lines(items,true)}</div>
     ${info.html}
     <div class="sum">${pending.memberId?t('实付','Due'):t('合计','Total')} <b class="price">${price(info.total)}</b></div>
     <p class="warn" role="alert">${reviewChanged?t('菜单已更新，请返回修改后重新确认。','The menu changed. Go back and review the new details.'):''}</p>
-    <p class="note">${t('模拟订单，无需支付。确认后自动发送到模拟后厨。','Demo only. Confirm to send to the simulated kitchen. No payment required.')}</p>
-    <button class="review-mic" type="button" ${reviewChanged?'hidden':''}>${ico('mic')} ${t('用语音确认','Use voice controls')}</button>
+    <p class="note">${hosted?t('确认后提交给门店，等待后厨接单。本页不收款。','Confirm to submit this order to the kitchen. No online payment.'):t('模拟订单，无需支付。确认后自动发送到模拟后厨。','Demo only. Confirm to send to the simulated kitchen. No payment required.')}</p>
+    ${hosted?'':`<button class="review-mic" type="button" ${reviewChanged?'hidden':''}>${ico('mic')} ${t('用语音确认','Use voice controls')}</button>`}
     <div class="buttons"><button data-action="back">${t('返回修改','Edit order')}</button>
       <button class="primary" data-action="submit" ${reviewChanged?'disabled':''}>${t('确认下单','Place order')}</button></div>`
   const chooser=bill.querySelector('#chooseCoupon')
@@ -777,11 +862,24 @@ function drawReview() {
       bill.querySelector('#spendPoints')?.focus({preventScroll:true})
     }
   }
-  bill.querySelector('.review-mic').onclick=startVoice
+  if(!hosted)bill.querySelector('.review-mic').onclick=startVoice
   mountVoice()
 }
 function showReceipt() {
   const order=receipt
+  if(hosted){
+    const active=document.activeElement.dataset.action
+    bill.innerHTML=`<div class="receipt">
+      <h2 id="billTitle" aria-live="polite">${stageName(order.status)}</h2>
+      <p>${label(order.mode)} · ${t('取餐号','Order number')}</p><strong>${ticket(order.id)}</strong>
+      ${progress(order)}
+      <div class="selection">${lines(order.items)}</div>
+      <div class="sum">${t('合计','Total')} <b class="price">${price(order.total)}</b></div>
+      <div class="buttons">${order.completedAt?'':`<button data-action="refresh-receipt">${t('刷新进度','Refresh')}</button>`}
+      <button class="primary" data-action="back">${t('返回菜单','Back to menu')}</button></div></div>`
+    if(active)bill.querySelector('[data-action="'+active+'"]')?.focus({preventScroll:true})
+    return
+  }
   const accepted=!!order.receivedAt
   bill.innerHTML=`<div class="receipt">
     <div class="mark">${ico(accepted?'tick':'chef')}</div>
@@ -794,9 +892,9 @@ function showReceipt() {
 }
 async function checkReceipt() {
   const current=receipt
-  if(!current || current.receivedAt)return
+  if(!current || (hosted?current.completedAt:current.receivedAt))return
   const updated=await api('/orders/'+current.id,null,{'X-Order-Key':receiptKey})
-  if(current===receipt && updated.receivedAt) {
+  if(current===receipt && (hosted?updated.status!==current.status:updated.receivedAt)) {
     receipt=updated
     showReceipt()
   }
@@ -805,14 +903,14 @@ async function submit() {
   if(sending || !pending || reviewChanged)return
   sending=true
   // Keep precisely the confirmed payload if the response gets lost.
-  sessionStorage.setItem('confirmed',JSON.stringify(pending))
+  saveSubmission(pending)
   bill.innerHTML=`<h2 id="billTitle">${t('正在提交餐单…','Sending order…')}</h2>`
   try {
     receiptKey=pending.key
     receipt=await api('/orders',pending)
-    if(!pending.memberId)rememberReceipt(receipt.id,receiptKey)
-    loyalty.reset()
-    sessionStorage.removeItem('confirmed')
+    if(!hosted&&!pending.memberId)rememberReceipt(receipt.id,receiptKey)
+    loyalty?.reset()
+    saveSubmission(null)
     pending=null
     cart={};lastVoiceEdit=null;notice='';previous=[]
     dismiss()
@@ -821,7 +919,7 @@ async function submit() {
     refresh('sync')
   } catch(e) {
     if(e.status && e.status<500) {
-      sessionStorage.removeItem('confirmed')
+      saveSubmission(null)
       reviewChanged=true
       drawReview()
       bill.querySelector('.warn').textContent=e.message+t('，请返回修改。',' Please edit your order.')
@@ -833,7 +931,7 @@ function retry() {
   bill.innerHTML=`<h2 id="billTitle">${t('确认订单状态','Check order status')}</h2><p>${t('上次提交尚未收到结果，请用同一个订单号重试，不会重复扣库存。','No confirmation yet. Retry with the same order ID to avoid a duplicate.')}</p><button class="primary" data-action="submit">${t('查询或重试','Check or retry')}</button>`
   if(!bill.open) bill.showModal()
 }
-bill.oncancel=e=>{cancelVoice();if(sending || sessionStorage.getItem('confirmed') || $('#newDish[aria-busy=true]'))e.preventDefault()}
+bill.oncancel=e=>{cancelVoice();if(sending || savedSubmission() || $('#newDish[aria-busy=true]'))e.preventDefault()}
 bill.onclose=()=>{
   if(bill.open)return
   mountVoice()
@@ -846,6 +944,11 @@ bill.onclose=()=>{
 
 
 function showConfig(c) {
+  if(hosted){
+    if(c.role!==role||!c.hosted||c.epoch!==epoch)return staleView()
+    if($('#provider'))$('#provider').textContent=t('店内菜单 · 本地规则','Menu · Local rules')
+    return
+  }
   lastConfig=c
   if(route==='/'){
     $('#provider').textContent=c.provider==='cloud'?(c.ready?t('大模型识别 · 仅用虚构信息','AI · Demo data only'):t('云端未配置 · 本地识别','Cloud unavailable · Local')):t('本地识别 · 演示','Offline demo')
@@ -855,8 +958,131 @@ function showConfig(c) {
   $('#importAssistant').hidden=c.provider==='cloud'||!!c.diagnostic
 }
 
+let stage='active',orderList=[]
+const stageMatches=(order,key)=>key==='active'?order.status!=='completed':order.status===key
+function orderFilters(){
+  return `<div class="queue-stages" role="group" aria-label="${t('按进度筛选','Order status')}">
+    ${['active','pending','accepted','completed'].map(key=>
+      `<button data-stage="${key}" aria-pressed="${stage===key}">${key==='active'?t('进行中','Active'):stageName(key)} <span>0</span></button>`).join('')}
+    </div><div id="kitchenModes" role="group" aria-label="${t('按用餐方式筛选','Filter by service')}">
+      ${['全部','堂食','打包'].map(v=>`<button data-filter="${v}" aria-pressed="${kitchenMode===v}">${label(v)} <span>0</span></button>`).join('')}
+    </div><p id="queueNote" class="note"></p><section id="orders" aria-live="polite"></section>`
+}
+function shopCode(){
+  const url=location.origin+'/'
+  let qr=''
+  try{qr=qrSvg(url)}catch{/* Longer domains can use the displayed address. */}
+  bill.innerHTML=`<div id="shop-code">
+    <h2 id="billTitle">${t('扫码点单','Scan to order')}</h2>
+    ${qr||`<p>${t('地址过长，请使用下方网址。','Address too long for the QR. Use this URL.')}</p>`}
+    <p>${url}</p>
+    <p class="note">${t('请使用本店顾客账号登录。二维码不包含账号和密码。','Use your customer account. The code contains only the shop URL.')}</p>
+    <div class="buttons"><button data-action="back">${t('关闭','Close')}</button>
+    <button id="print-code" class="primary">${t('打印','Print')}</button></div></div>`
+  bill.showModal()
+  $('#print-code').onclick=()=>window.print()
+}
+function hostedStaff(owner){
+  const title=owner?t('店主后台','Owner'):t('后厨订单','Kitchen orders')
+  document.title=title
+  main.innerHTML=`<div class="staff-title"><div><h1>${title}</h1>
+    <p>${owner?t('管理菜品和库存，查看订单进度。','Manage dishes, stock and order status.'):
+      t('核对取餐号后接单，备好餐品再标记完成。','Check each ticket before accepting it. Mark ready after preparation.')}</p></div>
+    <div class="staff-tools"><span class="live" role="status">${t('连接中','Connecting')}</span>
+    <button class="secondary" id="refresh-orders">${t('刷新订单','Refresh')}</button>
+    ${owner?`<button id="show-code" class="secondary">${t('点单码','Order QR')}</button>`:''}</div></div>
+    ${owner?`<div class="owner-columns"><div><div class="menu-editor"><h2>${t('菜品与库存','Menu and stock')}</h2>
+      <button id="addDish" class="primary">${ico('plus')}${t('添加菜品','Add dish')}</button></div>
+      <section id="products"></section></div>
+      <div><h2>${t('订单进度','Order status')}</h2>${orderFilters()}</div></div>`:orderFilters()}`
+  if(owner){
+    $('#show-code').onclick=shopCode
+    $('#addDish').onclick=addDish
+  }
+  $('#refresh-orders').onclick=()=>refresh('orders')
+  $('.queue-stages').onclick=e=>{
+    const tab=e.target.closest('[data-stage]')
+    if(tab){stage=tab.dataset.stage;drawQueue()}
+  }
+  $('#kitchenModes').onclick=e=>{
+    const tab=e.target.closest('[data-filter]')
+    if(tab){kitchenMode=tab.dataset.filter;drawQueue()}
+  }
+  $('#orders').onclick=e=>{
+    const button=e.target.closest('[data-transition]')
+    if(button)transition(button)
+  }
+}
+
+const changing=new Set()
+function drawQueue(){
+  const sameMode=o=>kitchenMode==='全部'||o.mode===kitchenMode
+  const atStage=orderList.filter(o=>stageMatches(o,stage))
+  for(const button of document.querySelectorAll('[data-stage]')){
+    const key=button.dataset.stage
+    button.setAttribute('aria-pressed',String(key===stage))
+    button.querySelector('span').textContent=orderList.filter(o=>sameMode(o)&&stageMatches(o,key)).length
+  }
+  for(const button of document.querySelectorAll('[data-filter]')){
+    const key=button.dataset.filter
+    button.setAttribute('aria-pressed',String(key===kitchenMode))
+    button.querySelector('span').textContent=atStage.filter(o=>key==='全部'||o.mode===key).length
+  }
+  const visible=atStage.filter(sameMode).sort((a,b)=>stage==='completed'?b.completedAt-a.completedAt:a.createdAt-b.createdAt)
+  $('#queueNote').textContent=stage==='completed'?t('最近 100 条完成记录','Last 100 completed orders'):
+    t('先显示下单较早的订单','Oldest orders first')
+  const actions=role==='kitchen'
+  const markup=visible.map(o=>`<article class="ticket" data-order-id="${o.id}" data-order-mode="${o.mode}">
+    <div class="section-title"><h2>${ticket(o.id)}</h2><strong>${label(o.mode)}</strong></div>
+    <div class="selection">${lines(o.items)}</div>
+    <div class="sum">${t('合计','Total')}<b>${price(o.total)}</b></div>
+    ${progress(o)}
+    ${actions&&o.status!=='completed'?`<button class="primary" data-transition="${o.status==='pending'?'ack':'complete'}"
+      data-id="${o.id}" ${changing.has(o.id)?'disabled':''}>
+      ${o.status==='pending'?t('接单','Accept'):t('标记完成','Mark ready')} · ${ticket(o.id)}</button>`:''}
+    </article>`).join('')||`<p class="blank">${t('当前筛选下暂无订单','No matching orders')}</p>`
+  const list=$('#orders')
+  if(list.lastMarkup!==markup){
+    const focus=document.activeElement.dataset.id, wasFocused=list.contains(document.activeElement)
+    list.innerHTML=markup
+    list.lastMarkup=markup
+    if(wasFocused)(list.querySelector('[data-id="'+focus+'"]')||$('.queue-stages [aria-pressed="true"]')).focus({preventScroll:true})
+  }
+}
+async function transition(button){
+  const id=Number(button.dataset.id), action=button.dataset.transition
+  if(role!=='kitchen'||changing.has(id))return
+  if(action==='complete'){
+    const order=orderList.find(o=>o.id===id&&o.status==='accepted')
+    if(!order||bill.open)return
+    bill.innerHTML=`<h2 id="billTitle">${ticket(id)} · ${label(order.mode)}</h2>
+      <div class="selection">${lines(order.items)}</div>
+      <p>${t('已备齐以上餐品？顾客将看到订单已完成。','All items ready? The customer will see this order as ready.')}</p>
+      <div class="buttons"><button data-action="back">${t('取消','Cancel')}</button>
+      <button class="primary" id="mark-ready">${t('确认完成','Confirm ready')}</button></div>`
+    bill.showModal()
+    const accepted=await new Promise(resolve=>{
+      bill.addEventListener('close',()=>resolve(false),{once:true})
+      $('#mark-ready').onclick=()=>{resolve(true);bill.close()}
+    })
+    if(!accepted)return
+  }
+  changing.add(id)
+  button.disabled=true
+  try{
+    await api('/orders/'+id+'/'+action,{})
+    toast(ticket(id)+' · '+stageName(action==='ack'?'accepted':'completed'))
+  }catch(err){toast(err.message)}
+  finally{
+    changing.delete(id)
+    if(button.isConnected)button.disabled=false
+    refresh('orders')
+  }
+}
+
 function staffPage() {
   const owner=route==='/owner'
+  if(hosted)return hostedStaff(owner)
   const title=owner?t('店主后台','Owner'):t('模拟后厨','Demo kitchen')
   document.title=title+t(' · 陶仙居',' · Taoxianju')
   main.innerHTML=`<div class="staff-title">
@@ -919,10 +1145,32 @@ function staffPage() {
 function products(changes) {
   for(const i of changes) {
     const old=$('#product-'+i.id)
+    if(hosted&&old?.dataset.dirty){
+      old.querySelector('.stock-conflict')?.remove()
+      const warning=document.createElement('div')
+      warning.className='stock-conflict'
+      warning.setAttribute('role','alert')
+      warning.textContent=t('库存或价格已更新。当前在店库存 '+i.stock+' 份，单价 '+price(i.price)+'。请先核对，避免覆盖他人修改。',
+        'Menu changed. Current stock '+i.stock+', price '+price(i.price)+'. Check before editing again.')
+      const reset=document.createElement('button')
+      reset.type='button'
+      reset.className='secondary'
+      reset.textContent=t('放弃修改并载入最新','Discard edits and reload')
+      reset.onclick=()=>{
+        delete old.dataset.dirty
+        products([i])
+        document.getElementById(old.id).elements.price.focus()
+      }
+      warning.append(reset)
+      old.append(warning)
+      old.querySelectorAll('button:not(.stock-conflict button)').forEach(b=>b.disabled=true)
+      continue
+    }
     if(old?.dataset.dirty)toast(dishName(i)+t('库存或价格已更新，请重新编辑。',' changed. Please edit again.'))
     const form=document.createElement('form')
     form.id='product-'+i.id
     form.className='product'
+    form.autocomplete='off'
     form.innerHTML=`<div class="product-name"><div class="mini">${pictures[i.id]}</div>
       <div><h3>${dishName(i)}</h3><span class="${unavailable(i)?'sold':'selling'}">${unavailable(i)?t('已售罄','Sold out'):t('在售','Available')} · ${t('剩余 '+i.stock+' 份',i.stock+' left')}</span></div></div>
       <label>${t('单价（元）','Price (¥)')}<input aria-label="${dishName(i)}${t('单价',' price')}" required type="number" min=".01" max="9999.99" step=".01" name="price" value="${(i.price/100).toFixed(2)}"></label>
@@ -951,17 +1199,27 @@ function products(changes) {
     form.elements.toggle.onclick=()=>{if(form.reportValidity())save(true)}
     form.onsubmit=e=>{e.preventDefault();save(false)}
     async function save(toggle){
-      if(form.dataset.saving)return
+      if(form.dataset.saving||form.querySelector('.stock-conflict'))return
       form.dataset.saving='1'
       const payload={id:i.id,category:form.elements.category.value,price:Math.round(Number(form.elements.price.value)*100),
         stock:Number(form.elements.stock.value),soldOut:toggle?!i.soldOut:i.soldOut,version:i.version}
       delete form.dataset.dirty
+      if(hosted)for(const field of form.elements)field.disabled=true
       try {
         const data=await api('/menu',payload)
         syncMenu(data)
         toast(dishName(i)+t('已更新',' updated'))
-      } catch(err) {toast(err.message);refresh('menu')}
-      finally {delete form.dataset.saving}
+      } catch(err) {
+        form.dataset.dirty='1'
+        toast(err.message)
+        refresh('menu')
+      } finally {
+        delete form.dataset.saving
+        if(hosted&&form.isConnected){
+          for(const field of form.elements)field.disabled=false
+          if(!i.stock&&!i.soldOut)form.elements.toggle.disabled=true
+        }
+      }
     }
     if(old)old.replaceWith(form)
     else if(!desc[i.id])$('#products').prepend(form)
@@ -983,6 +1241,11 @@ function showKitchenMode(){
 }
 async function kitchen() {
   const orders=await api('/orders')
+  if(hosted){
+    orderList=orders
+    drawQueue()
+    return
+  }
   $('#orders').innerHTML=orders.map(order=>`<article class="ticket" data-order-mode="${order.mode}">
      <div class="section-title"><h2>${ticket(order.id)}</h2><strong>${label(order.mode)}</strong></div>
      <div class="selection">${lines(order.items)}</div>${savings(order)}
@@ -1003,17 +1266,24 @@ function syncMenu(data) {
     if(!row.category||['热菜','小吃'].includes(row.category))row.category=({noodle:'主食',soy:'饮品'})[row.id]||'小菜'
   }
   const changed=data.filter(i=>!menu.some(old=>old.id===i.id && old.version>=i.version))
-  if(!changed.length)return
+  if(!changed.length){
+    if(hosted&&!menu.length&&route==='/'&&!$('#emptyCategory'))draw()
+    if(hosted&&!menu.length&&route==='/owner')$('#products').textContent=t('还没有菜品，请先添加。','Add your first dish.')
+    return
+  }
   const hadMenu=menu.length>0
   // Ignore out-of-order fetch responses, including the editor's own SSE signal.
   menu=data.map(i=>menu.find(old=>old.id===i.id && old.version>i.version)||i)
   for(const row of changed)if(!desc[row.id])pictures[row.id]=dish('custom',row.category)
-  if(route==='/owner')return products(changed)
-  loyalty.menuChanged()
+  if(route==='/owner'){
+    if(hosted&&!hadMenu)$('#products').replaceChildren()
+    return products(changed)
+  }
+  loyalty?.menuChanged()
   if(hadMenu) {
     if(!$('#reply').hidden) {dismiss();toast('菜单有变化，请再问一次。')}
     previous=[]
-    if(!sending && !sessionStorage.getItem('confirmed') && changed.some(i=>cart[i.id])) {
+    if(!sending && !savedSubmission() && changed.some(i=>cart[i.id])) {
       notice=t('菜单已更新，请核对价格和份数。','Menu updated. Check prices and quantities.')
       if(pending) {reviewChanged=true;drawReview()}
       else toast(notice)
@@ -1055,6 +1325,8 @@ function pageAction({action,id,mode:nextMode},btn,signal){
     case 'remove':delete cart[id];break
     case 'review':return review()
     case 'history':return openHistory()
+    case 'refresh-history':return hostedHistory()
+    case 'refresh-receipt':return refresh('orders')
     case 'retry-ticket':return loadTicket(btn.closest('article'),Number(id))
     case 'back':return bill.close()
     case 'submit':return submit()
@@ -1066,16 +1338,18 @@ function pageAction({action,id,mode:nextMode},btn,signal){
 
 let refreshInProgress=false, queued=false, reconnect
 async function refresh(topic) {
+  if(stale)return
   if(refreshInProgress){queued=true;return}
   refreshInProgress=true
   try {
-    if(route!=='/kitchen'&&(topic==='sync'||topic.includes('config')))showConfig(await api('/config'))
+    if((hosted||route!=='/kitchen')&&(topic==='sync'||topic.includes('config')))showConfig(await api('/config'))
+    if(stale)return
     if(route!=='/kitchen' && (topic==='sync'||topic.includes('menu')))syncMenu(await api(route==='/owner'?'/owner/menu':'/menu'))
     if(loyalty&&(topic==='sync'||topic.includes('orders')||topic.includes('members'))){
       const prev=loyalty.member()?.id
       await loyalty.refresh()
       if(bill.open&&prev!==loyalty.member()?.id&&bill.classList.contains('past-dialog'))bill.close()
-      if(pending?.memberId&&!sending&&!sessionStorage.getItem('confirmed')&&
+      if(pending?.memberId&&!sending&&!savedSubmission()&&
         !loyalty.stillValid(pending)){
         reviewChanged=true
         drawReview()
@@ -1092,6 +1366,7 @@ async function refresh(topic) {
       if(route==='/kitchen'||route==='/owner')await kitchen()
       if(route==='/'){
         await checkReceipt()
+        if(hosted&&bill.open&&$('#pastTickets'))await hostedHistory()
         if(bill.open)for(const card of bill.querySelectorAll('#pastTickets [data-pending]')){
           loadTicket(card,Number(card.dataset.pending))
         }
@@ -1110,6 +1385,7 @@ async function refresh(topic) {
   }
 }
 $('#language').onclick=()=>{
+  if(hosted&&$('.stock-conflict'))return toast(t('请先核对库存更新。','Please check stock updates first.'))
   cancelVoice()
   stopReading()
   $('#toast').hidden=true
@@ -1140,7 +1416,7 @@ $('#language').onclick=()=>{
 }
 if(route==='/'){
   customer()
-  const confirmed=sessionStorage.getItem('confirmed')
+  const confirmed=savedSubmission()
   if(confirmed){pending=JSON.parse(confirmed);retry()}
 } else staffPage()
 if(loyalty?.visible())loyalty.switchPage()
@@ -1154,7 +1430,14 @@ if(document.body.hasAttribute('data-relay')){
   events.onmessage=e=>refresh(e.data)
   events.onerror=()=>{ if($('.live'))$('.live').textContent=t('正在重连','Reconnecting') }
 }
-window.addEventListener('pageshow',e=>{if(e.persisted)refresh('sync')})
+window.addEventListener('pageshow',e=>{if(e.persisted)hosted?location.reload():refresh('sync')})
+if(hosted)window.addEventListener('pagehide',()=>{
+  inFlight=pending=receipt=draft=null
+  orderList=[];cart={};menu=[];previous=[];receiptKey=''
+  main.replaceChildren()
+  bill.replaceChildren()
+  $('#toast').replaceChildren()
+})
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh('sync')})
 
 
@@ -1218,7 +1501,7 @@ function dishTextFields(){
 
 function reviewDish(item){
   const generated=item.generatedFields||[]
-  bill.innerHTML=`<form id="newDish">
+  bill.innerHTML=`<form id="newDish" autocomplete="off">
     <h2 id="billTitle">${item.name} · ${t('菜品资料','Dish details')}</h2>
     <p class="note">${generated.length?t('请核对标有 AI 的内容，尤其是食材。无法确认的内容可以清空。','Check the AI drafts, especially ingredients. Clear any details you cannot verify.'):t('保存后同步更新顾客菜单。','Save to update the customer menu.')}</p>
     ${dishTextFields()}
@@ -1253,7 +1536,7 @@ function reviewDish(item){
 }
 
 function addDish(){
-  bill.innerHTML=`<form id="newDish">
+  bill.innerHTML=`<form id="newDish" autocomplete="off">
     <h2 id="billTitle">${t('添加菜品','Add dish')}</h2>
     <div class="dish-pair basics">
       <label>${t('菜名','Dish name')}<input name="name" maxlength="18" required placeholder="${t('例如，酸梅汤','e.g. Plum Drink')}" autocomplete="off"></label>
@@ -1261,7 +1544,7 @@ function addDish(){
     </div>
     <p class="note" id="completionHelp"></p>
     <details id="advancedDish">
-      <summary>${t('高级选项','Advanced options')} <small>${t('选填','Optional')}</small></summary>
+      <summary>${hosted?t('分类、库存与资料','Category, stock and details'):t('高级选项','Advanced options')+' <small>'+t('选填','Optional')+'</small>'}</summary>
       <div class="dish-pair">
         <label>${t('菜品分类','Category')}<select name="category" aria-label="${t('菜品分类','Category')}" aria-describedby="categoryHelp">
           <option value="">${t('自动分类','Auto-detect')}</option>${categoryOptions()}
@@ -1270,16 +1553,25 @@ function addDish(){
       </div>
       <p id="categoryHelp" role="status"></p>
       ${dishTextFields()}
-      <p class="note">${t('库存填 0 即售罄。请只填写演示菜品资料。','Zero stock marks the dish sold out. Use demo data only.')}</p>
+      <p class="note">${hosted?t('库存填 0 即售罄。请核实菜品和食材信息。','Zero stock marks the dish sold out. Verify dish details.'):t('库存填 0 即售罄。请只填写演示菜品资料。','Zero stock marks the dish sold out. Use demo data only.')}</p>
     </details>
     <p role="alert" class="warn"></p>
     <div class="buttons"><button type="button" data-action="back">${t('取消','Cancel')}</button><button class="primary" type="submit">${t('保存菜品','Save dish')}</button></div>
     </form>`
   const form=$('#newDish'), save=form.querySelector('[type=submit]')
   const advanced=$('#advancedDish'),select=form.elements.category,hint=$('#categoryHelp'),warn=form.querySelector('.warn')
+  if(hosted){
+    advanced.open=true
+    select.required=true
+    select.options[0].textContent=t('请选择分类','Choose category')
+  }
   const needsAI=()=>['category','ingredients','taste','nameEn','descriptionEn'].some(key=>!form.elements[key].value.trim())
   const describe=()=>{
     const stock=form.elements.stock.value||'10'
+    if(hosted){
+      $('#completionHelp').textContent=t('初始库存 '+stock+' 份。未填的介绍会留空。','Initial stock '+stock+'. No automatic descriptions.')
+      return
+    }
     const note=!needsAI()?t('资料已填齐，无需调用 AI。','All details filled. No AI request.')
       :lastConfig?.ready?t('保存时由 AI 补全未填的资料，可能消耗额度。','AI fills missing details on save. Charges may apply.')
       :t('离线演示，按菜名自动分类，空白介绍不生成。','Offline demo. Categories use offline rules. Descriptions stay blank.')

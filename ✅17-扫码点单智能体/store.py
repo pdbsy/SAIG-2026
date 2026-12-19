@@ -146,30 +146,36 @@ class Store(Membership):
     def __init__(self, path):
         self.path = path
         with self._db(write=True) as db:
-            db.execute("""CREATE TABLE IF NOT EXISTS menu (
-                id TEXT PRIMARY KEY, name TEXT NOT NULL,
-                price INTEGER NOT NULL CHECK(price > 0),
-                stock INTEGER NOT NULL DEFAULT 10 CHECK(stock >= 0),
-                soldOut INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1
-            )""")
+            self._install_shop(db)
             db.executemany("INSERT OR IGNORE INTO menu (id, name, price) VALUES (?, ?, ?)", SEED)
-            db.execute("""CREATE TABLE IF NOT EXISTS dish_info (
-                id TEXT PRIMARY KEY REFERENCES menu(id), category TEXT NOT NULL,
-                ingredients TEXT NOT NULL, taste TEXT NOT NULL)""")
             db.executemany("INSERT OR IGNORE INTO dish_info VALUES (?,?, '', '')",
                            [(key,info[0]) for key,info in DEFAULTS.items()])
-            db.execute("""CREATE TABLE IF NOT EXISTS dish_english (
-                id TEXT PRIMARY KEY REFERENCES menu(id), nameEn TEXT NOT NULL, descriptionEn TEXT NOT NULL)""")
-            db.execute("""CREATE TABLE IF NOT EXISTS dish_generated (
-                id TEXT PRIMARY KEY REFERENCES menu(id), fields TEXT NOT NULL)""")
-            db.execute("""CREATE TABLE IF NOT EXISTS orders (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                requestKey TEXT NOT NULL UNIQUE, request TEXT NOT NULL,
-                mode TEXT NOT NULL, items TEXT NOT NULL, total INTEGER NOT NULL,
-                createdAt INTEGER NOT NULL, receivedAt INTEGER
-            )""")
-
             install(db)
+
+    @staticmethod
+    def _install_shop(db):
+        db.execute("""CREATE TABLE IF NOT EXISTS menu (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL,
+            price INTEGER NOT NULL CHECK(price > 0),
+            stock INTEGER NOT NULL DEFAULT 10 CHECK(stock >= 0),
+            soldOut INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 1
+        )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS dish_info (
+            id TEXT PRIMARY KEY REFERENCES menu(id), category TEXT NOT NULL,
+            ingredients TEXT NOT NULL, taste TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS dish_english (
+            id TEXT PRIMARY KEY REFERENCES menu(id), nameEn TEXT NOT NULL, descriptionEn TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS dish_generated (
+            id TEXT PRIMARY KEY REFERENCES menu(id), fields TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            requestKey TEXT NOT NULL UNIQUE, request TEXT NOT NULL,
+            mode TEXT NOT NULL, items TEXT NOT NULL, total INTEGER NOT NULL,
+            createdAt INTEGER NOT NULL, receivedAt INTEGER
+        )""")
+
+    def _menu_write(self, actor, operation):
+        return self._db(write=True)
 
     @contextmanager
     def _db(self, write=False):
@@ -207,7 +213,7 @@ class Store(Membership):
         with self._db() as db:
             return self._menu(db)
 
-    def add(self, data, complete=None):
+    def add(self, data, complete=None, *, actor=None):
         required = {"name","price"}
         if not isinstance(data,dict) or not required <= data.keys() <= required | DETAILS | {"stock"}:
             raise StoreError(400,"请填写菜名和单价。")
@@ -254,7 +260,7 @@ class Store(Membership):
                 if value:
                     generated[field]=value
 
-        with self._db(write=True) as db:
+        with self._menu_write(actor, "menu.add") as db:
             # A concurrent owner may have added this name while we were waiting.
             current=self._menu(db)
             check_available(current)
@@ -274,7 +280,7 @@ class Store(Membership):
                 menu[-1]['categorySource']=source
             return menu
 
-    def _review(self,data):
+    def _review(self, data, *, actor=None):
         """Review only the four descriptions. No inference or commercial edits."""
         _validate_product(data)
         review=data['review']
@@ -282,7 +288,7 @@ class Store(Membership):
                 or review.keys()!=TEXT_FIELDS.keys()):
             raise StoreError(400,'请核对菜品资料。')
         fields={k:_text(k,review[k]) for k in TEXT_FIELDS}
-        with self._db(write=True) as db:
+        with self._menu_write(actor, "menu.review") as db:
             key=_product(db,data)['id']
             english=fields['nameEn'].casefold()
             if english and any(i['id']!=key and i['nameEn'].casefold()==english for i in self._menu(db)):
@@ -305,9 +311,9 @@ class Store(Membership):
                            [(info[0],key) for key,info in DEFAULTS.items()])
             return self._menu(db)
 
-    def update(self, data):
+    def update(self, data, *, actor=None):
         if isinstance(data,dict) and data.keys()=={"id","version","review"}:
-            return self._review(data)
+            return self._review(data, actor=actor)
         fields = {"id", "price", "stock", "soldOut", "version"}
         if not isinstance(data, dict) or data.keys() - {"name","categorySource","generatedFields"} - DETAILS != fields:
             raise StoreError(400, "请填写完整的菜单信息")
@@ -316,7 +322,7 @@ class Store(Membership):
             raise StoreError(400, "价格需在 0.01 至 9999.99 元之间")
         if not _integer(data["stock"], 0, 9999) or type(data["soldOut"]) is not bool:
             raise StoreError(400, "库存或售罄标记无效")
-        with self._db(write=True) as db:
+        with self._menu_write(actor, "menu.update") as db:
             row = _product(db, data)
             if data.get("name", row["name"]) != row["name"]:
                 raise StoreError(400, "演示菜单的名称不能修改")
@@ -325,6 +331,26 @@ class Store(Membership):
             db.execute("""UPDATE menu SET price=?, stock=?, soldOut=?, version=version+1
                           WHERE id=?""", (data["price"], data["stock"], data["soldOut"], row["id"]))
             return self._menu(db)
+
+    @staticmethod
+    def _deduct_stock(db, data):
+        items, total = [], 0
+        for line in data["items"]:
+            row = _product(db, line)
+            qty = line["qty"]
+            if row["soldOut"] or not row["stock"]:
+                raise StoreError(409, f"{row['name']}已售罄，请移除后再确认")
+            if row["stock"] < qty:
+                raise StoreError(409, f"{row['name']}份数不足，请减少数量")
+            items.append({"id": row["id"], "name": row["name"],
+                          "price": row["price"], "qty": qty})
+            translation=db.execute("SELECT nameEn FROM dish_english WHERE id=?",(row["id"],)).fetchone()
+            if translation and translation["nameEn"]:
+                items[-1]['nameEn']=translation['nameEn']
+            total += row["price"] * qty
+            db.execute("UPDATE menu SET stock=stock-?, version=version+1 WHERE id=?",
+                       (qty, row["id"]))
+        return items, total
 
     def place(self, data, token=''):
         auth={}
@@ -353,22 +379,7 @@ class Store(Membership):
                         raise StoreError(403,'请重新登录原会员账号。')
                 return self._get(db, prior["id"])
 
-            items, total = [], 0
-            for line in data["items"]:
-                row = _product(db, line)
-                qty = line["qty"]
-                if row["soldOut"] or not row["stock"]:
-                    raise StoreError(409, f"{row['name']}已售罄，请移除后再确认")
-                if row["stock"] < qty:
-                    raise StoreError(409, f"{row['name']}份数不足，请减少数量")
-                items.append({"id": row["id"], "name": row["name"],
-                              "price": row["price"], "qty": qty})
-                translation=db.execute("SELECT nameEn FROM dish_english WHERE id=?",(row["id"],)).fetchone()
-                if translation and translation["nameEn"]:
-                    items[-1]['nameEn']=translation['nameEn']
-                total += row["price"] * qty
-                db.execute("UPDATE menu SET stock=stock-?, version=version+1 WHERE id=?",
-                           (qty, row["id"]))
+            items, total = self._deduct_stock(db, data)
             entry=apply_member(db,auth,token,total,items)
             if entry:
                 total-=entry[3]
