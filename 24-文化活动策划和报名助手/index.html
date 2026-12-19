@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="organizer" content="__ORGANIZER__">
+  <title>江岸有约 · 文化活动工作台</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" href="data:,">
+  <script defer src="/poster.js"></script>
+  <script defer src="/app.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+<header class="bar">
+  <div class="wrap">
+    <div class="brand"><b aria-hidden="true">岸</b>江岸有约</div>
+    <nav id="nav" aria-label="主办方功能">
+      <button class="step" data-panel="plan" aria-current="page">活动策划</button>
+      <button class="step" data-panel="poster">宣传海报</button>
+      <button class="step" data-panel="signup">报名管理</button>
+      <button class="step" data-panel="review">提醒与复盘</button>
+    </nav>
+    <div class="tools" id="tools"><a href="/guide" target="_blank" rel="noopener">使用说明</a><button id="reset">重置<span>样例</span></button><a id="publicLink" class="warm" target="_blank" rel="noopener">参与者报名 ↗</a></div>
+    <span id="participantTag" hidden>参与者 · 模拟报名</span>
+  <saig-appearance data-saig-switch></saig-appearance></div>
+</header>
+<main class="wrap" id="workspace" hidden>
+  <div class="mast">
+    <div>
+      <div class="context"><span id="phase"></span><span id="modeBadge"></span></div>
+      <h1 id="planTitle"></h1>
+      <div id="eventMeta"></div>
+    </div>
+    <div class="clock">模拟时钟 · 北京时间<strong id="clock"></strong></div>
+  </div>
+  <section id="plan" class="panel">
+    <form id="briefForm" autocomplete="off">
+      <div class="brief-intro">
+        <label for="brief">用一句话策划</label>
+        <button id="briefExample" class="text" type="button">填入江滩示例</button>
+      </div>
+      <textarea rows="2" maxlength="800" required id="brief" aria-describedby="briefHint" placeholder="明天下午 2 点在汉口江滩举办《江滩摄影漫步》，90 分钟，限 20 人，预算 240 元，由小林负责。"></textarea>
+      <div class="brief-actions">
+        <select id="briefMode" aria-label="整理方式"><option value="local">本地规则</option><option id="briefCloud" value="cloud" disabled>云端 AI（未启用）</option></select>
+        <button class="primary" id="parseBrief" type="submit">整理到表单 ↓</button>
+      </div>
+      <div id="briefFoot">
+        <span id="briefHint" class="tip"></span>
+        <span id="briefStatus" role="status"></span>
+        <button type="button" class="text" id="undoBrief" hidden>撤销填入</button>
+      </div>
+      <details id="briefResult" hidden><summary>查看提取的标准 JSON</summary><pre id="briefJson"></pre></details>
+    </form>
+    <div class="planning">
+      <article class="card">
+        <div class="heading"><h2>活动信息</h2><button id="sampleFields" class="text">填入样例</button></div>
+        <form id="planForm">
+          <label>活动主题<input name="theme" required maxlength="48"></label>
+          <label>活动工艺 / 形式<select name="craft"><option value="auto">自动识别</option></select></label>
+          <fieldset id="customCraft" hidden disabled>
+            <label>工艺名称<input name="craft_name" maxlength="10" placeholder="如 泥塑" required></label>
+            <label>主要实操步骤<input name="craft_steps" maxlength="60" placeholder="如 揉泥、塑出窗棂造型、刻画细节" required></label>
+            <label>物料清单<input name="craft_supplies" maxlength="42" placeholder="如 陶泥、塑形棒和托板" required></label>
+          </fieldset>
+          <label>活动地点<input name="venue" required maxlength="70"></label>
+          <label>开始时间 · 北京时间<input name="start" type="datetime-local" min="1900-01-01T00:00" max="9998-12-31T23:59" required></label>
+          <div class="pair">
+            <label>时长（分钟）<input name="duration" type="number" inputmode="numeric" min="30" max="240" required></label>
+            <label>名额（人）<input name="capacity" type="number" inputmode="numeric" min="1" max="300" required></label>
+            <label>预算（元）<input name="budget" type="number" inputmode="decimal" min="0" max="100000" step=".01" required></label>
+            <label>执行负责人<input name="owner" maxlength="18" required></label>
+          </div>
+          <label>文案来源<select name="mode"><option value="local">本地规则生成</option><option value="cloud" id="cloudOption" disabled>SAIG 云端 AI（未启用）</option></select></label>
+          <p class="tip" id="modeHelp"></p>
+          <button class="primary" type="submit" id="generate">生成活动方案</button>
+        </form>
+      </article>
+      <article class="card" id="planResult">
+        <div class="heading"><h2>执行方案</h2><button class="text" id="savePlan">下载方案 ↓</button></div>
+        <div class="notice" id="craftNotice" hidden><span id="craftNote"></span> <button id="changeCraft" class="text">选择工艺 ↑</button></div>
+        <div class="title-line"><h3>现场流程</h3><small id="team"></small></div>
+        <div id="agenda"></div>
+        <div class="title-line"><h3>经费安排</h3><strong id="total"></strong></div>
+        <div id="budgetLines"></div>
+        <h3>筹备清单</h3><ul id="requirements"></ul>
+        <div class="title-line"><h3>招募文案</h3><button id="copyText" class="text">复制文案</button></div>
+        <div class="copy" id="publicity"></div>
+      </article>
+      <article class="poster-aside">
+        <div class="heading"><h2>活动海报</h2><button data-panel="poster" class="text">编辑配图与文字 →</button></div>
+        <canvas id="thumbnail" width="800" height="1120" aria-label="本场活动海报缩略图"></canvas>
+        <div class="aside-row"><span id="planAttendance"></span><button data-panel="signup" class="text">管理报名 →</button></div>
+      </article>
+    </div>
+  </section>
+  <section id="poster" class="panel" hidden>
+    <div class="poster-layout">
+      <article class="card">
+        <div class="heading"><h2>编辑海报</h2><span class="pill" id="posterState"></span></div>
+        <form id="posterForm">
+          <label>标题<input name="headline" maxlength="48" required></label>
+          <label>副标题<input name="subtitle" maxlength="70" required></label>
+          <label>配色<select name="palette"><option value="jade">梧桐青绿</option><option value="terracotta">老街砖红</option><option value="indigo">江水靛蓝</option></select></label>
+          <input name="image" type="hidden" value="">
+          <div class="art-editor">
+            <div class="heading"><label for="artPrompt">AI 海报配图</label><button type="button" class="text" id="artExample">江滩芦苇示例</button></div>
+            <textarea id="artPrompt" rows="3" maxlength="500" aria-describedby="artHint" placeholder="描述想要的画面、颜色和风格，建议横向构图，不含文字。"></textarea>
+            <p class="tip" id="artHint"></p>
+            <div class="row"><button type="button" class="primary" id="makeArt" disabled>AI 生成配图</button><button type="button" class="quiet" id="localArt" hidden>恢复本地插画</button></div>
+            <p id="artStatus" role="status"></p>
+          </div>
+          <div class="row"><button class="quiet" type="submit" id="savePoster">保存海报</button><button class="primary" type="button" id="download">下载海报 PNG ↓</button></div>
+        </form>
+        <p class="tip">下载时自动保存修改。时间、场地和名额取自策划页。</p>
+        <hr>
+        <h3>报名入口</h3>
+        <p class="tip">本机演示链接仅在本场活动有效，换场后请重新复制。</p>
+        <details><summary>查看本机报名链接</summary><input id="shareLink" readonly aria-label="本机报名链接"></details>
+        <div class="row"><button class="quiet" id="copyLink">复制链接</button><a id="posterJoin" class="primary" target="_blank" rel="noopener">打开报名页 ↗</a></div>
+      </article>
+      <div class="poster-preview">
+        <canvas id="posterCanvas" width="1600" height="2240" aria-label="活动海报"></canvas>
+        <p class="tip" id="artCaption"></p>
+      </div>
+    </div>
+  </section>
+  <section id="signup" class="panel" hidden>
+    <div class="stats" id="signupStats"></div>
+    <div class="columns">
+      <article class="card">
+        <div class="heading"><h2>模拟报名</h2><button id="fillDemo" class="text">填入虚构资料</button></div>
+        <form id="signupForm" autocomplete="off">
+          <label>演示昵称<input name="alias" maxlength="20" placeholder="如 小江" required></label>
+          <label>虚构邮箱 · 以 .invalid 结尾<input name="contact" type="email" maxlength="80" placeholder="u01@example.invalid" required></label>
+          <label class="check"><input name="consent" type="checkbox" required>同意报名资料仅用于本活动，接收本场站内模拟提醒。</label>
+          <button class="primary" type="submit">确认报名</button>
+        </form>
+        <p id="adminReceipt" class="notice" hidden></p>
+        <hr><h3>快速体验候补</h3>
+        <p class="tip">补齐余位后加入一名模拟候补。取消一个已确认名额，系统会按报名顺序递补。</p>
+        <button class="quiet wide" id="fillCapacity">模拟满额 + 1 位候补</button>
+      </article>
+      <article class="card">
+        <div class="heading"><h2>本场名单 <small id="rosterCount"></small></h2><button id="refreshRoster" class="text">刷新名单 ↻</button></div>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="本场报名名单"><table><thead><tr><th scope="col">序号</th><th scope="col">昵称</th><th scope="col">报名状态</th><th scope="col">操作</th></tr></thead><tbody id="roster"></tbody></table></div>
+        <p id="emptyRoster" class="empty">暂无报名。点击「参与者报名」或使用模拟报名表。</p>
+        <p class="tip" id="rosterHint"></p>
+        <button class="primary" data-panel="review" id="nextReview">查看提醒与复盘 →</button>
+      </article>
+    </div>
+  </section>
+  <section id="review" class="panel" hidden>
+    <div class="stats" id="reviewStats"></div>
+    <div class="columns">
+      <article class="card">
+        <div class="heading"><h2>活动进度</h2><span class="pill">模拟时钟</span></div>
+        <p id="reviewClock"></p>
+        <div class="steps"><button class="primary" id="remind">推进至开场前 24 小时</button>
+          <button class="quiet" id="start">推进至活动开场</button>
+          <button class="primary" id="toCheckin" data-panel="signup" hidden>去名单签到 →</button>
+          <button class="quiet" id="finish">推进至活动结束</button>
+        </div>
+        <h3>站内提醒 <small id="reminderCount"></small></h3>
+        <p class="tip">开场前 24 小时自动生成。之后新确认和递补的报名会即时补发预览，每份回执最多一条。</p>
+        <div id="reminders"></div>
+      </article>
+      <article class="card report">
+        <div class="heading"><h2>一页活动小结</h2><span class="pill" id="reviewPhase"></span></div>
+        <div id="summaryDocument"></div>
+        <form id="reviewForm">
+          <label>组织者复盘 · 仅填匿名体验和改进建议<textarea name="feedback" rows="3" maxlength="500" placeholder="记录作品、现场观察和改进方向"></textarea></label>
+          <button class="quiet" type="submit">保存复盘</button>
+        </form>
+        <div class="row"><button class="quiet" id="printReview">打印 / 存为 PDF</button><button class="primary" id="saveReview">下载小结 ↓</button></div>
+      </article>
+    </div>
+  </section>
+</main>
+<main id="publicPage" class="wrap" hidden>
+  <div class="public-grid">
+    <canvas id="publicPoster" width="800" height="1120" aria-label="招募海报"></canvas>
+    <article class="card">
+      <div id="mobileArt"></div>
+      <div class="public-body">
+        <div class="availability">
+          <span class="pill" id="publicAvailability" role="status"></span>
+          <small id="publicArtLabel" hidden>AI 生成配图</small>
+          <button class="text" type="button" id="viewPoster" aria-haspopup="dialog">查看海报 ↗</button>
+        </div>
+        <h1 id="publicTitle">活动报名</h1>
+        <dl id="publicMeta">
+          <dt>时间</dt><dd id="publicTime"></dd>
+          <dt>地点</dt><dd id="publicVenue"></dd>
+          <dt>名额</dt><dd id="publicTerms"></dd>
+        </dl>
+        <p id="publicCopy"></p>
+        <form id="publicForm" autocomplete="off" hidden>
+          <h2 id="userHeading" hidden></h2>
+          <fieldset id="guestFields">
+          <div class="heading"><h2>报名信息</h2><button type="button" id="autoParticipant" class="text">填入虚构资料</button></div>
+          <label>演示昵称<input name="alias" maxlength="20" required placeholder="如 小江"></label>
+          <label>虚构邮箱 · 以 .invalid 结尾<input name="contact" type="email" maxlength="80" placeholder="u01@example.invalid" required></label>
+          </fieldset>
+          <label class="check"><input type="checkbox" name="consent" required>同意资料仅用于本场报名和站内模拟提醒。开场前可取消报名并退订。</label>
+          <p id="signupError" role="alert" hidden></p>
+          <button class="primary" type="submit">确认报名</button>
+        </form>
+        <section id="publicReceipt" hidden>
+          <h2 tabindex="-1" id="receiptHeading">我的报名回执</h2>
+          <div id="receiptDetails"></div><div id="receiptMessages"></div>
+          <div class="row"><button class="quiet" id="refreshReceipt">刷新提醒</button><button class="quiet danger" id="withdraw">取消报名并退订</button></div>
+          <button class="primary wide" id="rejoin" hidden>重新报名</button>
+        </section>
+        <p class="tip" id="participantNotice">虚构活动 · 仅本机演示，外发 0 条。重置活动或服务重启会清空本场资料。</p>
+      </div>
+    </article>
+  </div>
+</main>
+<dialog id="posterDialog" aria-labelledby="posterDialogTitle">
+  <div class="heading"><h2 id="posterDialogTitle">本场海报</h2><button type="button" id="closePoster" class="quiet" autofocus>关闭</button></div>
+  <img id="largePoster" alt="本场活动完整招募海报">
+</dialog>
+<dialog id="confirmBox"><form method="dialog"><h2 id="question"></h2><p id="detail"></p><div class="row"><button class="quiet" value="cancel" autofocus>返回</button><button class="primary" id="confirmAction" value="yes">确定</button></div></form></dialog>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<footer class="wrap">江岸有约 · 文化活动策划和报名助手<a href="/guide" id="footerGuide" target="_blank" rel="noopener">使用说明 ↗</a><span>虚构活动演示　/　报名信息仅限本场</span></footer>
+</body>
+</html>
