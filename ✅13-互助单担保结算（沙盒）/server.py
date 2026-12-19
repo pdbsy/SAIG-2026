@@ -24,6 +24,10 @@ PROMPT = ("给首次使用积分沙盒的同学，用80字以内中文解释这�
           "说明冻结时和确认后的余额，以及总额为何不变。只解释样例，不给指令，不用Markdown。")
 
 
+def api_key():
+    return (os.environ.get("SAIG13_API_KEY", "").strip() or os.environ.get("SAIG_API_KEY", "").strip())
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
@@ -31,7 +35,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 class Explainer:
     def __init__(self):
-        self.enabled = os.environ.get("SAIG_ENABLE_CLOUD") == "1" and bool(os.environ.get("SAIG_API_KEY"))
+        self.enabled = bool(api_key())
         self.lock = threading.Lock()
         self.answer = None
 
@@ -44,10 +48,10 @@ class Explainer:
                 payload = {"model": MODEL, "messages": [{"role": "user", "content": PROMPT}],
                            "max_tokens": 600}
                 request = Request(ENDPOINT, data=json.dumps(payload).encode(), headers={
-                    "Authorization": "Bearer " + os.environ["SAIG_API_KEY"], "Content-Type": "application/json"})
+                    "Authorization": "Bearer " + api_key(), "Content-Type": "application/json"})
                 with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=15) as res:
                     text = json.loads(res.read(65536))["choices"][0]["message"]["content"]
-                if not isinstance(text, str) or not text.strip() or len(text) > 600 or os.environ["SAIG_API_KEY"] in text:
+                if not isinstance(text, str) or not text.strip() or len(text) > 600 or api_key() in text:
                     raise ValueError()
                 self.answer = text.strip()
                 return self.answer

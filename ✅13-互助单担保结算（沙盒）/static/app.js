@@ -531,7 +531,7 @@ function example() {
     <p>小禾有 200 分，阿泽有 100 分。下单冻结 12 分后，小禾可用 188 分，担保冻结 12 分。阿泽接单时可用仍为 100 分。</p>
     <p>小禾确认收货后，冻结降至 0 分，阿泽变为 112 分。188 + 0 + 112 = 300，前后相等。</p>
     <hr>${s.cloud?`<p>只发送上述固定样例，不发送实际输入、订单或流水。生成可能消耗比赛额度，结果仅供参考。</p>
-    ${button('cloud','用云端 AI 讲解这个样例','primary')}<p id="answer" aria-live="polite"></p>`:'<p>当前为离线模式，未调用云端。</p>'}`);
+    ${button('cloud','用云端 AI 讲解这个样例','primary')}<p id="answer" aria-live="polite"></p>`:'<p>模型授权未配置。请在服务端设置 SAIG13_API_KEY 或 SAIG_API_KEY 后重启。账本由确定性规则计算。</p>'}`);
 }
 async function explain(b) {
   const node=$('#answer');
