@@ -54,7 +54,8 @@ function update() {
     el.disabled=busy;
   }
   for (const el of document.querySelectorAll("[data-check]")) el.disabled=busy || !validRow(rows[+el.dataset.check]);
-  $("all").disabled=busy || !approved;
+  $("all").disabled=busy || !approved || $("only-blocked").checked;
+  $("only-blocked").disabled=busy || !rows.some(r=>!validRow(r));
   $("all").checked=!!approved && count===approved;
   $("all").indeterminate=count>0 && count<approved;
   $("chosen").textContent=count;
@@ -134,6 +135,7 @@ function clearRows() {
   revoke($("download-sheet").getAttribute("href"));
   $("download-sheet").removeAttribute("href");
   for (const row of rows) revoke(row.preview);
+  $("only-blocked").checked=false;
   rows=[];unmatched=[];current=0;selected.clear();
   $("roll").replaceChildren();$("roll").hidden=true;
   $("rows").replaceChildren();$("blockers").replaceChildren();
@@ -326,16 +328,96 @@ function draftSheet() {
   if (r.errors.length) throw new Error(r.errors.join("，"));
   return new File(["\uFEFF",text],"print-sizes.csv",{type:"text/csv;charset=utf-8"});
 }
-async function preflight() {
-  clearRows();rawPreview();
-  const source=sheetMode?csv:draftSheet();
-  const report=await Sheet.preflight(source,sheetMode?files:[active.file],(i,n)=>message("正在检查图片 "+i+" / "+n));
-  rows=report.rows;unmatched=report.unmatched;
+$("try-batch").onclick=()=>switchJob(async()=>{
+  const fetchFile=async(path,name)=>{
+    const response=await fetch(path);
+    if(!response.ok)throw new Error("无法读取样件，请重试。");
+    return new File([await response.blob()],name,{type:response.headers.get("Content-Type")});
+  };
+  const table=await fetchFile("/samples.csv","十款虚构物料.csv"), images=[];
+  for(let i=0;i<10;i++){
+    message("读取虚构样稿 "+(i+1)+" / 10");
+    images.push(await fetchFile("/source/"+i+".png",jobID(i)+".png"));
+  }
+  clearRows();
+  setSheet(images,table);
+  return preflight();
+});
+
+function filterRows() {
+  const blocked=$("only-blocked").checked;
+  for (const tr of $("rows").rows) tr.hidden=blocked && validRow(rows[+tr.dataset.index]);
+  $("only-blocked").disabled=!rows.some(r=>!validRow(r));
+  $("all").disabled=blocked || busy || !rows.some(validRow);
+}
+$("only-blocked").onchange=()=>{
+  filterRows();
+  if ($("only-blocked").checked && validRow(rows[current])) show(rows.findIndex(r=>!validRow(r)));
+};
+$("replace-one").onchange=async e=>{
+  const file=e.target.files[0];
+  e.target.value="";
+  if (!file || busy || !sheetMode || !rows.length) return;
+  const index=current, row=rows[index];
+  const key=s=>s.normalize("NFC").toLowerCase();
+  const matches=f=>row.filename ? key(f.name)===key(row.filename) :
+    key(f.name.replace(/\.[^.]+$/,""))===key(row.id);
+  if (!matches(file)) return message("请选用与尺寸表一致的文件名："+(row.filename || row.id+"（同名图片）"),true);
+  const remaining=files.filter(f=>!matches(f));
+  const keep=new Set(selected);
+  keep.delete(index);
+  return run(async()=>{
+    const report=await Sheet.preflight(csv,[...remaining,file],()=>{});
+    // Reject changed CSV files before reusing any confirmations.
+    if (report.rows.length!==rows.length || report.rows.some((r,i)=>
+      ["id","part","material","width_mm","height_mm","bleed_mm"].some(k=>r[k]!==rows[i][k]) ||
+      (i!==index && rows[i].file!==r.file))) {
+      report.rows.forEach(r=>revoke(r.preview));
+      throw new Error("尺寸表或匹配关系已变化，请重新整批预检。");
+    }
+    clearRows();
+    setSheet([...remaining,file],csv);
+    applyReport(report);
+    current=index;
+    selected=new Set([...keep].filter(i=>validRow(rows[i])));
+    paint();
+    const ok=validRow(rows[index]);
+    message(ok?"已复检 "+row.id+"，请重新勾选该稿。其余勾选保留。":rows[index].errors.join("，"),!ok);
+    return $("rows").querySelector('[data-row="'+index+'"]');
+  });
+};
+$("list-report").onclick=()=>{
+  const csvCell=v=>{
+    let s=String(v??"");
+    if (/^[\s\uFEFF]*[=+@\-＝＋＠－]/u.test(s)) s="'"+s;
+    return '"'+s.replaceAll('"','""')+'"';
+  };
+  const data=[["行号","物料编号","文件名","部件","成品宽mm","成品高mm","单边出血mm","材质","有效PPI","预检","勾选","待办"],
+    ...rows.map((r,i)=>[r.line,r.id,r.filename,r.part,r.width_mm,r.height_mm,r.bleed_mm,r.material,r.ppi,
+      validRow(r)?"通过":"拦截",selected.has(i)?"是":"否",r.errors.join("，")]),
+    ...unmatched.map(name=>["","",name,"","","","","","","表外","否","请核对表外文件"])];
+  const text=data.map(row=>row.map(csvCell).join(",")).join("\r\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\uFEFF",text],{type:"text/csv;charset=utf-8"}));
+  a.download="全批预检清单.csv";
+  a.click();
+  setTimeout(()=>revoke(a.href),2000);
+};
+
+function applyReport(report) {
+  rows=report.rows;
+  unmatched=report.unmatched;
   for (const row of rows) {
     if (!row.errors.length) {
       try {Press.checkLabel(row);} catch(e) {row.errors.push(e.message);}
     }
   }
+}
+async function preflight() {
+  clearRows();rawPreview();
+  const source=sheetMode?csv:draftSheet();
+  const report=await Sheet.preflight(source,sheetMode?files:[active.file],(i,n)=>message("正在检查图片 "+i+" / "+n));
+  applyReport(report);
   if (!sheetMode && validRow(rows[0])) {
     selected.add(0);
     $("download-sheet").href=URL.createObjectURL(source);
@@ -376,6 +458,8 @@ function paint() {
     '</td><td>'+(r.bleed_mm ? r.bleed_mm+" mm" : "待确认")+'</td><td>'+escapeHTML(r.material||"待确认")+
     '</td><td>'+fixed(r.ppi)+'</td><td>'+(r.errors.length?flag(false,"拦截"):flag(true,"通过"))+'</td></tr>').join("");
   labelCells($("rows"));
+  for (const el of $("rows").querySelectorAll("[data-check]")) el.checked=selected.has(+el.dataset.check);
+  filterRows();
   $("blockers").innerHTML=[...bad.map(r=>"第 "+r.line+" 行 · "+r.id+" · "+r.errors.join("，")),
     ...unmatched.map(name=>"尺寸表中未匹配到 "+name)].map(s=>"<p>"+escapeHTML(s)+"</p>").join("");
   $("roll").hidden=!sheetMode || rows.length<2;
@@ -387,6 +471,12 @@ function paint() {
 function show(i) {
   current=i;
   const row=rows[i];
+  $("replace-caption").textContent=(row.file?"替换 ":"补入 ")+(row.id||"第 "+row.line+" 行");
+  $("replace-note").textContent="当前稿件 "+(row.filename||row.id)+" · 选择同名图自动复检，需重新勾选该件。筛选不改变交印范围。";
+  if ($("only-blocked").checked && validRow(row)) {
+    $("only-blocked").checked=false;
+    filterRows();
+  }
   for (const thumb of $("roll").children) thumb.setAttribute("aria-pressed",String(+thumb.dataset.row===i));
   for (const tr of $("rows").children) tr.classList.toggle("selected",+tr.dataset.index===i);
   $("state").innerHTML=row.errors.length?flag(false,"拦截"):flag(true,"通过");
@@ -597,4 +687,11 @@ $("parse").onclick=()=>run(async()=>{
 $("template").href=URL.createObjectURL(new Blob(["\uFEFF",header,"INV-01,内卡,邀请卡.png,90,54,mm,3,mm,300克铜版纸\r\nINV-02,封套,封套展开.png,210,75,mm,3,mm,250克白卡纸\r\n"],{type:"text/csv;charset=utf-8"}));
 $("cloud-quote").textContent="横卡，宽9厘米、高54毫米，四边各出血3毫米，300 g/m² 铜版纸";
 new ResizeObserver(resizeProof).observe($("preview"));
+if(document.documentElement.hasAttribute("data-hosted")) {
+  $("guide-input").textContent="选择净尺寸 PNG / JPEG，填写物料编号、印量和规格。模拟来单可直接读取随单规格。客户留言只作核对参考。";
+  $("infer-brief").hidden=true;
+  $("infer-tip").textContent="托管版请手填参数，或从模拟来单读取随单规格。";
+  $("cloud-test").hidden=true;
+  document.querySelector(".guide-end").textContent="托管版不提供模型推理。设计稿和尺寸表留在浏览器，交付为 RGB 单页 PDF。";
+}
 run(()=>openJob(0));

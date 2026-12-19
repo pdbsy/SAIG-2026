@@ -681,3 +681,16 @@ h1 {font-size:25px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
     html[data-saig-tone] #details div:last-child {grid-template-columns:1fr;gap:2px}
   }
 }
+@media screen {
+  html[data-saig-tone] #manifest :is(.batch-tools,#replace-note) {padding-inline:clamp(16px,2vw,20px)}
+  html[data-saig-tone] #replace-note {margin-bottom:12px}
+  html[data-saig-tone] .batch-tools {display:flex;align-items:center;gap:10px 24px;flex-wrap:wrap;margin:12px 0;font:16px/24px var(--af-font-body)}
+  html[data-saig-tone] .batch-tools label {display:flex;align-items:center;gap:8px;max-width:100%}
+  html[data-saig-tone] .batch-tools .picker:focus-within {outline:2px solid var(--af-text);outline-offset:3px}
+  html[data-saig-tone] #replace-caption,html[data-saig-tone] #replace-note {overflow-wrap:anywhere;white-space:normal}
+  html[data-saig-tone] #rows tr[hidden] {display:none}
+  html[data-saig-tone] #sheet-area .links {flex-wrap:wrap}
+}
+@media screen {
+  html[data-hosted][data-saig-tone] #writer.needs-specs #fill-brief {padding:8px 16px;background:var(--af-primary);color:var(--af-on-primary);text-decoration:none}
+}

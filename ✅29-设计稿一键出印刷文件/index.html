@@ -118,6 +118,7 @@
           </div>
           <button id="check-files" class="primary">匹配并预检 <svg><use href="#arrow"/></svg></button>
           <div class="links">
+            <button class="link" id="try-batch">试用十款样稿</button>
             <a id="template" download="尺寸表模板.csv"><svg><use href="#download"/></svg>下载 CSV 模板</a>
             <a href="/samples.zip" download><svg><use href="#download"/></svg>示例素材包</a>
           </div>
@@ -151,6 +152,12 @@
         <h2>物料清单 <span id="count">0</span></h2>
         <div class="counts">预检通过 <b id="ready">0</b> <span>拦截 <b id="blocked">0</b></span> 已勾选 <b id="chosen">0</b></div>
       </div>
+      <div class="batch-tools">
+        <label><input type="checkbox" id="only-blocked"> 只看拦截行</label>
+        <label class="soft picker"><input type="file" id="replace-one" accept=".png,.jpg,.jpeg"><span id="replace-caption">替换当前稿</span></label>
+        <button class="link" id="list-report">全批预检清单 CSV</button>
+      </div>
+      <p class="hint" id="replace-note"></p>
       <div id="blockers" role="alert"></div>
       <div class="scroll" tabindex="0" role="region" aria-label="预检明细与交印选择"><table>
         <thead><tr><th><label><input type="checkbox" id="all"> 全选合格稿</label></th><th>物料编号 / 部件</th><th>净尺寸 mm</th><th>单边出血</th><th>材质</th><th>有效 PPI</th><th>预检</th></tr></thead>
@@ -179,7 +186,7 @@
     <div class="bar"><h2 id="help-title">操作指南</h2><button id="close" class="close" aria-label="关闭">×</button></div>
     <div class="print-only"><p class="run-info">在本题目录运行 <code>python3 -B server.py --port 8729</code>，浏览器打开 <code>http://127.0.0.1:8729/</code>。</p></div>
     <h3>1　接收设计稿与客户要求</h3>
-    <p>点「新建工单」后选择或拖入一张净尺寸 PNG / JPEG。粘贴留言，用本地大模型提取，或直接手填。浏览器可从“先印200张”这样的留言识别印量。请手动确认，印量仅用于交印说明，每款设计输出一个 PDF。可在「模拟来单」中单独练习任一订单。</p>
+    <p id="guide-input">点「新建工单」后选择或拖入一张净尺寸 PNG / JPEG。粘贴留言，用本地大模型提取，或直接手填。浏览器可从“先印200张”这样的留言识别印量。请手动确认，印量仅用于交印说明，每款设计输出一个 PDF。可在「模拟来单」中单独练习任一订单。</p>
     <h3>2　确认参数，检查成品与出血</h3>
     <p>核对物料编号、宽高、单边出血和材质，点击「确认规格并预检」。分辨率需达到 300 PPI，原稿宽高比要与成品一致。蓝色尺寸线对应裁切后的成品宽高，橙框是出血外缘。关闭辅助线可查看交印效果。</p>
     <h3>3　交付给印厂</h3>

@@ -21,7 +21,14 @@ SYSTEM = """你是印刷工单信息抽取器。输入为一个字符串数组�
 
 
 def ready():
-    return (RUNTIME / "coder7.gguf").is_file() and os.access(RUNTIME / "llama-completion", os.X_OK)
+    try:
+        with (RUNTIME / "coder7.gguf").open("rb") as weights:
+            head = weights.read(4096)
+        return (head.startswith(b"GGUF") and b"Qwen2.5 Coder 7B Instruct" in head
+                and (RUNTIME / "llama-completion").is_file()
+                and os.access(RUNTIME / "llama-completion", os.X_OK))
+    except OSError:
+        return False
 
 
 def command(count):

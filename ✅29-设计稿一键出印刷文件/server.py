@@ -3,6 +3,7 @@
 import argparse
 import csv
 import io
+import http.client
 import json
 import math
 import os
@@ -102,11 +103,14 @@ class NoCloudRedirects(urllib.request.HTTPRedirectHandler):
         raise ValueError("比赛接口发生跳转，已中止请求")
 
 
+session_key = None
+
+
 def cloud_extract(case):
     """The only outbound call; receives only hard-coded fictitious specification text."""
-    key = os.environ.get("SAIG_API_KEY")
+    key = session_key or os.environ.get("SAIG_API_KEY")
     if not key:
-        raise ValueError("服务端未配置 SAIG_API_KEY，请使用模拟模式")
+        raise ValueError("服务端未配置 SAIG_API_KEY，请用 launcher.py --cloud 启动并配置授权")
     prompt = ("将每条虚拟规格按顺序转换为 JSON 数组。字段严格为 line, width_mm, "
               "height_mm, bleed_mm, material。line 从1起，数值统一毫米，材质照抄。"
               "不明确项填 null，禁止猜测。仅输出数组。\n")
@@ -124,15 +128,15 @@ def cloud_extract(case):
         with urllib.request.build_opener(NoCloudRedirects()).open(request, timeout=30) as response:
             data = json.loads(response.read(1_000_000))
         content = data["choices"][0]["message"]["content"]
-        if not isinstance(content, str):
+        if not isinstance(content, str) or key in content:
             raise ValueError("云端未返回规格文本")
         content = content.strip()
         content = re.sub(r"^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$", "", content)
         return validated_cloud_rows(json.loads(content), local_extract(case))
-    except (OSError, KeyError, IndexError, TypeError, OverflowError) as exc:
-        raise ValueError("云端请求失败，请复核授权或改用模拟模式") from exc
+    except (OSError, http.client.HTTPException, KeyError, IndexError, TypeError, OverflowError, RecursionError) as exc:
+        raise ValueError("云端请求失败，请复核授权和网络后重试") from exc
     except json.JSONDecodeError as exc:
-        raise ValueError("云端响应无法解析，请使用模拟模式或稍后重试") from exc
+        raise ValueError("云端响应无法解析，请稍后重试") from exc
 
 
 def item_id(index):
@@ -429,7 +433,13 @@ def export(case, rows):
             "csv": f"/download/{token}/preflight.csv"}
 
 
+HOSTED = "SAIG_TENANT" in os.environ
+
+
 class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
     def send_data(self, data, content_type, status=200, filename=None):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -447,7 +457,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlsplit(self.path).path
         if path == "/":
-            self.send_data((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+            page = (ROOT / "index.html").read_bytes()
+            if HOSTED:
+                page = page.replace(b"<html ", b"<html data-hosted ")
+            self.send_data(page, "text/html; charset=utf-8")
         elif path in ("/af-crayon-hand.woff2", "/af-frame.svg", "/af-rule.svg"):
             self.send_data((ROOT / path[1:]).read_bytes(), "font/woff2" if path.endswith(".woff2") else "image/svg+xml")
         elif path in ("/app.js", "/style.css", "/inputs.js", "/press.js", "/appearance.js", "/appearance.css"):
@@ -480,6 +493,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
+        if HOSTED:
+            return self.json_response({"error":"托管版仅支持浏览器制版"},405)
         try:
             port = self.server.server_port
             origin = self.headers.get("Origin")
@@ -495,6 +510,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("请求格式不符")
             path = urlsplit(self.path).path
             if path == "/api/parse" and set(body) == {"case", "mode"} and body["case"] in CASES:
+                if body["mode"] == "cloud" and (origin != "http://" + self.headers["Host"]
+                        or self.headers["Host"] not in (f"127.0.0.1:{port}", f"localhost:{port}")):
+                    raise ValueError("请在本机网页试用云端")
                 meta = {}
                 response = {"rows": prepare(body["case"], body["mode"], meta), "mode": body["mode"]}
                 if meta:

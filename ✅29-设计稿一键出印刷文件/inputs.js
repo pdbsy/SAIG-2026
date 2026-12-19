@@ -184,6 +184,9 @@ const Sheet = (() => {
     return "#"+Array.from(data.slice(0,3),v=>v.toString(16).padStart(2,"0")).join("");
   }
 
+  // A file picked again is a new object even with the same name, size and timestamp.
+  // Cache only measured facts, never a bitmap, selected state or approval.
+  const measurements = new WeakMap();
   async function preflight(csv, files, progress) {
     if (!csv || !files.length) throw new Error("请同时选择尺寸表 CSV 和设计稿。");
     if (csv.size > 256*1024) throw new Error("尺寸表超过 256 KB，请分批导入。");
@@ -196,11 +199,15 @@ const Sheet = (() => {
       progress(i+1, rows.length);
       if (!row.file) continue;
       try {
-        const image = await decode(row.file);
-        try {
-          checkPixels(row,image.width,image.height);
-          row.background=borderColor(image);
-        } finally { image.close(); }
+        if (!measurements.has(row.file)) {
+          const image=await decode(row.file);
+          try {
+            measurements.set(row.file,{width:image.width,height:image.height,background:borderColor(image)});
+          } finally { image.close(); }
+        }
+        const facts=measurements.get(row.file);
+        checkPixels(row,facts.width,facts.height);
+        row.background=facts.background;
         row.preview = URL.createObjectURL(row.file);
       } catch (error) { row.errors.push(error.message); }
     }
