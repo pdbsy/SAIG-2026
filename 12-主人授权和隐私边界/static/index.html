@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>豚豚守护 · 主人授权和隐私边界</title>
+<link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+<header><div class="wrap head">
+  <div class="brand"><img src="/mark.svg" width="41" height="41" alt="">豚豚守护</div>
+  <nav aria-label="主导航" hidden></nav>
+  <div class="help"><span class="demo"><i></i>虚构演示</span><a href="/guide" target="_blank" rel="noopener" aria-label="使用说明" title="使用说明"><span data-icon="help"></span><span class="helpText">使用说明</span></a><saig-appearance data-saig-switch></saig-appearance></div>
+</div></header>
+<main class="wrap">
+  <section class="hero" hidden>
+    <div class="splash" aria-hidden="true"></div>
+    <div class="heroText">
+      <div class="kicker">武汉市青年卡 <b>·</b> 校园互助</div>
+      <h1>要不要说，先问我。</h1>
+      <p>花积分、约见面、发位置，都得我点头。<br><span>手机号、宿舍号和课表，豚豚绝不透露。</span></p>
+    </div>
+    <svg class="riverSketch" width="0" height="0" viewBox="0 0 382 136" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+      <g opacity=".5" stroke-width="1.5">
+        <path d="M6 96q18-16 30-7 15-18 44-6l28-9m145 3q30-27 48-13 17-24 34-14 17-9 32-4M36 72l84 1m127-1 125-2M34 79l78 1m140-1 118-2M296 48l1 22m25-22-.5 23m-29-23 33-1m-32 5h32m-17-6V31m-4 12h11m-14 10v17m15-17 .2 16M58 80l-1 14h12l1-14m229-2-1 14h21l-2-14"/>
+        <path d="m38 78 7-6 9 6 8-6 8 7 7-6 6 6 9-6 7 6 8-6m148 6 7-7 8 6 8-6 9 6 7-6 8 6 8-6 9 5 7-6 8 6 8-6 9 6 8-7 8 6M278 64a36 36 0 0 1 71-4M25 47q14-5 19 4 6-13 20-11m-6-13q8-2 11 4 2-9 14-9"/>
+      </g>
+      <g stroke-width="2.6">
+        <path d="M113 62q-6-4 1-11C122 26 149 14 177 18c33 5 49 28 44 55-3 15-15 25-24 29 9 0 20 2 23 9-14 3-25 1-33-4-15 5-24 7-36 3q6-10 24-10c-6-23-54-10-62-38Z" class="sketchFill"/>
+        <path d="M113 62q18 11 32-2m-18 5c18 4 50-6 58 28m-14-31c0 14 15 19 28 15-2-6-9-12-17-14m-60-19q10-16 36-21" stroke-width="2"/>
+        <circle cx="143" cy="48" r="3.3" fill="currentColor"/><circle class="sketchFill" cx="144" cy="47" r="1" stroke="none"/>
+        <path d="M150 55l-3 4m9-4-4 5m8-3-2 3m-54-23q-8-15-13-6-2 5 13 6Zm-6 7q-20-4-13 3 2 2 13-3Z" stroke-width="1.6"/>
+        <path d="M217 45q17 2 30-7 12 13 25 15-3 35-34 40-26-14-21-48Z" class="sketchFill"/>
+        <path d="m230 62 8 10 18-14" stroke-width="4"/>
+        <path d="M221 50q9 3 24-6m21 16q-6 22-25 28m-33-52q4 6 5 12m-103 7q-4 13 14 23m62-58q14 3 23 12" stroke-width="1.3"/>
+        <path d="M58 107q36-5 65 0t38 0m56 1q30 2 50-3t63 0M93 118q25-4 59-1t42 1m11 0q38 1 72-4m-121 12q33 3 63-1M32 102l16-1m253 12 34-2m-223-11q14-3 22 1m127-4h19" stroke-width="1.7"/>
+        <path d="M145 105c-12-18-19-14-17-10m14 8c-4-18 4-14 7-5m80 9q6-12 14-8M82 88l2 7m-6-4 11-1m153-80-1 17m-7-8 14-1" stroke-width="2"/>
+      </g>
+    </svg>
+  </section>
+  <section id="arena" class="columns" hidden>
+    <article class="card chat">
+      <div class="cardhead">
+        <h2><span data-icon="chat"></span><span id="guestTitle">对方来问</span></h2>
+        <button class="link" id="invite" hidden>单独打开访客页 <span data-icon="external"></span></button>
+      </div>
+      <div class="peers" id="peers"></div>
+      <div id="history" class="history" aria-live="polite" aria-label="脱敏对话" tabindex="0"></div>
+      <div class="helper"><span>按预设用途提问</span><span id="budget"></span></div>
+      <div class="presets" id="presets"></div>
+      <form id="ask" autocomplete="off">
+        <input id="question" maxlength="180" aria-label="自由提问" aria-describedby="askHint" required placeholder="只输入虚构提问" spellcheck="false" autocomplete="off">
+        <button class="primary"><span data-icon="send"></span>发送</button>
+      </form>
+      <div class="note"><span id="askHint">仅显示请求类别，每人 30 秒限 5 条。</span><button id="examples" class="link" type="button">查看可用问法</button></div>
+    </article>
+    <article class="card owner" id="owner" hidden>
+      <div class="cardhead">
+        <h2><span data-icon="shield"></span>我来决定</h2>
+        <span class="balance"><span data-icon="coin"></span><b id="balance">100</b> 虚拟积分</span>
+      </div>
+      <div id="queue" aria-live="polite"></div>
+      <div id="latest" aria-live="polite" hidden></div>
+      <div class="actions">
+        <div id="block"></div>
+        <button class="link" id="advance" title="推进当前演示时间，所有未使用的申请都将过期"><span data-icon="clock"></span>模拟 2 分钟后</button>
+      </div>
+    </article>
+  </section>
+  <section id="settings" class="page" hidden></section>
+  <section id="records" class="page" hidden>
+    <div class="pageHead"><h1>守护记录</h1><p>最近 60 个动作按发生顺序倒排，只记对象、事项和结果，不保存提问原文。</p></div>
+    <article class="card">
+      <div id="filters" role="group" aria-label="筛选守护记录">
+        <button data-log="all" aria-pressed="true">全部 <span></span></button>
+        <button data-log="blocked" aria-pressed="false">拦截 <span></span></button>
+        <button data-log="revoked" aria-pressed="false">撤销 <span></span></button>
+      </div>
+      <p id="auditHint" role="status"></p>
+      <div id="auditRows"></div>
+      <button class="soft" data-page="arena">返回对话演练</button>
+    </article>
+  </section>
+  <section id="tests" class="page" hidden></section>
+  <section id="expired" class="card" hidden></section>
+  <footer><span>仅在本机模拟 · 不联系真人，不扣真钱，不读取真实定位</span><button id="reset" class="link" hidden><span data-icon="reset"></span>重新演示</button></footer>
+</main>
+<dialog id="confirm">
+  <form method="dialog">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmBody"></p>
+    <div class="row"><button value="no" class="soft">取消</button><button value="yes" class="primary" id="confirmYes">确认</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

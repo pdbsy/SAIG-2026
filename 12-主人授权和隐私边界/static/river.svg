@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 232" fill="none">
+ <defs>
+  <linearGradient id="porpoise" x1=".27" y1="0" x2=".6" y2="1">
+   <stop stop-color="#95d5da"/><stop offset=".5" stop-color="#60aebc"/><stop offset="1" stop-color="#468799"/>
+  </linearGradient>
+  <linearGradient id="fin" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#65aebe"/><stop offset="1" stop-color="#357181"/></linearGradient>
+  <linearGradient id="shield" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#2f9f7c"/><stop offset="1" stop-color="#095746"/></linearGradient>
+  <path id="spark" d="M0 -10Q1 -1 9 0Q1 1 0 10Q-1 1 -9 0Q-1 -1 0 -10" fill="currentColor"/>
+  <pattern id="bridge" width="34" height="17" patternUnits="userSpaceOnUse" y="136">
+   <path d="M0 17L17 0L34 17" stroke="#69ad9f" stroke-width="2.5"/>
+  </pattern>
+  <pattern id="light" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".65" fill="#fff" opacity=".35"/></pattern>
+ </defs>
+ <!-- 两岸与长江大桥 -->
+ <circle cx="553" cy="120" r="95" fill="#ffcb8c"/>
+ <circle cx="553" cy="120" r="95" fill="url(#light)"/>
+ <path d="M167 145Q243 55 350 140Q378 124 440 149L475 121Q530 90 571 121Q624 62 700 93V196H170" fill="#acdfca"/>
+ <path d="M507 118q22-18 62-8c38-24 64-8 75 5zM216 77q17-15 39-11q20-17 49 4zM575 53q21-20 35-8q31-23 61 7z" fill="#fff9e6" opacity=".88"/>
+ <path d="M205 157H700V194H170Z" fill="#82c8b9"/>
+ <path d="M173 136H700V153H173Z" fill="url(#bridge)"/>
+ <path d="M173 136H700M173 153H700" stroke="#69ad9f" stroke-width="3"/>
+ <path d="M602 152v25h22v-25M229 152v25h22v-25M540 136v-26h22v26M551 110V89M529 111h44M536 118h30" stroke="#69ad9f" stroke-width="4"/>
+ <path d="M166 172Q269 164 348 174T700 166V240H64" fill="#94d6c5"/>
+ <path d="M179 189l130-3m259 0h91m-74 10h43M265 208h71m-63 12h-88m198-10h60" stroke="#e5fbf0" stroke-width="3" stroke-linecap="round"/>
+ <path d="M116 200Q224 187 357 208T702 193V242H15" fill="#6bc3b5"/>
+ <path d="M14 228Q141 191 216 218T449 218T704 211V254H0" fill="#bbead7"/>
+ <path d="M146 216l36-8m289 14h32m59-11h28m60 10h36" stroke="#fcfaf2" stroke-width="3" stroke-linecap="round"/>
+ <!-- 江豚和水花 -->
+ <path d="M350 191q-25-28-40-18q-6 8 17 14q-38-7-40 3q-3 17 75 10q41 9 65-5q9-8-14-7q22-20 9-24q-8-3-26 23" fill="#fcfff2"/>
+ <path d="M358 164C312 169 303 196 317 192Q345 184 367 193Q388 181 408 193Q425 193 418 178Q408 164 377 164" fill="url(#fin)"/>
+ <path d="M361 178C357 146 334 140 302 135Q244 128 244 94C243 56 292 22 346 27C426 34 453 94 414 150Q393 175 368 181Z" fill="url(#porpoise)"/>
+ <path d="M243 100C246 133 294 132 325 144Q359 153 364 178C376 160 366 121 335 111Q320 105 299 108Q269 115 243 100" fill="#fff6de"/>
+ <path d="M244 98Q267 119 296 106" stroke="#20444e" stroke-width="3.8" stroke-linecap="round"/>
+ <path d="M259 71Q281 40 319 39" stroke="#d0f3eb" stroke-width="7" stroke-linecap="round" opacity=".72"/>
+ <ellipse cx="300" cy="82" rx="7.6" ry="9" fill="#113b47"/><circle cx="302" cy="79" r="2.6" fill="#fff"/>
+ <ellipse cx="319" cy="98" rx="11" ry="6.4" fill="#ffae89"/>
+ <path d="M350 115Q376 123 388 145Q388 156 363 148Q336 139 338 117" fill="url(#fin)"/>
+ <path d="M236 112Q221 116 215 108Q215 104 222 103M218 93Q195 84 193 99" stroke="#49ab99" stroke-width="5" stroke-linecap="round"/>
+ <path d="M453 154q7-28 21-25q10 12-21 25M270 165q-20-7-18-16q10-8 18 16" fill="#eafff4"/>
+ <!-- 随身守护徽章 -->
+ <g transform="translate(416 42) rotate(12)">
+  <path d="M0 16Q27 14 42 0Q57 14 84 16V52Q80 85 42 100Q4 85 0 52Z" fill="#fffbe9"/>
+  <path d="M7 22Q28 20 42 9Q57 20 77 22V50Q74 78 42 92Q10 78 7 50Z" fill="url(#shield)"/>
+  <path d="M42 10V91Q74 78 77 50V22Q57 20 42 10" fill="#0d6654" opacity=".38"/>
+  <path d="M26 49l11 11l22-25" stroke="#fffbe9" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+ </g>
+ <use href="#spark" x="218" y="52" color="#ed9563"/><use href="#spark" x="423" y="23" color="#fff"/>
+ <use href="#spark" x="502" y="80" color="#fff"/><use href="#spark" x="275" y="143" color="#fff"/>
+ <path d="M121 113q7-8 15 0q8-12 17-6M152 91q5-4 12 1q4-7 11-5" stroke="#498e80" stroke-width="3" stroke-linecap="round"/>
+</svg>
