@@ -732,3 +732,23 @@ dialog .privacy{font-size:12px;color:var(--soft)}
     html[data-saig-tone] nav button[aria-pressed=true] {text-decoration:underline}
   }
 }
+@media screen {
+  html[data-saig-tone] .sheetTools {display:flex;gap:8px 14px;align-items:center;flex-wrap:wrap;padding:10px 16px;color:var(--af-text-secondary);font-size:14px}
+  html[data-saig-tone] #find {flex:1;min-width:140px;border:1px solid var(--af-border-control);background:var(--af-surface);color:var(--af-text);height:38px;padding:6px 10px;font:16px/24px var(--af-font-body)}
+  html[data-saig-tone] .sheetTools .text {min-height:36px;font-size:15px;color:var(--af-text)}
+  html[data-saig-tone] .sheetTools .text:disabled {opacity:.45}
+  html[data-saig-tone] .entryTitle {flex-wrap:wrap}
+  @media(max-width:600px){
+    html[data-saig-tone] .sheetTools {gap:4px 14px;padding:8px 12px}
+    html[data-saig-tone] #find {flex-basis:100%;width:100%}
+    html[data-saig-tone] #matches {margin-right:auto}
+  }
+}
+@media screen {
+  html[data-saig-tone] .delta {padding:8px 0;border-bottom:1px solid var(--af-border)}
+  html[data-saig-tone] .delta summary {cursor:pointer;line-height:24px}
+  html[data-saig-tone] .delta .pair {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);overflow-wrap:anywhere}
+  html[data-saig-tone] .delta .pair b {text-align:right}
+  html[data-saig-tone] [data-act=start] {transition:none}
+  html[data-saig-tone] .checkActions [hidden],html[data-saig-tone] #recognize[hidden] {display:none}
+}

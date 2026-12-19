@@ -33,6 +33,8 @@
       <div><span class="sourceTag" id="origin">虚构样例</span>
       <h1>核对报价单和价格表</h1>
       <p>直接核算虚构样例，或选择自己的 XLSX、CSV、TSV 文件。每份最多 2 MB。</p></div>
+      <input type="file" accept=".json" hidden id="archive">
+      <button class="plain" data-act="archive">打开报价档案</button>
       <button class="plain" id="back" data-act="back" hidden>返回当前报价</button>
     </div>
     <div class="sourcesDesk">
@@ -93,6 +95,12 @@
         <nav aria-label="核算工作表" id="tabs"></nav>
         <button class="add" data-act="add"></button>
       </div>
+      <div class="sheetTools">
+        <input type="search" id="find" aria-label="搜索编号、点位或物料" placeholder="搜索编号、点位或物料">
+        <span id="matches" role="status"></span>
+        <button class="text" data-act="undo">撤销</button><button class="text" data-act="redo">重做</button>
+        <button class="text" data-act="save">保存档案</button>
+      </div>
       <div id="triage" hidden>
         <button id="flagOnly" data-act="filter" aria-pressed="false"></button>
         <button data-act="missing" class="text" hidden></button>
@@ -119,7 +127,7 @@
     </aside>
   </div>
   </div>
-  <footer><span data-icon="shield"></span>本地核算 · 编辑内容仅保留在当前页面，刷新前请导出。<button class="text" data-act="guide">核算规则与示例讲解<span data-icon="arrow"></span></button></footer>
+  <footer><span data-icon="shield"></span>本地核算 · 编辑内容仅保留在当前页面，刷新前请保存档案。<button class="text" data-act="guide">核算规则与示例讲解<span data-icon="arrow"></span></button></footer>
 </main>
 <dialog aria-labelledby="dialogTitle"><div id="modal"></div></dialog>
 <div id="toast" role="status"></div>

@@ -1,17 +1,20 @@
 """#27 本机物料核算。识别只接收候选表头，讲解只接受空请求。"""
 import argparse
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import subprocess
 from pathlib import Path
 
-import demo_tables
 import local_model
 
 ROOT = Path(__file__).resolve().parent / "static"
 SOURCES = {"/source/quote.xlsx": "示例报价单.xlsx", "/source/prices.xlsx": "物料价格表.xlsx",
            "/source/alt-quote.xlsx": "春野布展申请.xlsx", "/source/alt-prices.xlsx": "春野制作价目.xlsx"}
 HOST = "127.0.0.1"
+HOSTED = "SAIG_TENANT" in os.environ
+import demo_tables
+GENERATED = True
 FILES = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
          "/recognition.js": ("recognition.js", "text/javascript"),
          "/intake.js": ("intake.js", "text/javascript"),
@@ -53,7 +56,10 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in FILES:
             return self.reply(404, {})
         filename, mime = FILES[self.path]
-        self.reply(200, (ROOT / filename).read_bytes(), mime)
+        data = (ROOT / filename).read_bytes()
+        if HOSTED and filename == "index.html":
+            data = data.replace(b"<html ", b"<html data-hosted ")
+        self.reply(200, data, mime)
 
     def recognize(self):
         lengths = self.headers.get_all("Content-Length", [])
@@ -80,6 +86,8 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, {"source": "local", "model": local_model.MODEL, "mapping": mapping})
 
     def do_POST(self):
+        if HOSTED:
+            return self.reply(405, {})
         if not self.local() or self.headers.get("Origin") != "http://" + self.headers["Host"]:
             return self.reply(403, {})
         if self.path == "/api/recognize":

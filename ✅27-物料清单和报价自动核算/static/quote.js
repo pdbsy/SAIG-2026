@@ -75,15 +75,21 @@ const Quote = (() => {
       }
       if (row.qty !== p.qty) add(p.id, '数量不符', row.qty, p.qty, () => row.qty = p.qty);
     }
+    // Compare each point once, including duplicates, omitted and unregistered items.
+    const differences = new Map();
+    s.rows.forEach((r,i)=>differences.set(r.id,(differences.get(r.id) || 0n) + lines[i].total));
     let target = 0n;
     for (const p of s.points) {
       const m = prices.get(p.mat), r = baseline(p);
-      target += line(r, m).total;
+      const cost = line(r, m).total;
+      target += cost;
+      differences.set(p.id,(differences.get(p.id) || 0n) - cost);
       if (!matched.has(p.id)) add(p.id, '点位漏报', '未报价', m.name + ' × ' + p.qty, () => {
         const position = s.rows.findIndex(other => s.points.findIndex(point => point.id === other.id) > s.points.indexOf(p));
         s.rows.splice(position < 0 ? s.rows.length : position, 0, r);
       });
     }
+    const taxDifference = tax - (target * cents(s.benchmark) + 5000n) / 10000n;
     target += (target * cents(s.benchmark) + 5000n) / 10000n;
     if (cents(s.rate) !== cents(s.benchmark))
       add('整单', '税点不符', s.rate + '%', s.benchmark + '%', () => s.rate = s.benchmark);
@@ -93,7 +99,7 @@ const Quote = (() => {
       add('整单', '合计不符', cash(cents(s.declared)), cash(gross), () => s.declared = '');
     if (s.written && s.written.replace(/\s/g, '').replace(/^人民币/, '').replace(/圆/g, '元').replace(/正$/, '整').replace(/角$/, '角整') !== words)
       add('整单', '大写不符', s.written, words, () => s.written = '');
-    return {issues, net, tax, gross, words, lines, matched, target, prices, points};
+    return {issues, net, tax, gross, words, lines, matched, target, prices, points, differences, taxDifference};
   }
   function repair(s) {
     for (const issue of audit(s).issues) issue.fix();

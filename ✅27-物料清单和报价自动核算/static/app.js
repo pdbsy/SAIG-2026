@@ -3,6 +3,11 @@ const $ = selector => document.querySelector(selector);
 const {audit, repair, money, cents} = Quote;
 let sheet, tab = 'rows', result, dirty = false, timer;
 let rowFilter = 'all';
+const hosted=document.documentElement.hasAttribute('data-hosted');
+if(hosted) {
+  $('#recognize').hidden=true;
+  $('.readerLine p').textContent='托管模式仅在浏览器手动匹配，表头和数据不上传。';
+}
 const dialog = $('dialog'), modal = $('#modal');
 const icons = {
   spark:'M10 3l2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4L10 3M19 2v5m-2.5-2.5h5',
@@ -69,14 +74,97 @@ function reviewRows(issues) {
   $('#triage').hidden=filter.hidden&&absent.hidden&&totals.hidden;
   return alerts;
 }
+// Keep the history in this tab. Only normalized working data enters a user-saved file.
+const undoStack=[], redoStack=[];
+function revise(change) {
+  const before=structuredClone(sheet);
+  change();
+  undoStack.push(before);
+  if (undoStack.length>50) undoStack.shift();
+  redoStack.length=0;
+  dirty=true;
+  render();
+}
+function travel(from,to) {
+  if (!from.length) return;
+  to.push(sheet);
+  sheet=from.pop();
+  dirty=true;
+  render();
+  notify('已更新 · 含税 '+yen(result.gross)+' · '+result.issues.length+' 处待复核');
+}
+function checkedProject(input) {
+  function check(ok) { if (!ok) throw Error('档案格式或字段无效，未替换当前报价。'); }
+  function string(v,limit=256,optional=false) {
+    check(typeof v==='string' && v.length<=limit && (optional || v.trim()));
+    return v;
+  }
+  function list(values,convert) {
+    check(Array.isArray(values) && values.length<=100);
+    return values.map(convert);
+  }
+  const prices=list(input.prices,p=>{
+    check(Recognition.units.includes(p.unit));
+    return {id:string(p.id),name:string(p.name,60),unit:p.unit,price:decimal(string(p.price,16),999999)};
+  });
+  const byId=new Map(prices.map(p=>[p.id,p]));
+  check(byId.size===prices.length);
+  function line(r) {
+    const m=byId.get(r.mat);
+    check(m && (m.unit==='㎡' || (r.w==='' && r.h==='')));
+    const coord=(v,k)=>m.unit==='㎡'?integer(string(v,5),k):'';
+    return {id:string(r.id),mat:r.mat,w:coord(r.w,'宽'),h:coord(r.h,'高'),qty:integer(string(r.qty,5),'数量')};
+  }
+  const points=list(input.points,p=>({...line(p),place:string(p.place)}));
+  check(new Set(points.map(p=>p.id)).size===points.length);
+  const rows=list(input.rows,r=>({...line(r),price:decimal(string(r.price,16),999999)}));
+  const amount=v=>string(v,21,true) && decimal(v,'999999999999999999');
+  for(const k of ['noPointList','linkedTax']) check(typeof input[k]==='boolean');
+  return {project:string(input.project,80),prices,points,rows,rate:rate(string(input.rate,8)),
+    benchmark:rate(string(input.benchmark,8)),declared:amount(input.declared),taxDeclared:amount(input.taxDeclared),
+    written:string(input.written,80,true),noPointList:input.noPointList,linkedTax:input.linkedTax};
+}
+function saveProject() {
+  try {
+    const state=checkedProject({noPointList:false,linkedTax:false,...sheet});
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([JSON.stringify({format:'SAIG27-v1',state})],{type:'application/json'}));
+    link.download='尺单-报价档案.json';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    notify('档案包含价格和点位，请妥善保管。');
+  } catch { notify('无法保存档案，请检查字段长度或先导出 CSV。'); }
+}
+$('#archive').onchange=async event=>{
+  const file=event.target.files[0];
+  event.target.value='';
+  if(!file)return;
+  try {
+    if(file.size>2*1024*1024) throw Error();
+    const data=JSON.parse(await file.text());
+    if(data.format!=='SAIG27-v1')throw Error();
+    const state=checkedProject(data.state);
+    const report=audit(state);
+    show('恢复报价档案？','<p>'+esc(state.project)+' · '+state.rows.length+' 行 · 含税 '+yen(report.gross)+
+      '</p><p>将替换当前报价并清空撤销记录。档案由本机重新核算，请另核原始凭证。</p>'+
+      '<div class="bottom"><button data-act="close">取消</button><button id="restore" class="solid">确认恢复</button></div>');
+    $('#restore').onclick=()=>reload(false,true,{state,custom:true,archive:true});
+  } catch { show('无法打开档案','<p>请选择 2 MB 内的尺单 JSON 档案。当前报价保持不变。</p>'); }
+};
+$('#find').oninput=()=>render();
+
 function render() {
+  const query=$('#find').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  let visible=0;
+  $('[data-act=undo]').disabled=!undoStack.length;
+  $('[data-act=redo]').disabled=!redoStack.length;
   names.points=sheet.noPointList?'报价快照':'点位清单';
   const limited=limits();
   result = audit(sheet);
   const {issues, points, prices, lines, gross, tax, net, matched, words} = result;
   const alerts=reviewRows(issues);
   $('#project').textContent = sheet.project;
-  $('#ref').textContent = active.custom ? '按导入材料核算' : 'QT-2026-027';
+  $('#ref').textContent = active.archive ? '本机档案 · 请核原始凭证' : active.custom ? '按导入材料核算' : 'QT-2026-027';
   $('[data-act="drill"]').hidden=active.custom;
   $('[data-act="reset"]').lastChild.textContent=active.custom?'重置报价':'重置样例';
   $('#mode').textContent = dirty ? '本地编辑' : active.custom ? '本机文件' : '虚构样例';
@@ -94,6 +182,9 @@ function render() {
     const alarms = [...(alerts.get(r.id)||[])];
     if (rowFilter==='issues' && !alarms.length) return '';
     if (rowFilter==='missing' && !alarms.includes('点位漏报')) return '';
+    const haystack=[r.id,m.id,m.name,p?.place,m.unit,...alarms].join(' ').toLowerCase();
+    if (!query.every(word=>haystack.includes(word))) return '';
+    visible++;
     const mismatch = tab==='rows' ? ['尺寸不符','数量不符','尺寸不符','单价不符'] : [];
     let cells;
     if (tab === 'rows') cells = [m.name, spec(r), r.qty, lines[i].size,
@@ -111,8 +202,9 @@ function render() {
   }).join('');
   const pre = tab === 'prices' ? `<div class="taxbar">基准税点 <b>${sheet.benchmark}%</b>
     <button class="text" data-act="benchmark">修改基准税点${icon('edit')}</button></div>` : '';
+  $('#matches').textContent=visible+' / '+sheet[tab].length+' 行';
   $('#table').innerHTML = pre + `<table class="${tab}"><thead><tr>${heads[tab].map(h=>`<th>${h}</th>`).join('')}<th aria-label="编辑"></th></tr></thead><tbody>${rows}</tbody></table>`
-    + (rows ? '' : '<p class="empty">当前工作表为空，请先新增记录。</p>');
+    + (rows ? '' : query.length ? '<p class="empty">没有匹配记录，请调整搜索或筛选条件。</p>' : '<p class="empty">当前工作表为空，请先新增记录。</p>');
   const notes = {
     rows:'选择明细行可编辑报价。面积已乘数量，“—”表示按件计价。单价均未含税。',
     points:sheet.noPointList?'由本次报价生成，仅用于追踪后续改动。请另附独立点位表核对原始漏项。':'一个编号对应一项物料。新增点位后，可在复核中补齐缺项。',
@@ -120,6 +212,7 @@ function render() {
   };
   $('#sheetNote').innerHTML = icon('info') + (rowFilter==='all' ? notes[tab] :
     (rowFilter==='missing'?'只列出漏报点位，点击「复核问题」可补齐。':'只列出待复核行。')+'合计仍按全部报价计算。');
+  if(query.length) $('#sheetNote').textContent='搜索只影响显示。合计、打印和导出仍按全部报价计算。';
   $('#total').textContent = money(gross);
   $('#total').classList.toggle('long', money(gross).length >= 11);
   $('#words').textContent = words;
@@ -140,7 +233,7 @@ function render() {
     <div><h2>${bad ? '发现 ' + issues.length + ' 处错漏' : empty ? '请新增点位' : limited ? '已核算，待核对' : '核对通过'}</h2>
     <p>${bad ? '含税合计较基准' + (gross === result.target ? '无差额' : (gross > result.target ? '多 ' : '少 ') + yen(gross > result.target ? gross-result.target : result.target-gross)) : empty ? '需要点位清单作为比对依据' : limited ? '' : '当前报价与基准一致'}${limited ? (bad ? '。' : '')+limited : ''}</p></div></div>
     <div class="checks">${checks.map(([name,ok])=>`<span class="${ok ? '' : 'bad'}">${icon(ok?'ok':'warn')}${name}</span>`).join('')}</div>
-    <div class="checkActions"><button class="localAdvice" data-act="assist">${icon('spark')}本地 AI 建议</button>
+    <div class="checkActions"><button class="localAdvice" data-act="assist" ${hosted?"hidden":""}>${icon('spark')}本地 AI 建议</button>
     <button class="wide${ready?'':' solid'}" data-act="review">${bad ? '复核问题' : '查看复核明细'}${icon('go')}</button></div>`;
 }
 function notify(text) {
@@ -190,9 +283,7 @@ function form(title, fields, save, {remove, submit = '保存修改', wide = fals
     e.preventDefault();
     try {
       const values = Object.fromEntries([...new FormData(el)].map(([k,v])=>[k,v.trim()]));
-      save(values);
-      dirty = true;
-      render();
+      revise(()=>save(values));
       dialog.close();
     } catch (error) {
       clearError();
@@ -260,7 +351,7 @@ function edit(index) {
     const message = tab === 'points' ? '将保留原报价行，复核会提示未登记点位。' : '删除后将重新计算并复核。';
     show('确认删除 ' + old.id + '？', `<p>${message}</p><div class="bottom"><button data-act="close">取消</button>
       <button class="solid" id="confirmDelete">确认删除</button></div>`);
-    $('#confirmDelete').onclick = () => {list.splice(index, 1); dirty = true; dialog.close(); render();};
+    $('#confirmDelete').onclick = () => {revise(()=>list.splice(index,1)); dialog.close();};
   };
   if (material) {
     const linked = old && [...sheet.points, ...sheet.rows].some(r => r.mat === old.id);
@@ -330,6 +421,17 @@ function edit(index) {
   };
   syncSize();
 }
+function deltaBreakdown() {
+  const magnitude=n=>n<0n?-n:n;
+  const entries=[...result.differences].filter(([,n])=>n!==0n)
+    .sort((a,b)=>Number(magnitude(b[1])-magnitude(a[1])));
+  if (!entries.length && !result.taxDifference) return '';
+  const delta=n=>n===0n?'0.00 元':(n<0n?'少 ':'多 ')+money(magnitude(n))+' 元';
+  return '<details class="delta"><summary>按点位核对差额 · 含税'+delta(result.gross-result.target)+'</summary>'+
+    '<p>同一编号的报价合并比较，点位差额按未税金额从大到小排列，税额单列。</p>'+
+    entries.map(([id,value])=>label(esc(id+' · '+(result.points.get(id)?.place||'未登记')),delta(value))).join('')+
+    label('整单税额差',delta(result.taxDifference))+'</details>';
+}
 function review() {
   const {issues, target, gross, points, words} = result;
   const summary = `<div class="hint">${label('当前含税合计', yen(gross))}${label('基准含税合计',yen(target))}</div>${limits()?'<p>'+limits()+'。</p>':''}`;
@@ -338,7 +440,7 @@ function review() {
     <p>未税 ${yen(result.net)} × ${sheet.rate}% = 税额 ${yen(result.tax)}<br>含税合计 ${yen(gross)}<br>${words}</p>
     <p>${sheet.written ? '手填大写与计算结果一致。' : '未手填大写，已按计算结果生成。'}</p>
     <div class="bottom"><button data-act="close">完成</button><button class="solid" data-act="export">导出报价</button></div>` : '<p>点位清单为空，请先新增点位。</p>'));
-  show('复核问题 · ' + issues.length + ' 处', summary +
+  show('复核问题 · ' + issues.length + ' 处', summary + deltaBreakdown() +
     '<p>逐项对照原单与基准。修正明细后，税额、合计和大写会重新计算。</p>' +
     '<div class="reviewHead" aria-hidden="true"><span>点位与问题</span><span>当前值</span><span>建议值</span><span>操作</span></div>' +
     issues.map((x,i)=>`<div class="problem"><b><em>${esc(x.id)}</em>${esc(x.title)}</b>
@@ -353,6 +455,7 @@ function exportRows() {
     ['点位编号','点位名称','物料','宽(mm)','高(mm)','数量','面积(㎡)','计价单位','未税单价(元)','合价(元)'],
     ...sheet.rows.map((r,i)=>[r.id,points.get(r.id)?.place||'未登记',prices.get(r.mat).name,r.w,r.h,r.qty,
       lines[i].size, prices.get(r.mat).unit, r.price, money(lines[i].total,false)]),
+    ...(active.archive?[['来源','本机恢复档案，原始凭证需另核']]:[]),
     ...(limits()?[['复核范围',limits()]]:[]),
     ['未税合计',money(net,false)], ['税点',sheet.rate+'%'], ['税额',money(tax,false)],
     ['含税合计',money(gross,false)], ['人民币大写',words],
@@ -391,7 +494,7 @@ function printSheet() {
   if (!sheet || !$('#intake').hidden) return;
   const rows = exportRows();
   const end = sheet.rows.length + 3;
-  const problems = rows.findIndex(row=>row[0]==='复核对象');
+  const problems = rows.findIndex((row,i)=>i>=end && row[0]==='复核对象');
   const summary = rows.slice(end,problems < 0 ? -1 : problems);
   $('#print').innerHTML = `<div class="print-head"><h1>物料报价单</h1><strong>${esc(rows[1][1])}</strong></div>
     <p>${esc(sheet.project)}　／　人民币元</p>` +
@@ -403,13 +506,18 @@ function printSheet() {
 window.addEventListener('beforeprint',printSheet);
 async function guide() {
   show('核算规则与示例讲解', `<h3>从点位核对到整单金额</h3>
-    <p>选择 XLSX、CSV 或 TSV 后，检查表头行，点击「本地 AI 识别」。核对字段和税点，点击「应用并预览」后开始核算。无模型时可手动匹配。原单空白单价按编号或名称查价，已填单价保留供比对。没有独立点位表时，无法判断原单是否漏报。在报价清单逐行填写，或通过复核补齐漏项。修改基准不会自动覆盖报价。</p>
+    <p>选择 XLSX、CSV 或 TSV 后，检查表头行，${hosted?"点击「手动匹配」。":"点击「本地 AI 识别」。"}核对字段和税点，点击「应用并预览」后开始核算。无模型时可手动匹配。原单空白单价按编号或名称查价，已填单价保留供比对。没有独立点位表时，无法判断原单是否漏报。在报价清单逐行填写，或通过复核补齐漏项。修改基准不会自动覆盖报价。</p>
     <p>面积按宽 × 高 × 数量 ÷ 1,000,000 计算，单位为平方米。按件物料只乘数量。未税单价乘计价量后每行四舍五入到分，汇总后乘税点，税额四舍五入到分。</p>
     <p>税点为虚构示例。手填金额均可留空。大写按本页格式核对，允许“人民币”前缀、圆或元、正或整及空格。</p>
     <h3>固定虚构案例</h3><p>入口立牌每套 150 元，点位要求 3 套，报价只填 2 套。演示税点为 6%。</p>
     <div class="hint">示例答案 · 少报 1 套，未税少 150 元，含税少 159 元。</div>
     <p id="localInfo">正在检查本机模型…</p><button data-act="explain" disabled>用本地模型讲解示例</button><p id="answer" aria-live="polite"></p>`);
   const info = $('#localInfo'), button = $('[data-act="explain"]');
+  if (hosted) {
+    button.hidden=true;
+    info.textContent='托管模式请使用手动匹配，所有核算在浏览器完成。';
+    return;
+  }
   try {
     const data = await (await fetch('/api/status')).json();
     button.disabled = !data.local;
@@ -558,6 +666,8 @@ function reload(broken, force=false, source=active) {
     return;
   }
   dialog.close();
+  undoStack.length=redoStack.length=0;
+  $('#find').value='';
   active=source;
   sheet = sample(broken);
   viewInputs(false);
@@ -572,6 +682,10 @@ document.addEventListener('click', e => {
   if (!target) return;
   const {act, key, index} = target.dataset;
   switch (act) {
+    case 'undo': travel(undoStack,redoStack); break;
+    case 'redo': travel(redoStack,undoStack); break;
+    case 'save': saveProject(); break;
+    case 'archive': $('#archive').click(); break;
     case 'start': if(pending)reload(false,false,pending); break;
     case 'sources': viewInputs(true); break;
     case 'back': viewInputs(false); break;
@@ -584,7 +698,7 @@ document.addEventListener('click', e => {
       $('#tabs [aria-pressed=true]').focus({preventScroll:true}); break;
     case 'filter': rowFilter=rowFilter==='all'?'issues':'all'; render(); break;
     case 'missing':
-      tab='points'; rowFilter='missing'; render();
+      $('#find').value=''; tab='points'; rowFilter='missing'; render();
       $('#tabs [aria-pressed=true]').focus({preventScroll:true}); break;
     case 'orderIssues': totals(); break;
     case 'rename': form('修改项目名',input('项目名','project',sheet.project,'text',40),v=>sheet.project=text(v.project,'project')); break;
@@ -602,8 +716,8 @@ document.addEventListener('click', e => {
         dialog.scrollTop = 0;
         break;
       }
-      if (act === 'fix') result.issues[index].fix(); else repair(sheet);
-      dirty = true; render(); review();
+      revise(()=>act==='fix' ? result.issues[index].fix() : repair(sheet));
+      review();
       if (act==='fix') {
         const fixes=modal.querySelectorAll('[data-act=fix]');
         (fixes[Math.min(Number(index),fixes.length-1)]||modal.querySelector('.bottom button'))?.focus();
