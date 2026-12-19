@@ -500,3 +500,29 @@ test('先开后台也不会接管课表，重新登录收回旧权限，后台�
   assert.equal((await post({action:'login',code:'wrong'})).status,429)
   assert.equal((await post({action:'logout'},{'x-reviewer':next.token})).status,200)
 })
+
+test('日记按本人权限与事件版本编排，预置素材亦须真实模型，失败不变更事实',async()=>{
+  const {createDemo}=await import('../demo.mjs')
+  const {createModel}=await import('../model.mjs')
+  let calls=0
+  const model=createModel({cloud:true,key:'fixture-only',transport:async(_,options)=>{
+    const payload=JSON.parse(JSON.parse(options.body).messages[1].content)
+    assert.deepEqual(Object.keys(payload).sort(),['options','role','style'])
+    assert.doesNotMatch(JSON.stringify(payload),/T11-|小禾|楼栋|食堂|账号|课表|信用/)
+    calls++
+    return Response.json({choices:[{message:{content:JSON.stringify({selected:payload.options.map(()=>0)})}}]})
+  }})
+  const session=createDemo(model), state=session.read(), entry=state.desk('A').examples[0]
+  const act=(who,id)=>session.send(state.actors[who],{id:'diary-'+calls+'-'+who,task:state.order.task,rev:state.order.rev,type:'diary_generate',data:{entryId:id}})
+  assert.equal(entry.generated,undefined)
+  await assert.rejects(act('B','f'.repeat(64)),/本人/)
+  assert.equal(calls,0)
+  const result=await act('A',entry.entryId)
+  assert.equal(result.preview.generated.source,'cloud')
+  assert.deepEqual(result.preview.generated.entries,entry.entries)
+  assert.equal(session.read().desk('B').examples[0].generated,undefined)
+  assert.deepEqual((await act('A',entry.entryId)).preview.generated,result.preview.generated)
+  assert.equal(calls,1)
+  assert.equal(session.read().version,state.version)
+  assert.deepEqual(session.read().desk('A').wallet,state.desk('A').wallet)
+})

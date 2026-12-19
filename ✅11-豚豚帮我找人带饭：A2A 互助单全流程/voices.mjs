@@ -38,6 +38,16 @@ export const styles=['严谨','活泼','温柔']
 export function voice(trait,type){
   return lines[type]?.[Math.max(0,styles.indexOf(trait))]
 }
+// Only fixed event sentences may become diary candidates. Quotes retain their original speaker.
+export function diaryOptions(entries){
+  return entries.map(entry=>{
+    const quote=entry.match(/^(接单|委托)豚豚说 “(.+)”$/u)
+    const sentence=quote?.[2]??entry
+    const alternatives=Object.values(lines).find(list=>list.includes(sentence))||[sentence]
+    const wrap=text=>quote?quote[1]+'豚豚说 “'+text+'”':text
+    return [...new Set([entry,...alternatives.map(wrap)])]
+  })
+}
 export function diary(o,id){
   const style=o.voices?.[id]
   if(!style)return null

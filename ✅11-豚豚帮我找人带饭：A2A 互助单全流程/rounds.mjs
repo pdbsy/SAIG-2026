@@ -18,8 +18,8 @@ const samples=[
 const sampleText=samples.map(([num,item,deadline,place,meal,fee])=>
   '请从'+num+'食堂带'+item+'，'+deadline+'前送到'+place+'。餐费'+meal+'积分，跑腿费'+fee+'积分。')
 
-async function simulate(text,allowAutonomy){
-  const sandbox=createDemo(createModel(),{now:()=>Date.parse('2026-12-18T11:30:00+08:00')})
+async function simulate(text,allowAutonomy,parsed){
+  const sandbox=createDemo({...createModel(),parse:async()=>parsed},{now:()=>Date.parse('2026-12-18T11:30:00+08:00')})
   const view=()=>sandbox.read()
   const order=()=>view().order
   let n=0
@@ -65,15 +65,16 @@ function stats(rows){
     meanAccepted:mean(successes),meanAll:mean(rows),maxAsked:Math.max(0,...rows.flatMap(row=>row.rounds.map(r=>r.length)))}
 }
 
-async function compare(texts){
+async function compare(texts,model=createModel()){
   if(!Array.isArray(texts)||!texts.length||texts.length>10)throw Error('一次可试派 1 到 10 条虚构求助。')
   const manual=[],assisted=[]
   for(const [index,text] of texts.entries()){
     try{
       if(typeof text!=='string'||!text.trim()||text.length>240||/[\r\n]/.test(text))
         throw Error('每行一条虚构求助，最多 240 字。')
-      manual.push(await simulate(text.trim(),false))
-      assisted.push(await simulate(text.trim(),true))
+      const parsed=await model.parse(text.trim(),'11:30')
+      manual.push(await simulate(text.trim(),false,parsed))
+      assisted.push(await simulate(text.trim(),true,parsed))
     }catch(error){
       throw Error('第 '+(index+1)+' 条未能试派。'+error.message)
     }
@@ -82,9 +83,9 @@ async function compare(texts){
 }
 
 let cached
-export async function replay(texts){
-  // A judge's input is processed only in fresh, local simulations, never cached.
-  if(texts!==undefined)return compare(texts)
+export async function replay(texts,model){
+  // Judge input uses the caller's model once per text, then deterministic dispatch twice.
+  if(texts!==undefined)return compare(texts,model)
   // A repeat visit reads the same immutable, fictional cohort. No session data is cached.
   if(!cached)cached=compare(sampleText).catch(error=>{cached=undefined;throw error})
   return structuredClone(await cached)

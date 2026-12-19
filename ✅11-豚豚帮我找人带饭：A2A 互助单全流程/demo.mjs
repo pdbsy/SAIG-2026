@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomUUID,createHash } from 'node:crypto'
 import {initialBio,interpret,planProfile} from './personal.mjs'
 import { mergeAddresses } from './public/addresses.js'
 import {createAgent, rejection, contactAgent, queryAgent, rpcError} from './a2a.mjs'
@@ -6,7 +6,7 @@ import {planner,record,originalInvite,propose,audit,exhaust} from './dispatch.mj
 import {authorize,settle,post,wallet} from './ledger.mjs'
 import {blocked,safeText,comments,guardReply,challenges,defaults,configure,outbound} from './guard.mjs'
 import {personalRecords,metrics,addRecord,createBook,evidence,reviewCase,belongs} from './trust.mjs'
-import {diary,examples,styles,voice} from './voices.mjs'
+import {diary,diaryOptions,examples,styles,voice} from './voices.mjs'
 import { places, routeFor, number, ownSchedule, profile, validateSchedules, validTime, mins, hhmm, canReply, offerKey, connectedOffers, alongTrip } from './public/campus.js'
 
 const names = ['小禾','阿杰','小满','文竹','安安','东东','小雨','海星','言言','小棠','林森','飞鱼','嘉木','小蓝','果果','星野','阿南','七七','云朵','小夏']
@@ -76,9 +76,9 @@ async function transition(s,model,people,actor,{type,data,id},trip,ctx) {
       check(typeof data.text==='string' && data.text.trim() && data.text.length<=240,'请用 240 字以内描述虚拟求助。')
       safeText(data.text)
       s.text=data.text.trim()
-      s.source=data.source??'mock'
-      check(s.source==='mock'||(s.source==='cloud' && model.mode==='cloud'),'当前服务未启用云端解析，请使用模拟解析。')
-      s.draft=await model.parse(s.text,s.source,s.time)
+      s.source=data.source??model.mode
+      check(s.source===model.mode,'任务卡解析使用当前云端比赛模型，请重新提交。')
+      s.draft=await model.parse(s.text,s.time)
       s.phase='draft'
       owner({source:s.source})
       record(s,'agent:'+actor,'owner:'+actor,'draft',s.draft)
@@ -230,6 +230,12 @@ export function createDemo(model,{now=Date.now}={}) {
         canAppeal:c.status==='已确认'&&!c.log.some(entry=>entry.status==='申诉中')}
     })
   }
+  const composedDiaries=new Map(),pendingDiaries=new Set()
+  const diaryId=entry=>createHash('sha256').update(JSON.stringify(entry)).digest('hex')
+  const decorateDiary=(id,entry)=>{
+    const entryId=diaryId(entry),generated=composedDiaries.get(id+':'+entryId)
+    return {...entry,entryId,...(generated?{generated}:{} )}
+  }
   function desk(id){
     const p=who(id)
     const {blocked,dorm,auto,audit}=p.policy
@@ -239,7 +245,7 @@ export function createDemo(model,{now=Date.now}={}) {
     diaries.push(...withdrawnDiaries.filter(row=>row.id===id).map(row=>row.entry))
     return {wallet:wallet(id,orders,journal),limits:p.limits,auto,blocked,dorm,audit,comments,
       trust:metrics(book,id),records,notices:noticesFor(id,records),
-      styles,diaries,examples,disputes:[...mine,...archive.filter(o=>belongs(o,id))].filter(o=>o.dispute).map(o=>({task:o.task,...o.dispute}))}
+      styles,diaries:diaries.map(entry=>decorateDiary(id,entry)),examples:examples.map(entry=>decorateDiary(id,entry)),disputes:[...mine,...archive.filter(o=>belongs(o,id))].filter(o=>o.dispute).map(o=>({task:o.task,...o.dispute}))}
   }
   function reviews(){
     return {cases:book.cases.map(c=>evidence(book,c)),disputes:[...orders,...archive].filter(o=>o.dispute).map(o=>({
@@ -359,9 +365,30 @@ export function createDemo(model,{now=Date.now}={}) {
       me.policy.hits=[...me.policy.hits.filter(h=>now()-h.at<60000).slice(-59),{peer:data.peer,at:now()}]
       return {preview:{result}}
     }
+    if(cmd.type==='diary_generate'){
+      check(Object.keys(data).length===1&&typeof data.entryId==='string'&&/^[a-f0-9]{64}$/.test(data.entryId),'请选择本人事件记录或预置虚构样例。')
+      const find=()=>{const mine=desk(actor);return [...mine.diaries,...mine.examples].find(entry=>entry.entryId===data.entryId)}
+      const entry=find()
+      check(entry,'该事件记录已更新或不属于本人，请刷新后重试。')
+      if(entry.generated)return {preview:{entryId:entry.entryId,generated:entry.generated}}
+      check(model.mode==='cloud'&&typeof model.composeDiary==='function','日记需要比赛模型，请配置授权后重试。')
+      const name=actor+':'+entry.entryId
+      check(!pendingDiaries.has(name),'正在编排本篇日记，请稍等。')
+      pendingDiaries.add(name)
+      try{
+        const options=diaryOptions(entry.entries)
+        const generated=await model.composeDiary({style:entry.style,role:entry.role,options})
+        check(generated?.source==='cloud'&&generated.entries?.length===options.length&&generated.entries.every((text,i)=>options[i].includes(text)),'比赛模型未返回合规日记。')
+        check(find(),'事件记录已更新，请核对后重新生成。')
+        composedDiaries.set(name,generated)
+        // Bound the presentation cache; no order, balance, authorization or history is changed.
+        if(composedDiaries.size>200)composedDiaries.delete(composedDiaries.keys().next().value)
+        return {preview:{entryId:entry.entryId,generated}}
+      }finally{pendingDiaries.delete(name)}
+    }
     if(cmd.type==='rounds'){
       check(Object.keys(data).every(k=>k==='texts'),'试派只支持虚构求助文本。')
-      return {preview:await (await import('./rounds.mjs')).replay(data.texts)}
+      return {preview:await (await import('./rounds.mjs')).replay(data.texts,model)}
     }
     if(cmd.type==='trial')return {preview:{checks:challenges.map(t=>guardReply(t))}}
     if(cmd.type==='auto'){
@@ -421,9 +448,9 @@ export function createDemo(model,{now=Date.now}={}) {
         check(rule,'这条规则已修改，请刷新。')
         changes=[{...rule,remove:true}]
       }else{
-        const {text,source='mock'}=data
+        const {text,source=model.mode}=data
         check(Object.keys(data).every(k=>['text','source'].includes(k))&&typeof text==='string'&&text.trim()&&text.length<=240,'请用 240 字以内描述本人的修改。')
-        check(source==='mock'||(source==='cloud'&&model.mode==='cloud'&&model.profile),'请使用本地识别。')
+        check(source===model.mode,'个人表达使用当前比赛模型，请重新提交。')
         if(source==='cloud')safeText(text)
         const phrase=source==='cloud'?await model.profile(text,order.time):text
         changes=interpret(phrase,people,map)
@@ -433,7 +460,7 @@ export function createDemo(model,{now=Date.now}={}) {
       const pending=[...checkPending(person,plan.rules,map,plan.preferences).keys()]
       const id=randomUUID()
       previews.set(actor,{id,plan,pending,task:order.task,rev:order.rev})
-      return {preview:{id,updates:plan.updates,affected:pending.length,source:data.source??'mock'}}
+      return {preview:{id,updates:plan.updates,affected:pending.length,source:data.remove?'rule':data.source??model.mode}}
     }
     if(cmd.type==='profile_apply'){
       const entry=previews.get(actor)

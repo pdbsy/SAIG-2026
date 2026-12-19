@@ -4,7 +4,7 @@ class TrialRounds extends HTMLElement {
     if(this.firstElementChild)return
     this.innerHTML=`<section class="block"><h3>十单试派</h3>
       <p>在独立的虚构校园里比较手动和授权代接，不影响本人的订单和积分。</p>
-      <div class="buttons"><button class="secondary" type="button">查看十单试派</button>
+      <div class="buttons"><button class="secondary" type="button">查看固定十单回放</button>
       <button class="primary" type="button" data-write>现场出题</button></div></section>`
     this.querySelector('button').onclick=()=>this.open()
     this.querySelector('[data-write]').onclick=()=>this.open(true)
@@ -27,7 +27,7 @@ class TrialRounds extends HTMLElement {
   edit(){
     const section=this.querySelector('section')
     section.innerHTML=`<h3>现场出题</h3>
-      <p>每行一条，共 1–10 条虚构带饭求助。可改写下方示例或直接粘贴。模拟时间 11:30，单笔最多 50 积分。仅在本机试派，不通知同学、不调用云端。</p>
+      <p>每行一条，共 1–10 条虚构带饭求助。可改写下方示例或直接粘贴。模拟时间 11:30，单笔最多 50 积分。提交后每条虚构求助使用一次比赛模型解析，后续在本机试派，不通知同学。请勿输入个人信息。</p>
       <form>
         <label for="trial-texts">求助内容</label>
         <small>示例　从一食堂带一份热干面，12:00 前送到二教，餐费 8 积分，跑腿费 3 积分。</small>

@@ -212,7 +212,7 @@ async function send(owner,type,data={},id=crypto.randomUUID(),target=s) {
   generation++
   $('#notice').hidden=true
   document.body.classList.add('busy')
-  $('#stage').dataset.progress=type==='parse'?(data.source==='cloud'?'云端正在整理需求…':'正在整理需求…'):'豚豚处理中…'
+  $('#stage').dataset.progress=type==='parse'?('模型正在整理需求…'):'豚豚处理中…'
   $('#work').inert=true
   try {
     const res=await fetch(endpoint, {
@@ -259,15 +259,14 @@ function example(time){
   return initial.replace(/今天中午 12 点|11:50|12:05/,deadline)
 }
 function compose() {
-  const cloud=view.mode==='cloud'
   const initial=example(s.time)
   return title('今天想吃什么？',`<span class="owner">${avatar(account)}${name(account)} · 委托人 ${accountNumber(account)}</span>`)+`
     <label class="prompt"><textarea aria-label="虚拟带饭需求" maxlength="240" placeholder="想吃什么、在哪取、送到哪、最晚几点送达，餐费和跑腿费各多少？">${esc(s.text || initial)}</textarea>
     <span id="count"></span></label>
-    ${cloud?'<div class="parse-note">云端仅解析本次原话，每次生成消耗一次调用。只填虚构需求，请勿输入个人信息或密钥。</div>':''}
+    <div class="parse-note">提交本次虚构原话给比赛模型，可能消耗一次调用。请勿输入个人信息或密钥。<button class="link" data-do="cloud-help">配置说明</button></div>
     <div class="row actions compose-actions"><button class="link" data-do="example">${icon('swap')}换个示例</button>
-    <div class="buttons">${cloud?'<button class="secondary" data-do="parse">模拟解析</button>'+primary('cloud-parse','云端生成任务卡'):primary('parse','生成任务卡')}</div></div>
-    ${cloud?'':'<div class="parse-note">模拟解析会整理为 6 项需求，可核对并复制 JSON。<button class="link" data-do="cloud-help">如何用云端解析</button></div>'}
+    <div class="buttons">${primary('parse','模型生成任务卡')}</div></div>
+
     <div class="dispatch-note">${icon('people')}<span>邀请先发给同学的豚豚。宿舍限同性，有课或不符合接单规则时自动拒绝。</span></div>`
 }
 
@@ -275,7 +274,7 @@ function draft() {
   const source=s.source??view.mode
   return title('核对任务卡','<button class="link" data-do="back">返回修改原话</button>')+`
     <div class="original">
-      <div class="row"><span id="parse-source">${source==='copy'?'同款需求 · 请核对后发单':source==='cloud'?'云端解析':'模拟解析'}</span><span id="field-count"></span></div>
+      <div class="row"><span id="parse-source">${source==='copy'?'同款需求 · 请核对后发单':source==='cloud'?'云端解析':'测试样例解析'}</span><span id="field-count"></span></div>
       <p>${esc(s.text)}</p>
     </div>
     <form id="draft">
@@ -720,7 +719,7 @@ function render(result,phase=result.order.phase) {
     ${me.rules?`<button class="rules-link" data-do="rules" aria-label="接单规则">${icon('shield')}接单规则<span>${filters.length?esc(filters.join('、')):'按课表、宿舍和时间筛选'}</span>${icon('next')}</button>`:''}`
   $('[data-do="reset"]').hidden=view.multiple||view.hasHistory||!!s.requester&&!mine()||['picked','delivered','review','done','dispute','refunded','idle'].includes(s.phase)
   $('[data-do="log"]').hidden=!!s.requester&&!mine()&&account!==s.candidate&&!pendingInvite()
-  $('#mode').textContent=view.mode==='mock'?'模拟响应 · 0 消耗':'云端解析可用'
+  $('#mode').textContent='比赛模型 · API 解析'
   $('#mode').classList.toggle('cloud',view.mode==='cloud')
   // 争议或退款只能标记实际走过的步骤，不能把未发生的收货和互评打勾。
   const interrupted=['dispute','refunded'].includes(phase)
@@ -883,12 +882,11 @@ function resetPreview(){
   preview=null
   profilePreview.hidden=true
   profilePreview.replaceChildren()
-  $('#profile-cloud').disabled=$('#profile-check').disabled=!personalInput.value.trim()
+  $('#profile-check').disabled=!personalInput.value.trim()
 }
 function renderPersonal(me,filters){
   if(!me.bio)return
   $('#personal').hidden=false
-  $('#profile-cloud-hint').hidden=$('#profile-cloud').hidden=view.mode!=='cloud'
   if(preview&&(preview.task!==s.task||preview.rev!==s.rev))resetPreview()
   const custom=me.rules.custom
   const away=onLeave(me.rules,s.time)
@@ -920,8 +918,8 @@ async function previewProfile(data){
   if(busy)return
   resetPreview()
   const seq=profileRequest,task=s.task,rev=s.rev
-  const cloud=data.source==='cloud'
-  $('#profile-cloud').disabled=$('#profile-check').disabled=true
+  const cloud=!data.remove && view.mode==='cloud'
+  $('#profile-check').disabled=true
   profilePreview.hidden=false
   profilePreview.textContent=cloud?'云端正在整理这句话…':'豚豚正在核对规则…'
   try{
@@ -942,13 +940,13 @@ async function previewProfile(data){
     if(seq!==profileRequest)return
     profilePreview.innerHTML=`<span class="warning">${esc(e.message||'无法识别，请换个说法。')}</span>`
   }finally{
-    if(seq===profileRequest)$('#profile-cloud').disabled=$('#profile-check').disabled=!personalInput.value.trim()
+    if(seq===profileRequest)$('#profile-check').disabled=!personalInput.value.trim()
   }
 }
 personalInput.addEventListener('input',resetPreview)
 $('#personal-form').addEventListener('submit',event=>{
   event.preventDefault()
-  if(personalInput.value.trim())previewProfile({text:personalInput.value,source:'mock'})
+  if(personalInput.value.trim())previewProfile({text:personalInput.value})
 })
 $('#personal').addEventListener('click',async event=>{
   const btn=event.target.closest('button')
@@ -958,7 +956,6 @@ $('#personal').addEventListener('click',async event=>{
     personalInput.value=''
     await previewProfile({remove:btn.dataset.removeRule})
   }
-  if(btn.id==='profile-cloud'&&personalInput.value.trim())previewProfile({text:personalInput.value,source:'cloud'})
   if(btn.id==='profile-cancel')resetPreview()
   if(btn.id==='profile-save'&&preview){
     const seq=profileRequest
@@ -1046,14 +1043,13 @@ document.addEventListener('click',event=>{
       break
     case 'back': render(view,'compose');break
     case 'cloud-help':
-      popup('启用云端解析',`<p>云端可把一句求助整理成任务卡，也能把接单偏好和请假时间整理成待确认的设置。匹配、代接、积分和信用复核都在本机执行。</p>
-        <p>在本项目目录打开终端，运行下方命令。按提示隐藏输入自己的接口密钥。Windows 可将 python3 换成 py -3。</p>
-        <pre>python3 -B launcher.py --cloud --port 18711</pre>
-        <p>以启动器打印的地址为准，各角色使用同一端口。仅点击云端解析时发送虚构需求，可能产生费用。请勿提交真实资料。</p>
-        <p class="hint">仅在点击“云端生成任务卡”或“云端识别”时提交本次虚构原话，可能产生费用。网页无需填写密钥。</p>`)
+      popup('比赛模型配置',`<p>云端可把一句求助整理成任务卡，也能把接单偏好和请假时间整理成待确认的设置。匹配、代接、积分和信用复核都在本机执行。</p>
+        <p>先在服务端运行环境配置 SAIG11_API_KEY 或 SAIG_API_KEY，再在本项目目录运行下方命令。Windows 可将 python3 换成 py -3。</p>
+        <pre>python3 -B launcher.py --port 18711</pre>
+        <p>以启动器打印的地址为准，各角色使用同一端口。仅主动请求模型识别时发送虚构需求，可能产生费用。请勿提交真实资料。</p>
+        <p class="hint">生成任务卡、预览偏好或提交现场试派时按原话请求模型，试派多条会产生多次调用。网页无需填写密钥。</p>`)
       break
-    case 'cloud-parse':
-    case 'parse': send(account,'parse',{text:$('#stage textarea').value,source:btn.dataset.do==='cloud-parse'?'cloud':'mock'});break
+    case 'parse': send(account,'parse',{text:$('#stage textarea').value});break
     case 'copy-json': copyRequirements();break
     case 'edit':
       popup('修改任务',`<p>本次邀请与已有确认将失效。修改后需重新询问并由双方再次确认。</p>

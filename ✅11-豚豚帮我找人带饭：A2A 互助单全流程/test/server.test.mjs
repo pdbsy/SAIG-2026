@@ -15,7 +15,7 @@ async function open(t,model=createModel()) {
   return 'http://127.0.0.1:'+server.address().port
 }
 
-test('云端仅按明确选择拆单，原话进模型，六字段出模型，重复提交与后续邀约不再计费',async t=>{
+test('默认模型拆单，拒绝无模型解析，六字段出模型，重复提交与后续邀约不再计费',async t=>{
   const calls=[]
   const expected={item:'两份热干面',pickup:'二食堂',place:'3栋南门',deadline:'12:05',meal:16,fee:0}
   const base=await open(t,createModel({cloud:true,key:'test-placeholder',transport:async(url,options)=>{
@@ -36,9 +36,11 @@ test('云端仅按明确选择拆单，原话进模型，六字段出模型，�
     return result.order
   }
   const text='二食堂的热干面带两份，12点05之前到3栋南门，一共16积分，免跑腿费'
-  assert.equal((await send('local','parse',{text,source:'mock'})).source,'mock')
+  const rejected=await fetch(url,{method:'POST',headers:{origin:base,cookie,'x-demo-owner':actor,'content-type':'application/json'},
+    body:JSON.stringify({id:'local',task:order.task,rev:0,type:'parse',data:{text,source:'mock'}})})
+  assert.equal(rejected.status,400)
   assert.equal(calls.length,0)
-  const parse=()=>send('cloud','parse',{text,source:'cloud'})
+  const parse=()=>send('cloud','parse',{text})
   const card=await parse()
   assert.equal(card.source,'cloud')
   assert.deepEqual(card.draft,expected)

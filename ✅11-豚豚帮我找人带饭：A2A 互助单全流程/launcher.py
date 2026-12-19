@@ -1,6 +1,5 @@
 """Run the self-contained web project on localhost. No pip packages."""
 import argparse
-import getpass
 import hashlib
 import http.client
 import os
@@ -11,7 +10,6 @@ import subprocess
 import sys
 import threading
 import time
-import warnings
 
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
@@ -95,32 +93,21 @@ def check_files():
 
 
 def configure(cloud, checking):
-    if not cloud:
-        # Offline mode must not inherit an existing cloud configuration.
-        for name in ("SAIG_API_KEY", "SAIG_ENABLE_CLOUD", "SAIG_CLOUD_ENABLED"):
-            os.environ.pop(name, None)
-        print("本地规则与虚构样例，无需授权，不请求云端。")
-        return
     name = f"SAIG{PROJECT}_API_KEY"
     model = os.getenv("SAIG_MODEL", MODELS[0])
-    if model not in MODELS:
-        raise SetupError("不支持该模型，请使用 " + " 或 ".join(MODELS))
-    print("可选云端服务  llm.markyin.com  /  " + model + "  /  仅在页面主动调用时可能计费。")
     key = os.getenv(name, "").strip() or os.getenv("SAIG_API_KEY", "").strip()
     if not key:
-        if checking or not sys.stdin.isatty():
-            raise SetupError(f"未配置 {name}。请在终端使用 --cloud 隐藏输入自己的密钥，或不加此参数离线启动。")
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", getpass.GetPassWarning)
-                key = getpass.getpass("输入本人的比赛接口密钥（隐藏，仅当前进程）> ").strip()
-        except (getpass.GetPassWarning, EOFError):
-            raise SetupError("无法隐藏输入，请在可交互的终端重试。") from None
-    if not key or not key.isascii() or not key.isprintable() or " " in key:
-        raise SetupError("密钥为空或格式不正确，请检查后重试。")
+        print(f"未配置 {name} 或 SAIG_API_KEY。网页仍可打开，模型操作将提示配置后重启。")
+        return
+    if model not in MODELS:
+        print("模型配置不受支持，模型操作需检查 SAIG_MODEL 后重启。")
+        return
+    if not key.isascii() or not key.isprintable() or " " in key:
+        print("比赛接口凭据格式无效，请检查服务端配置后重启。")
+        return
     os.environ["SAIG_API_KEY"] = key
     os.environ["SAIG_MODEL"] = model
-
+    print("比赛文本 API · " + model + " · 仅在网页主动操作时调用。")
 
 
 def desktop_env():
@@ -169,9 +156,8 @@ def serve(port, show, cloud):
     # Node owns the listening socket. A dynamic port is assigned atomically by the OS.
     command = ["node", "server.mjs", "--launcher"]
     env = desktop_env()
-    if cloud:
-        command.append("--cloud")
-        for key in ("SAIG_API_KEY", "SAIG_MODEL"):
+    for key in ("SAIG_API_KEY", "SAIG11_API_KEY", "SAIG_MODEL"):
+        if key in os.environ:
             env[key] = os.environ[key]
     proc = subprocess.Popen(command, env={**env, "PORT": str(port)}, stdout=subprocess.PIPE,
                             start_new_session=(os.name != "nt"))
@@ -212,7 +198,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="检查文件和依赖，不启动服务，不调用 API")
     parser.add_argument("--no-browser", action="store_true", help="不打开浏览器")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="首选端口，0 表示自动分配")
-    parser.add_argument("--cloud", action="store_true", help="启用可选云端功能，需使用自己的授权")
+    parser.add_argument("--cloud", action="store_true", help="兼容原云端启动参数，服务从环境读取比赛授权")
     args = parser.parse_args()
     try:
         if sys.version_info < (3, 11):

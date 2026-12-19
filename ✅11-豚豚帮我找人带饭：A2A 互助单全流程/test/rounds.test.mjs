@@ -51,7 +51,13 @@ const noodle='从一食堂带一份热干面，12:00 前送到二教，餐费 8 
 const late='从二食堂带一份面，11:40 前送到3栋南门，餐费 8 积分，跑腿费 3 积分。'
 
 test('现场出题按用户原话重算，逐轮说明，手动与代接使用同一批输入',async()=>{
-  const session=createDemo(createModel({cloud:true,key:'local-test',transport:()=>assert.fail('不能调用云端')}))
+  let calls=0
+  const parser=createModel()
+  const session=createDemo(createModel({cloud:true,key:'local-test',transport:async(url,options)=>{
+    calls++
+    const source=JSON.parse(JSON.parse(options.body).messages[1].content).text
+    return Response.json({choices:[{message:{content:JSON.stringify(await parser.parse(source))}}]})
+  }}))
   const before=session.read()
   const {task,rev}=before.order
   const cash=structuredClone(before.desk('A').wallet)
@@ -72,6 +78,7 @@ test('现场出题按用户原话重算，逐轮说明，手动与代接使用�
       }
     }
   }
+  assert.equal(calls,10)
   assert.deepEqual(session.read().desk('A').wallet,cash)
   assert.equal(session.read().version,before.version)
   assert.equal(session.read().order.task,task)

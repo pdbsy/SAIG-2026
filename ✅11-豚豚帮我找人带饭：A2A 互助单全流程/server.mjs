@@ -94,13 +94,13 @@ export function makeServer(model,{reviewCode=newReviewCode()}={}) {
   if(typeof reviewCode!=='string'||!reviewCode)throw Error('后台访问码不可为空。')
   let failedLogins=[]
   const sessions=new Map()
-  // Only explicit extraction requests use the cloud. Dialogue and policy decisions stay local.
-  const local=createModel()
+  // The mock adapter is injected by isolated tests only. Production always exposes model-backed extraction.
   const webModel=model.mode==='cloud'?{
     mode:'cloud',
     profile:model.profile,
-    parse:(text,source,time)=>source==='cloud'?model.parse(text,time):local.parse(text),
-    dialogue:local.dialogue
+    parse:model.parse,
+    composeDiary:model.composeDiary,
+    dialogue:createModel().dialogue
   }:model
   const server=createServer(async(req,res)=>{
     const host=req.headers.host
@@ -238,8 +238,12 @@ export function makeServer(model,{reviewCode=newReviewCode()}={}) {
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const cloud=process.argv.slice(2).includes('--cloud')
-  const model=cloud ? createModel({cloud,key:process.env.SAIG_API_KEY,name:process.env.SAIG_MODEL}) : createModel()
+  const modelName=process.env.SAIG_MODEL||'qwen3.8-flash'
+  const key=(process.env.SAIG11_API_KEY||'').trim()||(process.env.SAIG_API_KEY||'').trim()
+  const configurationError=()=>{throw Error('比赛模型未配置或授权无效。请在服务端设置 SAIG11_API_KEY 或 SAIG_API_KEY、核对 SAIG_MODEL，重启后重试。')}
+  const model=key&&['qwen3.8-flash','qwen4-max'].includes(modelName)
+    ?createModel({cloud:true,key,name:modelName})
+    :{mode:'cloud',parse:configurationError,profile:configurationError,composeDiary:configurationError}
   const port=Number(process.env.PORT || 8711)
   const launched=process.argv.includes('--launcher')
   const reviewCode=newReviewCode()
@@ -250,7 +254,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   })
   server.once('listening',()=>{
     const actual=server.address().port
-    console.log(launched?'READY '+actual+' '+reviewCode:'豚豚互助 · '+(cloud?'已启用可选云端解析':'本地规则，不调用云端')+'  http://127.0.0.1:'+actual+'/')
+    console.log(launched?'READY '+actual+' '+reviewCode:'豚豚互助 · '+'任务解析使用比赛模型 API'+'  http://127.0.0.1:'+actual+'/')
   })
   server.listen(port,'127.0.0.1')
 }

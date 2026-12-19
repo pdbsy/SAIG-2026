@@ -177,14 +177,17 @@ export function consoleUI({account,endpoint,send,select,notify,icon,esc,avatar})
     return desk.disputes.map(d=>card(d.task+' · '+(d.decision||'待处理'),`<p>${esc(d.reason)} · 提交时${phase[d.previous]}</p>
       ${orders.some(o=>o.task===d.task)?jump(d.task):''}`)).join('')||empty('暂无争议。')
   }
+  const diaryRequests=new Set()
   function diaries(){
-    const entry=(d,i)=>`<article class="journal style-${desk.styles.indexOf(d.style)}"><small>${d.task} · ${d.role} · ${d.style}</small>
-      ${d.entries.map(line=>`<p>${esc(line)}</p>`).join('')}
-      <button class="secondary" data-png="${i}">保存脱敏分享图 ↓</button></article>`
-    return `<p>本地规则生成 · 只记录本单真实发生的步骤。换性格从下一版邀请生效，分享图省略姓名、单号、地点、时间、原话和信用信息。</p>
+    const entry=(d,i)=>`<article class="journal style-${desk.styles.indexOf(d.style)}"><small>${esc(d.task)} · ${d.role} · ${d.style}</small>
+      ${d.generated?`<strong>比赛模型编排 · ${esc(d.generated.model)}</strong>${d.generated.entries.map(line=>`<p>${esc(line)}</p>`).join('')}
+        <button class="secondary" data-png="${i}">保存脱敏分享图 ↓</button>`:
+        `<p>根据已发生的事件编排性格日记。</p><button class="primary" data-compose="${d.entryId}" ${diaryRequests.has(d.entryId)?'disabled':''}>${diaryRequests.has(d.entryId)?'比赛模型编排中…':'模型生成日记'}</button>`}
+      <details data-keep="facts-${d.entryId}"><summary>查看事件事实记录</summary>${d.entries.map(line=>`<p>${esc(line)}</p>`).join('')}</details></article>`
+    return `<p>日记由比赛模型从固定事件同义候选中选择措辞，不新增订单事实。仅点击生成时请求模型。分享图省略姓名、单号、地点、时间、原话和信用信息。</p>
       <div class="buttons">${desk.styles.map(t=>`<button data-trait="${t}" aria-pressed="${t===me.trait}" class="${t===me.trait?'primary':'secondary'}">${t}</button>`).join('')}</div>
-      <h3>我的日记</h3>${desk.diaries.map(entry).join('')||empty('还没有日记，发布或接下一笔互助再来看吧。')}
-      <h3>三种性格 · 虚构样例</h3><div class="samples">${desk.examples.map((d,i)=>entry(d,i+desk.diaries.length)).join('')}</div>`
+      <h3>我的日记</h3>${desk.diaries.map(entry).join('')||empty('完成一次互助或先用下方虚构素材体验模型日记。')}
+      <h3>三种性格 · 虚构事件素材</h3><div class="samples">${desk.examples.map((d,i)=>entry(d,i+desk.diaries.length)).join('')}</div>`
   }
   const pages={12:privacy,13:wallet,14:trust,15:matching,16:diaries,auto:autonomy,todo,
     dispute:()=>`<p>取餐后双方可从订单发起争议。裁定前冻结保留、停止收货放款。</p>${disputes()}`}
@@ -254,7 +257,22 @@ export function consoleUI({account,endpoint,send,select,notify,icon,esc,avatar})
         const {checks}=await cmd('trial',{})
         $('#probe-result').textContent=checks.filter(t=>t.includes('拦截')).length+' / '+checks.length+' 条已拦截 · 未回传原文'
       }
-      if('png' in d)saveCard([...desk.diaries,...desk.examples][Number(d.png)])
+      if(d.compose){
+        const id=d.compose
+        if(diaryRequests.has(id))return
+        diaryRequests.add(id);b.disabled=true;b.textContent='比赛模型编排中…'
+        try{
+          const response=await cmd('diary_generate',{entryId:id})
+          const entry=[...desk.diaries,...desk.examples].find(item=>item.entryId===id)
+          if(entry&&response.generated?.source==='cloud')entry.generated=response.generated
+        }finally{
+          diaryRequests.delete(id);render(state,true)
+        }
+      }
+      if('png' in d){
+        const entry=[...desk.diaries,...desk.examples][Number(d.png)]
+        if(entry?.generated?.source==='cloud')saveCard({...entry,entries:entry.generated.entries})
+      }
       if(d.appeal)await apply('appeal',{noticeId:d.appeal,reason:'确有多次互助'},'已提交申诉，等待复查')
     }catch(e){notify(e.message)}
   })
@@ -355,7 +373,7 @@ function saveCard({entries,style,role}){
   }
   ctx.fillStyle=ink
   ctx.font='26px sans-serif'
-  ctx.fillText('豚豚互助    /    虚构演示  ·  规则生成  ·  仅供本题',75,c.height-51)
+  ctx.fillText('豚豚互助    /    虚构演示  ·  模型编排  ·  仅供本题',75,c.height-51)
   const a=document.createElement('a')
   a.download='豚豚日记-'+style+'.png'
   a.href=c.toDataURL('image/png')

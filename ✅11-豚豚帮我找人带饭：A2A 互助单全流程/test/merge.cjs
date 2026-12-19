@@ -7,7 +7,16 @@ async function run(){
   const {makeServer}=await import('../server.mjs')
   const {createModel}=await import('../model.mjs')
   const reviewCode=crypto.randomUUID()
-  const server=makeServer(createModel(),{reviewCode})
+  const ruleFixture=createModel()
+  const modelFixture=createModel({cloud:true,key:'test-only',transport:async(_,req)=>{
+    const body=JSON.parse(req.body), input=JSON.parse(body.messages[1].content)
+    let result
+    if(input.options)result={selected:input.options.map(()=>0)}
+    else if(body.messages[0].content.includes('主人设置'))result={phrase:input.text}
+    else result=await ruleFixture.parse(input.text)
+    return Response.json({choices:[{message:{content:JSON.stringify(result)}}]})
+  }})
+  const server=makeServer(modelFixture,{reviewCode})
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   const base='http://127.0.0.1:'+server.address().port
@@ -198,6 +207,8 @@ async function run(){
       await tab(a,'16')
       await shot(a,width+'-16-本单日记')
       for(const i of [0,1,2,3]){
+        await a.locator('.journal').nth(i).locator('[data-compose]').click()
+        await a.locator('[data-png="'+i+'"]').waitFor()
         const [download]=await Promise.all([a.waitForEvent('download'),a.locator('[data-png="'+i+'"]').click()])
         const bytes=fs.readFileSync(await download.path())
         assert.ok(bytes.length>12000)
@@ -213,7 +224,7 @@ async function run(){
       await shot(a,width+'-15-首轮')
       await tab(a,'15')
       await shot(a,width+'-15-排序')
-      await a.getByRole('button',{name:'查看十单试派'}).click()
+      await a.getByRole('button',{name:'查看固定十单回放'}).click()
       await a.locator('tuntun-rounds .summary').waitFor()
       await a.locator('tuntun-rounds details summary').first().click()
       await shot(a,width+'-15-十单试派')

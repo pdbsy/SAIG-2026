@@ -64,3 +64,16 @@ test('云端拒绝明显的联系信息，邀约仅发送性格，危险承诺�
   assert.deepEqual(JSON.parse(calls[0]),{trait:'温柔'})
   assert.doesNotMatch(line,/确认/)
 })
+
+ test('日记只由模型从固定候选选择，拒绝越界或扩展事实',async()=>{
+  const options=[['已收到。','收到啦！'],['已确认。']]
+  let calls=0
+  const model=createModel({cloud:true,key:'test-only',transport:async(_,req)=>{
+    const input=JSON.parse(JSON.parse(req.body).messages[1].content)
+    assert.deepEqual(input,{style:'活泼',role:'委托',options})
+    return Response.json({choices:[{message:{content:JSON.stringify(calls++?{selected:[3,0]}:{selected:[1,0]})}}]})
+  }})
+  assert.deepEqual(await model.composeDiary({style:'活泼',role:'委托',options}),{entries:['收到啦！','已确认。'],model:'qwen3.8-flash',source:'cloud'})
+  await assert.rejects(model.composeDiary({style:'活泼',role:'委托',options}),/无效/)
+  await assert.rejects(createModel().composeDiary({style:'活泼',role:'委托',options}),/模型/)
+})
