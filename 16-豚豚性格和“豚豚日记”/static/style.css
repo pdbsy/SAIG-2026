@@ -1,0 +1,613 @@
+:root {
+  --ink: #263d35;
+  --pine: #23654d;
+  --tan: #93572d;
+  --muted: #67756b;
+  --line: #dde2d4;
+  --page: #fffdf6;
+  --shadow: 0 4px 14px #3b472409, 0 1px 2px #3b472405;
+  font: 15px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  background: #f4f5eb;
+  color: var(--ink);
+}
+* { box-sizing: border-box }
+body {
+  min-height: 100vh; margin: 0;
+  background-image: radial-gradient(#84996e23 .9px, transparent 1px);
+  background-size: 15px 15px;
+}
+[hidden] { display: none !important }
+h1,h2,h3,p { margin:0 }
+button,select,a { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent }
+button,a {
+  background: transparent; padding: 0; border: 0; cursor: pointer;
+  text-decoration: none; font-weight: 600; display:inline-flex; align-items:center; justify-content:center;
+}
+button:disabled { opacity:.5; cursor:progress }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; margin-right: 6px }
+.symbols { position:absolute; width:0; height:0; overflow:hidden }
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible + .switch {
+  outline:3px solid #d48236; outline-offset:3px;
+}
+.shell { width: min(1120px, 93%); margin-inline: auto }
+.between,.top,nav,footer,.actions { display: flex; align-items: center; justify-content: space-between; gap: 10px }
+header { background:#fffef8f5; border-bottom:1px solid #dfe4d8 }
+.top { min-height: 74px }
+h1 { display:flex; align-items:center; gap:10px; font-size:25px; letter-spacing: .06em; font-weight: 850 }
+h1 img { width:48px; height:48px; transform: rotate(-7deg) }
+.demo { border-radius:6px; color:#5e734f; background:#edf1e1; font-size:12px; padding:3px 8px; margin-left:3px }
+nav { margin-left:auto; font-size:14px; color:#455e4f; gap:26px }
+nav > * { min-height:42px }
+h2 { font-size:18px; letter-spacing:.03em; font-weight:750 }
+.link { font-size:14px; font-weight:600; color:var(--pine); min-height:32px }
+.link svg { width:16px }
+:is(nav a,nav button,.link):hover { color:#b35f30; text-decoration:underline; text-underline-offset:4px }
+.workspace {
+  display:grid; grid-template-columns: minmax(323px, .595fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr; gap:18px 28px; padding-top:28px; align-items:start;
+}
+.panel { background:#fffefa; border:1px solid var(--line); padding:18px 22px; border-radius:20px; box-shadow:var(--shadow) }
+.pick { grid-column:1; grid-row:1 }
+#personas { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:12px 0 }
+.persona-btn {
+  border-radius:14px; border:1px solid #e5e4d9; flex-direction:column; position:relative;
+  padding:6px 2px 8px; color: #52493c; background:#fcfaf3; line-height:1.4;
+}
+.persona-btn img { width:58px; height:56px; margin:0 0 2px }
+.persona-btn:hover { border-color:#95b9a5 }
+.persona-btn[aria-pressed=true] { background:#e8f2df; box-shadow:0 0 0 1px var(--pine); border-color:var(--pine); color:#214b3c }
+.persona-btn[aria-pressed=true]::after {
+  content:'✓'; display:grid; place-items:center; position:absolute; top:5px; right:5px; width:17px; height:17px;
+  border-radius:50%; background:#267254; color:white; font-size:12px;
+}
+#greeting { font-size:14px; line-height:1.6; color:#54715b; text-align:center; margin:2px 0 0 }
+#greeting::before { content:'“'; color:#9eae7e; font:bold 20px Georgia; margin-right:4px }
+#greeting::after { content:'”'; color:#9eae7e; font:bold 20px Georgia; margin-left:4px }
+.history { grid-column:1; grid-row:2; align-self:stretch }
+#record-select {
+  font-weight:600; font-size:15px; width:100%; padding:11px 36px 11px 13px; cursor:pointer;
+  margin:10px 0 14px; border:1px solid #d4dccf; background-color:#f6f8ef; border-radius:10px;
+  appearance:none; background-image:linear-gradient(45deg,transparent 50%,#4e7258 51%),linear-gradient(135deg,#4e7258 50%,transparent 51%);
+  background-size:6px 6px; background-repeat:no-repeat; background-position:calc(100% - 21px) 52%,calc(100% - 15px) 52%;
+}
+#mobile-play { display:none }
+.history-body>.between { font-size:12px; color:var(--muted) }
+#speaker-label { font-weight:650 }
+.event { display:flex; align-items:flex-start; gap:10px; margin:12px 0 }
+.event img { flex:none; width:37px; height:37px; margin-top:3px }
+.event-meta { font-size:12px; color:#64746b; display:flex; gap:9px; align-items:baseline }
+.event-meta strong { font-size:13px; color:var(--ink) }
+.event-meta time { font-variant-numeric:tabular-nums }
+.bubble { border-radius:3px 14px 14px; padding:8px 12px; display:inline-block; margin-top:3px; background:#eaf2e4; font-size:14px; line-height:1.6 }
+.peer .bubble { background:#f7eedb }
+#facts { color:#606e62; font-size:13px; padding-top:11px; border-top:1px dashed #d1d9c7; margin-top:15px }
+.diary { grid-column:2; grid-row:1/3; min-width:0 }
+.paper {
+  background:var(--page); position:relative; border-radius:15px 21px 21px 15px;
+  border:1px solid #d6d7c4;
+  box-shadow:0 3px 0 -1px #fcf8e7,0 4px 0 -1px #caceb3,0 6px 0 -2px #fffef5,0 7px 0 -2px #c9cebc,0 15px 30px #5355310e;
+}
+.paper::before {
+  content:''; position:absolute; width:82px; height:21px; top:-9px; left:42%; z-index:1;
+  background:repeating-linear-gradient(45deg,#e8ba6280 0 6px,#fff4ca99 6px 10px),#e8bf676e;
+  transform:rotate(-5deg); clip-path:polygon(0% 0%,100% 0%,98% 22%,100% 44%,98% 66%,100% 100%,0% 100%,2% 70%,0% 44%,2% 20%);
+}
+.banner { position:relative; overflow:hidden; border-radius:inherit; border-bottom-left-radius:0; border-bottom-right-radius:0 }
+.banner img { width:100%; height:auto; display:block }
+.banner-text { position:absolute; left:6%; top:17% }
+.date { font-size:14px; font-weight:600; color:#6c7757; letter-spacing:.05em }
+.date span { margin-left:8px }
+#subject { color:#314535; margin:7px 0 10px; font:800 clamp(25px,2.45vw,36px)/1.25 "Kaiti SC",STKaiti,KaiTi,"Songti SC",serif; letter-spacing:.04em }
+#result-status { display:inline-flex; background:#e5efdc; color:#386242; padding:3px 11px; border:1px solid #a2b693; border-radius:8px; font-size:13px; font-weight:700; transform:rotate(-2deg) }
+#result-status.pending { color:#865017; background:#fff1cb; border-color:#e1bf7c }
+#result-status.declined { color:#944831; background:#f9e9dd; border-color:#daaa96 }
+.writing { padding:13px 6% 21px }
+#signature { font-weight:650; font-size:15px; color:#755236 }
+#signature::before { content:""; display:inline-block; margin-right:9px; width:8px; height:8px; border-radius:50%; background:#e7a255; vertical-align:2px }
+#edit-help { color:var(--muted); font-size:13px; margin:8px 0 }
+#entries { --row: 46px; margin:8px 0 22px; background:repeating-linear-gradient(transparent 0 calc(var(--row) - 1px), #e3e2d4 calc(var(--row) - 1px) var(--row)) }
+.entry { display:flex; align-items:center; gap:12px; min-height:var(--row); justify-content:space-between }
+.entry-text { font:500 clamp(17px,1.45vw,21px)/var(--row) "Kaiti SC",STKaiti,KaiTi,"Songti SC",serif; letter-spacing:.015em; color:#423d2e; text-wrap:pretty }
+.change-btn { color:#406749; padding:5px 10px; line-height:1.5; border:1px solid #cfdbbf; border-radius:9px; background:#eff5e5; flex:none; font-size:13px }
+#result { display:flex; align-items:baseline; gap:10px; color:#456146; padding:12px 15px; background:#eef2df; border-radius:11px; line-height:1.6; font-size:14px }
+#result b { flex:none }
+#result.pending { color:#805121; background:#fff2d7 }
+#result.declined { color:#8f4a37; background:#faebe0 }
+.origin { margin-top:17px; font-size:12px; color:#747358; flex-wrap:wrap; line-height:1.6 }
+.actions { margin-top:23px; gap:12px }
+.primary,.secondary,#cloud-panel button,#retry {
+  border-radius:12px; padding:12px 20px; font-size:15px; line-height:1.5; box-shadow:var(--shadow);
+  min-height:46px; border:1px solid #cdd9c9; background:#fffef9; color:#275944;
+}
+.primary { background:var(--pine); color:white; border-color:var(--pine) }
+.primary:hover { background:#164f3c }
+.secondary:hover,.change-btn:hover { background:#e1ecd5 }
+.privacy { cursor:pointer; display:flex; align-items:center; position:relative; gap:8px; margin-right:auto; font-weight:600; font-size:14px; min-height:44px }
+.privacy input { position:absolute; inset:0; width:100%; height:100%; opacity:0; margin:0; cursor:pointer }
+.switch { flex:none; width:36px; height:22px; border-radius:20px; background:#a6ad9a; padding:3px; pointer-events:none }
+.switch::after { content:""; display:block; width:16px; height:16px; border-radius:50%; background:white }
+.privacy input:checked + .switch { background:var(--pine) }
+.privacy input:checked + .switch::after { transform:translateX(14px) }
+.feedback { text-align:right; color:var(--pine); font-size:13px; line-height:1.6 }
+.feedback:not(:empty) { margin-top:8px }
+#error,#cloud-panel { background:#fff0d7; padding:12px 17px; border-radius:12px; margin-top:14px; color:#8a4526 }
+#cloud-panel button,#retry { padding:7px 14px; font-size:14px; margin:5px 5px 0 }
+footer { color:#677460; font-size:12px; padding:23px 0; flex-wrap:wrap }
+dialog { border:1px solid #e3dec9; border-radius:20px; padding:16px 22px 18px; color:var(--ink); background:var(--page); box-shadow:0 20px 70px #18291636; max-width:95vw; max-height:95dvh }
+dialog::backdrop { background:#122f27a1 }
+body:has(dialog[open]) { overflow:hidden }
+.close { font-size:26px; width:40px; height:40px; border-radius:50%; color:var(--muted) }
+.close:hover { background:#f2ebd9 }
+#image-dialog { width: min(94vw,475px) }
+#image-dialog .actions { margin-top:12px }
+#image-dialog button:not(.close) { flex:auto }
+#card { display:block; width:100%; height:auto; max-height:calc(95dvh - 177px); object-fit:contain; margin-top:8px }
+#compare-dialog { width:min(950px,95vw); padding:23px 26px 28px }
+#compare-caption { color:var(--muted); margin:7px 0 17px; font-size:14px }
+#versions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px }
+.version { border-radius:16px; padding:17px; display:flex; flex-direction:column; background:#f6efe0; gap:8px; font-size:15px; line-height:1.75 }
+.version p { text-wrap: pretty }
+.version:nth-child(2) { background:#faece6 }
+.version:nth-child(3) { background:#e6efe7 }
+.version h3 { display:flex; align-items:center; gap:10px; margin-bottom:4px }
+.version img { width:54px; height:52px }
+.version strong { font-size:13px; margin-top:auto; padding-top:5px; color:var(--pine) }
+@media(max-width:1070px) {
+  .workspace { gap:16px; grid-template-columns:minmax(300px,.64fr) minmax(0,1fr) }
+  .panel { padding:15px }
+  .writing { padding:10px 5% 16px }
+  #entries { --row:42px }
+  #subject { margin:5px 0 }
+  .actions { gap:8px }
+  .primary,.secondary { padding:10px 14px }
+  .banner-text { top:14% }
+}
+@media(max-width:860px) {
+  .top { min-height:60px }
+  h1 { font-size:21px; letter-spacing:0; gap:6px }
+  h1 img { width:38px; height:38px }
+  nav { font-size:13px; gap:14px }
+  .demo { font-size:11px; padding:2px 5px }
+  .shell { width:min(94%,640px) }
+  .workspace { display:flex; flex-direction:column; gap:12px; padding-top:13px; align-items:stretch }
+  .panel { padding:11px 16px; border-radius:16px }
+  .between h2 { font-size:16px }
+  #personas { margin:6px 0 4px; gap:8px }
+  .persona-btn { padding:6px 0; gap:6px; flex-direction:row; font-size:14px; border-radius:11px }
+  .persona-btn img { width:38px; height:37px; margin:0 }
+  .persona-btn[aria-pressed=true]::after { width:13px; height:13px; font-size:9px; right:3px; top:3px }
+  #greeting { font-size:13px }
+  #record-select { margin:5px 0 1px; font-size:14px }
+  #mobile-play { display:inline-flex }
+  #units { display:none }
+  .history-body { display:none; padding-top:10px }
+  .history.open .history-body { display:block }
+  .paper::before { display:none }
+  .paper { border-radius:15px }
+  #entries { --row:35px; margin:3px 0 13px }
+  #result { font-size:13px; padding:9px 12px; gap:7px }
+  .entry-text { font-size:17px }
+  .origin { margin-top:12px }
+  .actions { margin-top:18px }
+  #versions { grid-template-columns:1fr }
+  #compare-dialog { padding:14px }
+  .version { gap:3px }
+  .version img { width:38px; height:36px }
+  footer { padding-top:20px; gap:3px }
+}
+@media(max-width:540px) {
+  .wide { display:none }
+  nav svg { display:none }
+  .top { gap:6px; min-height:54px }
+  h1 { font-size:19px }
+  h1 img { width:32px; height:32px }
+  .link { font-size:13px; min-height:34px }
+  .banner-text { top:13%; left:5% }
+  .date { font-size:11px }
+  .date span { margin-left:3px }
+  #subject { font-size:clamp(19px,5vw,25px); margin:4px 0 }
+  #result-status { padding:1px 7px; font-size:11px }
+  #signature { font-size:14px }
+  .writing { padding:5px 5% 13px }
+  .origin { font-size:11px; gap:5px }
+  #entries { --row:32px }
+  .entry-text { font-size:16px; letter-spacing:0 }
+  .primary,.secondary { font-size:14px; padding:10px 13px }
+  .switch { width:31px; height:19px }
+  .switch::after { width:13px; height:13px }
+  .privacy { gap:5px; font-size:13px }
+  .privacy input:checked + .switch::after { transform:translateX(12px) }
+  #image-dialog { padding:9px 12px 14px }
+  footer { font-size:10px }
+}
+@media(max-width:365px) {
+  .top .demo { display:none }
+  .persona-btn { gap:3px; font-size:13px }
+  .persona-btn img { width:29px; height:30px }
+  .entry-text { font-size:15px }
+  #entries { --row:29px }
+  .actions { gap:5px }
+  .actions svg { width:15px; margin-right:3px }
+  .primary,.secondary { padding:9px }
+}
+
+@media(max-width:365px){.privacy { font-size:12px }.primary,.secondary { font-size:13px; padding:8px }.switch { width:29px; height:18px }.privacy input:checked + .switch::after { transform:translateX(10px) }}
+
+/* SAIG GRAPHITE */
+@media screen {
+  html[data-saig-tone] {
+    --sheet: var(--af-surface, #fff);
+    --desk: var(--af-canvas, #f7f7f7);
+    --inset: var(--af-surface-subtle, #f0f0f0);
+    --ink: var(--af-text, #242424);
+    --muted: var(--af-text-secondary, #656565);
+    --line: var(--af-border, #d4d4d4);
+    --control: var(--af-border-control, #858585);
+    --action: var(--af-primary, #303030);
+    --inverse: var(--af-on-primary, #fff);
+    --chosen: var(--af-selected, #eaeaea);
+    --writing: var(--af-font-body, "AF Crayon Latin", "AF Crayon Hand", "AF Crayon", "Kaiti SC", STKaiti, "PingFang SC", sans-serif);
+    --rule: var(--af-rule, url("af-rule.svg"));
+    --sketch: var(--af-journal-frame-panel-control, url("af-frame.svg")) 24 / 16px / 4px stretch;
+  }
+  html[data-saig-tone="dark"] {
+    --sheet: var(--af-surface, #232323);
+    --desk: var(--af-canvas, #161616);
+    --inset: var(--af-surface-subtle, #2d2d2d);
+    --ink: var(--af-text, #f4f4f4);
+    --muted: var(--af-text-secondary, #c6c6c6);
+    --line: var(--af-border, #525252);
+    --control: var(--af-border-control, #999);
+    --action: var(--af-primary, #eee);
+    --inverse: var(--af-on-primary, #191919);
+    --chosen: var(--af-selected, #404040);
+  }
+  html[data-saig-tone] body {
+    font: 400 16px/24px var(--writing);
+    color: var(--ink);
+    background: var(--desk);
+    font-variant-numeric: tabular-nums;
+  }
+  html[data-saig-tone] :is(button,select,a,.privacy) {
+    font: 500 16px/24px var(--writing);
+    color: var(--ink);
+    min-height: 44px;
+    letter-spacing: normal;
+    box-shadow: none;
+  }
+  html[data-saig-tone] :is(button,select,a):focus-visible,
+  html[data-saig-tone] input:focus-visible + .switch {
+    outline: 2px solid var(--ink);
+    outline-offset: 3px;
+  }
+  html[data-saig-tone] :is(nav a,nav button,.link,.round-link):hover {
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+  html[data-saig-tone] :is(.between h2,h2,.version h3) {
+    font: 600 22px/32px var(--af-font-display,var(--writing));
+    letter-spacing: 0;
+    color: var(--ink);
+  }
+  html[data-saig-tone] h1 {
+    font: 600 32px/42px var(--af-font-display,var(--writing));
+    letter-spacing: 0;
+  }
+  html[data-saig-tone] header:has(.top) {
+    background: var(--sheet) var(--rule) bottom center / 100% 4px no-repeat;
+    border: 0;
+  }
+  html[data-saig-tone] .top { min-height: 76px; gap: 18px }
+  html[data-saig-tone] .top img { transform: none; width: 44px; height: 44px }
+  html[data-saig-tone] .top .demo {
+    margin: 0; padding: 0; background: none; color: var(--muted);
+    font: 400 14px/20px var(--writing);
+  }
+  html[data-saig-tone] nav { gap: 24px; white-space: nowrap }
+  html[data-saig-tone] .shell { width: min(1160px, 93%) }
+  html[data-saig-tone] .workspace {
+    grid-template-columns: minmax(342px, .59fr) minmax(0, 1fr);
+    gap: 18px clamp(28px, 4vw, 60px);
+    padding-block: 32px 14px;
+  }
+  html[data-saig-tone] .panel {
+    min-width: 0; padding: 0; border: 0; border-radius: 0;
+    box-shadow: none; background: transparent;
+  }
+  html[data-saig-tone] .history {
+    padding-top: 16px;
+    background: var(--rule) top center / 100% 4px no-repeat;
+  }
+  html[data-saig-tone] .link { color: var(--ink); min-width: 44px }
+  html[data-saig-tone] .link svg { width: 17px; height: 17px }
+  html[data-saig-tone] #personas {
+    margin: 10px 0 12px; padding: 2px; gap: 2px;
+    border: 1px solid var(--control); border-radius: 6px;
+    border-image: var(--sketch); background: var(--sheet) padding-box;
+  }
+  html[data-saig-tone] .persona-btn {
+    padding: 7px 4px 11px; gap: 3px; border: 0; border-radius: 3px;
+    background: transparent; color: var(--ink); box-shadow: none;
+  }
+  html[data-saig-tone] .persona-btn img { width: 48px; height: 46px; margin: 0 }
+  html[data-saig-tone] .persona-btn:hover { background: var(--inset) }
+  html[data-saig-tone] .persona-btn[aria-pressed=true] {
+    color: var(--af-selected-text,var(--ink));
+    font-weight: 700; background: var(--chosen); box-shadow: none;
+  }
+  html[data-saig-tone] .persona-btn[aria-pressed=true]::after {
+    content: ""; inset: auto auto 3px 50%; transform: translateX(-50%);
+    height: 7px; width: 36px; border-radius: 0;
+    color: var(--ink); background: currentColor; mask: var(--rule) center / 100% 100% no-repeat;
+  }
+  html[data-saig-tone] #greeting {
+    margin: 0; text-align: left; color: var(--ink);
+    font: 400 16px/24px var(--writing);
+  }
+  html[data-saig-tone] #greeting::before,
+  html[data-saig-tone] #greeting::after { margin: 0; font: inherit; color: var(--muted) }
+  html[data-saig-tone] #record-select {
+    margin: 8px 0 16px; padding: 10px 14px; height: 48px;
+    border: 1px solid var(--control); border-radius: 6px;
+    border-image: var(--sketch); appearance: auto;
+    background: var(--sheet) padding-box; color: var(--ink);
+    font: 500 16px/24px var(--writing);
+  }
+  html[data-saig-tone] :is(.history-body>.between,.event-meta,#facts,.origin,#edit-help,.feedback,#compare-caption,.version strong,footer.shell) {
+    font: 400 14px/20px var(--writing); color: var(--muted);
+  }
+  html[data-saig-tone] #speaker-label { font-weight: 500 }
+  html[data-saig-tone] .event { margin: 0; padding: 10px 0 6px; gap: 12px }
+  html[data-saig-tone] .event img { width: 38px; height: 36px; margin: 1px 0 0 }
+  html[data-saig-tone] .event-content { flex: 1; min-width: 0 }
+  html[data-saig-tone] .event-meta { gap: 12px }
+  html[data-saig-tone] .event-meta strong { font-size: 16px; line-height: 24px; color: var(--ink); min-width: 78px }
+  html[data-saig-tone] .event-meta time { margin-left: auto; text-align: right }
+  html[data-saig-tone] .event .bubble {
+    padding: 0; margin: 2px 0 0; display: block; font: 400 16px/24px var(--writing);
+    color: var(--ink); background: none; text-wrap: pretty;
+  }
+  html[data-saig-tone] #facts {
+    margin-top: 6px; padding-top: 13px; border: none;
+    background: var(--rule) top center / 100% 4px no-repeat;
+  }
+
+  /* A single journal page. The illustrated image is also the export source. */
+  html[data-saig-tone] .paper {
+    border: 1px solid var(--line); border-radius: 12px; border-image: var(--sketch);
+    background: var(--sheet) padding-box; padding: 24px 32px;
+    box-shadow: none;
+  }
+  html[data-saig-tone] .paper::before,
+  html[data-saig-tone] #signature::before { content: none }
+  html[data-saig-tone] .banner {
+    display: grid; grid-template-columns: 1fr minmax(0, 48%); gap: 18px;
+    align-items: center; overflow: visible; border-radius: 0; padding-bottom: 16px;
+    background: var(--rule) bottom center / 100% 4px no-repeat;
+  }
+  html[data-saig-tone] .banner-text { position: static; grid-row: 1; grid-column: 1 }
+  html[data-saig-tone] #meadow {
+    grid-row: 1; grid-column: 2; height: 132px; width: 100%; object-fit: cover;
+    object-position: 87% center; background: #fffdf6; border-radius: 6px;
+  }
+  html[data-saig-tone] .date { font: 400 14px/20px var(--writing); letter-spacing: 0; color: var(--muted) }
+  html[data-saig-tone] #subject {
+    font: 600 32px/42px var(--af-font-display,var(--writing)); margin: 7px 0;
+    color: var(--ink); letter-spacing: 0;
+  }
+  html[data-saig-tone] #result-status {
+    font: 500 16px/24px var(--writing); color: var(--ink); align-items: center; gap: 7px;
+    border: 0; border-radius: 0; transform: none; background: none; padding: 0;
+  }
+  html[data-saig-tone] #result-status:not(:empty)::before { content: "✓"; font-size: 18px }
+  html[data-saig-tone] #result-status.pending::before { content: "…" }
+  html[data-saig-tone] #result-status.declined::before { content: "×" }
+  html[data-saig-tone] .writing { padding: 8px 0 0 }
+  html[data-saig-tone] #signature { font: 600 22px/32px var(--writing); color: var(--ink) }
+  html[data-saig-tone] #entries { margin: 4px 0 16px; background: none }
+  html[data-saig-tone] .entry {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+    min-height: 50px; gap: 0 14px; padding-block: 1px 5px;
+    background: var(--rule) bottom center / 100% 3px no-repeat;
+  }
+  html[data-saig-tone] .entry-text {
+    font: 400 20px/32px var(--writing);
+    color: var(--ink); letter-spacing: 0; min-width: 0; padding: 6px 0;
+  }
+  html[data-saig-tone] .amount { white-space: nowrap; font-variant-numeric: tabular-nums }
+  html[data-saig-tone] .entry-text:only-child { grid-column: 1/-1 }
+  html[data-saig-tone] .round-link {
+    justify-self: end; gap: 8px; color: var(--muted); white-space: nowrap;
+    font: 400 14px/20px var(--writing); padding: 0 3px;
+  }
+  html[data-saig-tone] .round-link::after {
+    content: ""; width: 6px; height: 6px; transform: rotate(45deg);
+    border: solid currentColor; border-width: 0 1.5px 1.5px 0; margin-bottom: 4px;
+  }
+  html[data-saig-tone] .round-link[aria-expanded=true]::after { transform: rotate(-135deg); margin-bottom: -4px }
+  html[data-saig-tone] .originals {
+    grid-column: 1/-1; background: var(--inset); padding: 8px 12px;
+    margin: 0 0 8px; color: var(--ink); font: 400 16px/24px var(--writing);
+  }
+  html[data-saig-tone] .originals p {
+    display: grid; grid-template-columns: 2.5em 3.5em 1fr; align-items: baseline; gap: 6px;
+  }
+  html[data-saig-tone] .originals p+p { margin-top: 8px }
+  html[data-saig-tone] .originals time { color: var(--muted); font-size: 14px }
+  html[data-saig-tone] #result {
+    color: var(--ink); background: transparent; border-radius: 0;
+    padding: 0; gap: 16px; font: 400 16px/24px var(--writing); justify-content: space-between;
+  }
+  html[data-saig-tone] #result span { text-align: right; text-wrap: pretty }
+  html[data-saig-tone] .origin { margin-top: 16px }
+  html[data-saig-tone] .actions { gap: 12px; margin-top: 20px }
+  html[data-saig-tone] .privacy { min-height: 48px; white-space: nowrap }
+  html[data-saig-tone] .switch {
+    border: 1px solid var(--control); background: var(--sheet); height: 22px; width: 38px;
+  }
+  html[data-saig-tone] .switch::after { width: 14px; height: 14px; background: var(--control) }
+  html[data-saig-tone] .privacy input:checked + .switch { background: var(--action); border-color: var(--action) }
+  html[data-saig-tone] .privacy input:checked + .switch::after { transform: translateX(16px); background: var(--inverse) }
+  html[data-saig-tone] :is(.primary,.secondary,.change-btn), html[data-saig-tone] #retry, html[data-saig-tone] #cloud-panel button {
+    padding: 10px 18px; min-height: 48px; border-radius: 6px; border: 1px solid var(--control);
+    background: var(--sheet); box-shadow: none; font: 500 16px/24px var(--writing); color: var(--ink);
+  }
+  html[data-saig-tone] :is(.secondary,.change-btn), html[data-saig-tone] #retry, html[data-saig-tone] #cloud-panel button { border-image: var(--sketch) }
+  html[data-saig-tone] .entry .change-btn { padding: 4px 10px; min-height: 44px; font-size: 14px }
+  html[data-saig-tone] :is(.secondary,.change-btn,#retry,#cloud-panel button,.close):hover { background: var(--inset) }
+  html[data-saig-tone] .actions .primary {
+    background: var(--action); border-color: var(--action); color: var(--inverse);
+  }
+  html[data-saig-tone] .actions .primary:hover { background: var(--af-primary-hover,var(--action)) }
+  html[data-saig-tone] :is(#error,#cloud-panel) {
+    padding: 14px 16px; border-radius: 0; border-left: 3px solid var(--action);
+    color: var(--ink); background: var(--sheet);
+  }
+  html[data-saig-tone] #error:not([hidden]) { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap }
+  html[data-saig-tone] #retry { margin: 0 }
+  html[data-saig-tone] dialog {
+    color: var(--ink); background: var(--sheet); border-color: var(--line); border-radius: 12px;
+    box-shadow: none; overscroll-behavior: contain;
+  }
+  html[data-saig-tone] dialog::backdrop { background: #10101080 }
+  html[data-saig-tone] .close { min-width: 44px; padding: 0; font-size: 28px; color: var(--ink) }
+  html[data-saig-tone] #compare-dialog { width: min(1040px, 95vw) }
+  html[data-saig-tone] #versions { gap: 0; background: var(--rule) top center / 100% 4px no-repeat; padding-top: 12px }
+  html[data-saig-tone] #versions .version {
+    display: grid; grid-row: span 6; grid-template-rows: subgrid;
+    gap: 10px; padding: 0 18px; border-radius: 0; color: var(--ink); background: none;
+    font: 400 16px/24px var(--writing);
+  }
+  html[data-saig-tone] .version+.version { border-left: 1px solid var(--line) }
+  html[data-saig-tone] .version img { width: 40px; height: 38px }
+  html[data-saig-tone] .version strong { padding-top: 6px }
+  html[data-saig-tone] footer.shell { padding-block: 18px 24px }
+}
+
+@media screen {
+  html[data-saig-tone] body.guide main {
+    margin: 20px auto; padding: 16px 24px 24px; background: var(--sheet);
+    border: 1px solid var(--line); border-image: var(--sketch); border-radius: 12px;
+    overflow: visible;
+  }
+  html[data-saig-tone] .guide header {
+    display: flex; flex-direction: row-reverse; justify-content: space-between;
+    align-items: center; gap: 12px; padding-bottom: 16px;
+    background: var(--rule) center bottom / 100% 4px no-repeat;
+  }
+  html[data-saig-tone] .guide header img {
+    width: 44%; height: 120px; object-fit: cover; object-position: 87% center;
+    background: #fffdf6; border-radius: 6px;
+  }
+  html[data-saig-tone] .guide h1 { position: static; display: block }
+  html[data-saig-tone] .guide h1 small { font: 400 14px/20px var(--writing); color: var(--muted) }
+  html[data-saig-tone] .guide article { padding: 18px 0 0 }
+  html[data-saig-tone] .guide :is(h2,b) { color: var(--ink) }
+  html[data-saig-tone] .guide table { font-size: 16px }
+  html[data-saig-tone] .guide :is(td,th) { padding: 12px 10px; border-color: var(--line) }
+  html[data-saig-tone] .guide th { background: var(--inset) }
+  html[data-saig-tone] .guide footer {
+    font: 400 14px/20px var(--writing); color: var(--muted); border: 0;
+    background: var(--rule) top center / 100% 4px no-repeat;
+  }
+}
+@media screen and (max-width: 1080px) {
+  html[data-saig-tone] .workspace { gap: 16px 24px; grid-template-columns: minmax(310px, .65fr) minmax(0,1fr) }
+  html[data-saig-tone] .paper { padding: 18px 22px }
+  html[data-saig-tone] #meadow { height: 110px }
+  html[data-saig-tone] #subject { font-size: 26px; line-height: 36px }
+  html[data-saig-tone] .entry-text { font-size: 18px; line-height: 28px }
+  html[data-saig-tone] .actions button { padding-inline: 12px }
+}
+@media screen and (max-width: 860px) {
+  html[data-saig-tone] .shell { width: min(660px, calc(100% - 32px)) }
+  html[data-saig-tone] .top { min-height: 66px; gap: 12px }
+  html[data-saig-tone] nav { gap: 14px }
+  html[data-saig-tone] .workspace { gap: 10px; padding-block: 12px 6px }
+  html[data-saig-tone] #personas { margin: 4px 0 8px }
+  html[data-saig-tone] .persona-btn { flex-direction: row; gap: 6px; padding-block: 5px 9px }
+  html[data-saig-tone] .persona-btn img { width: 34px; height: 32px }
+  html[data-saig-tone] .persona-btn[aria-pressed=true]::after { bottom: 0 }
+  html[data-saig-tone] .history { padding-top: 6px }
+  html[data-saig-tone] #record-select { margin: 2px 0; height: 44px; padding-block: 6px }
+  html[data-saig-tone] .history-body { padding-top: 4px }
+  html[data-saig-tone] .paper { padding: 14px 18px }
+  html[data-saig-tone] .banner { padding-bottom: 10px }
+  html[data-saig-tone] .writing { padding-top: 4px }
+  html[data-saig-tone] #entries { margin: 0 0 12px }
+  html[data-saig-tone] .entry { padding-block: 0 3px; min-height: 46px; gap: 0 8px }
+  html[data-saig-tone] .origin { margin-top: 12px }
+  html[data-saig-tone] .actions { margin-top: 14px; gap: 8px }
+  html[data-saig-tone] #versions .version { display: flex; gap: 4px; border: 0; padding: 8px 0 16px }
+  html[data-saig-tone] #versions .version+.version {
+    background: var(--rule) top center / 100% 4px no-repeat; padding-top: 14px;
+  }
+  html[data-saig-tone] #compare-dialog { padding: 12px 18px }
+  html[data-saig-tone] #compare-dialog>.between {
+    position: sticky; top: -12px; padding-top: 4px; background: var(--sheet); z-index: 1;
+  }
+  html[data-saig-tone] #compare-caption { margin-top: 4px }
+  html[data-saig-tone] body.guide main { margin: 0 auto; padding: 12px 16px 20px; border: none }
+}
+@media screen and (max-width: 690px) {
+  html[data-saig-tone] .top .demo { display: none }
+}
+@media screen and (max-width: 610px) {
+  html[data-saig-tone] .top { min-height: 58px; gap: 8px }
+  html[data-saig-tone] .top img { width: 34px; height: 32px }
+  html[data-saig-tone] .top h1 { font-size: 26px; line-height: 36px; gap: 6px; white-space: nowrap }
+  html[data-saig-tone] nav { gap: 8px }
+  html[data-saig-tone] :is(nav button,nav a,.link) { font-size: 14px; line-height: 20px; min-width: 44px }
+  html[data-saig-tone] .between h2, html[data-saig-tone] #signature { font-size: 20px; line-height: 28px }
+  html[data-saig-tone] .workspace { padding-top: 5px; gap: 8px }
+  html[data-saig-tone] .paper { padding: 12px 14px }
+  html[data-saig-tone] .banner { gap: 6px; grid-template-columns: auto minmax(0,1fr) }
+  html[data-saig-tone] #meadow { height: 90px; object-position: 84% center }
+  html[data-saig-tone] #subject { font-size: 22px; line-height: 30px; margin: 3px 0 }
+  html[data-saig-tone] #result-status { font-size: 14px; line-height: 20px }
+  html[data-saig-tone] #result { font-size: 16px; gap: 8px }
+  html[data-saig-tone] .entry-text { font-size: 16px; line-height: 24px; padding-block: 6px }
+  html[data-saig-tone] .originals p { grid-template-columns: auto 1fr }
+  html[data-saig-tone] .originals span { grid-column: 1/-1 }
+  html[data-saig-tone] .origin { margin-top: 8px; gap: 4px }
+  html[data-saig-tone] .actions button { padding: 8px 10px }
+  html[data-saig-tone] .privacy { font-size: 14px; gap: 5px }
+  html[data-saig-tone] .actions svg { margin-right: 4px }
+  html[data-saig-tone] footer.shell { padding-block: 12px 20px }
+  html[data-saig-tone] .guide h1 { font-size: 26px; line-height: 36px }
+  html[data-saig-tone] .guide header img { height: 78px }
+  html[data-saig-tone] .guide :is(td,th) { font-size: 14px; line-height: 20px; padding: 8px 5px }
+}
+@media screen and (max-width: 460px) {
+  html[data-saig-tone] .shell { width: calc(100% - 24px) }
+  html[data-saig-tone] .top { flex-wrap: wrap; padding-block: 5px 9px; gap: 2px 8px }
+  html[data-saig-tone] .top .demo { display: block }
+  html[data-saig-tone] .top nav { flex-basis: 100%; gap: 16px }
+  html[data-saig-tone] .top nav .wide { display: inline }
+  html[data-saig-tone] .top nav saig-appearance { margin-left: auto }
+  html[data-saig-tone] .entry .change-btn { padding: 5px 8px; min-height: 44px }
+  html[data-saig-tone] .privacy-extra { display: none }
+  html[data-saig-tone] .actions svg { display: none }
+  html[data-saig-tone] .actions { gap: 6px }
+  html[data-saig-tone] .banner { grid-template-columns: minmax(135px,1fr) minmax(0,1fr) }
+  html[data-saig-tone] #meadow { height: 84px; object-position: 84% center }
+}
+@media screen and (max-width: 370px) {
+  html[data-saig-tone] .top h1 { font-size: 22px; line-height: 32px }
+  html[data-saig-tone] .paper { padding-inline: 10px }
+  html[data-saig-tone] #personas { margin-block: 2px 6px }
+  html[data-saig-tone] .persona-btn { gap: 4px }
+  html[data-saig-tone] .persona-btn img { width: 32px; height: 30px }
+  html[data-saig-tone] .entry { column-gap: 5px }
+  html[data-saig-tone] .round-link { gap: 5px }
+  html[data-saig-tone] .actions button { padding-inline: 8px }
+  html[data-saig-tone] .between { gap: 5px }
+  html[data-saig-tone] .between.origin { gap: 4px 12px }
+}
+@media screen and (forced-colors: active) {
+  html[data-saig-tone] #personas, html[data-saig-tone] .paper { border-image: none; border-color: CanvasText }
+  html[data-saig-tone] .persona-btn[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px }
+  html[data-saig-tone] .privacy input { position: static; opacity: 1; width: 20px; height: 20px }
+  html[data-saig-tone] .switch { display: none }
+}

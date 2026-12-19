@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 76" width="80" height="76">
+  <title>自绘豚豚头像</title>
+  <style>
+    .face { display:none }
+    .face:target { display:inline }
+    :root:not(:has(.face:target)) #bright { display:inline }
+  </style>
+  <g stroke="#533722" stroke-linejoin="round" stroke-width="2.7" stroke-linecap="round">
+    <path d="M16 30C6 21 18 12 25 23M57 23q10-10 13 0l-3 9" fill="#b47542"/>
+    <path d="M9 46Q7 19 40 18Q70 17 71 47C73 62 65 68 39 68Q6 69 9 46Z" fill="#e9af70"/>
+    <path d="M24 52q0-13 16-13t16 14q-1 12-16 11-16 0-16-12Z" stroke="none" fill="#be8053"/>
+    <path d="M34 45q6-3 12 0-2 6-6 5t-6-5" fill="#533722" stroke-width="1.4"/>
+    <path d="M15 48h5m40 0h5" stroke="#de815c" stroke-width="5"/>
+    <g id="bright" class="face">
+      <path d="M21 40q3-6 7 0m24 0q4-7 7 0" fill="none"/>
+      <path d="M34 54h12q-1 8-6 7-5 0-6-7" fill="#ec8766" stroke-width="1.8"/>
+      <path d="M31 17Q26 6 40 6Q55 7 50 17Z" fill="#ffab37" stroke-width="2.3"/>
+      <path d="M40 6Q34-2 27 3q6 6 13 3" fill="#819844" stroke-width="1.8"/>
+    </g>
+    <g id="gentle" class="face">
+      <path d="M21 38q3 6 7 0m24 0q4 7 7 0M36 54q4 5 8 0" fill="none"/>
+      <path d="M50 19q-5-7 4-8 1-9 8-4 6-5 8 3 8 2 1 9 0 7-8 4-7 6-9-2Z" stroke-width="2" fill="#ffe3c7"/>
+      <circle cx="61" cy="15" r="4" fill="#eea639" stroke-width="1.5"/>
+    </g>
+    <g id="precise" class="face" fill="none">
+      <circle cx="24" cy="39" r="9"/><circle cx="56" cy="39" r="9"/>
+      <path d="M33 38h14M24 38v2m32-2v2M36 55h8"/>
+      <path d="M22 19Q23 2 48 8Q62 11 60 20Z" fill="#7b9988"/>
+      <path d="M39 7V4M21 20h44"/>
+    </g>
+    <g id="peer" class="face" fill="#503c26">
+      <path d="M40 18Q28 20 26 6q14 2 14 12 6-16 17-14-1 15-17 14Z" fill="#93b76d" stroke-width="2"/>
+      <path d="M25 38v2m30-2v2M36 54q4 4 8 0" fill="none"/>
+    </g>
+  </g>
+</svg>

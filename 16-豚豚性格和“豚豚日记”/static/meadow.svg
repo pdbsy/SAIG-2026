@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="200" viewBox="0 0 680 200">
+  <title>米粒和小黄鸟在草地上写日记</title>
+  <style>
+    #gentle, #precise { display: none }
+    #gentle:target, #precise:target { display: inline }
+    :root:has(:target) #mandarin { display: none }
+    :root:has(#gentle:target) .scarf { fill: #d78389 }
+    :root:has(#gentle:target) #sky stop:last-child { stop-color: #fedcd1 }
+    :root:has(#precise:target) .scarf { fill: #53867c }
+    :root:has(#precise:target) #sky stop:last-child { stop-color: #c8e1ed }
+  </style>
+  <defs>
+    <linearGradient id="sky" x1="0" x2=".9" y1=".5" y2=".2">
+      <stop stop-color="#fcf8e8" stop-opacity="0"/><stop offset=".6" stop-color="#f3f5dc"/><stop offset="1" stop-color="#d9eada"/>
+    </linearGradient>
+    <linearGradient id="hill" x1="0" x2=".65"><stop stop-color="#bdce93" stop-opacity="0"/><stop offset="1" stop-color="#93b58a"/></linearGradient>
+    <linearGradient id="fur" x2=".1" y2="1"><stop stop-color="#edba7a"/><stop offset="1" stop-color="#d79057"/></linearGradient>
+    <path id="leaf" d="M0 0C-18-7-21-24-18-29Q-4-25 0 0" fill="#71966a"/>
+    <g id="bush">
+      <use href="#leaf" transform="rotate(-25)"/>
+      <use href="#leaf" transform="rotate(23) scale(1.3)"/>
+      <use href="#leaf" transform="rotate(68) scale(.96)"/>
+      <use href="#leaf" transform="rotate(95) scale(.68)"/>
+    </g>
+    <g id="flower" fill="#fffce4"><circle cx="0" cy="-5" r="4"/><circle cx="-5" cy="-1" r="4"/><circle cx="5" cy="-1" r="4"/><circle cx="-3.5" cy="5" r="4"/><circle cx="3.5" cy="5" r="4"/><circle r="3.6" fill="#e9ab40"/></g>
+    <path id="shine" d="M0-11Q1-1 9 0Q1 2 0 11Q-2 1-9 0Q-2-2 0-11" fill="#efb148"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0H680V181H0Z"/>
+  <circle cx="603" cy="54" r="30" fill="#ffdd88"/>
+  <g fill="#fffdf3">
+    <path d="M268 62q9-15 23-12a24 24 0 0 1 45 0q15-4 27 12Z"/>
+    <path d="M548 78q9-10 20-9 15-31 37-7 11-2 20 14Z"/>
+  </g>
+  <path fill="url(#hill)" opacity=".55" d="M108 152C217 121 294 148 365 114Q409 91 466 123Q539 151 624 104Q667 81 680 93V182H108Z"/>
+  <path fill="url(#hill)" d="M0 179Q87 164 185 161T335 131Q417 98 513 145Q572 162 680 111V192H0Z"/>
+  <path fill="#dce6b1" d="M0 178C86 151 200 181 319 149Q402 124 498 136T680 154V199H0Z"/>
+  <use href="#bush" transform="translate(638 156) scale(1.45)"/><use href="#bush" transform="translate(330 163) scale(.8)"/>
+  <path d="M0 188Q72 170 138 179T322 169T521 172Q612 125 680 171V200H0Z" fill="#b7ce8d"/>
+  <path d="M21 173q11-15 9 0m1-2q8-12 10-7m86 15q6-11 6-2m109-8 8-6 2 6m15-4 4-6m20 8 4-7m326-3q10-10 9-4m37 17 14-4" stroke="#829f62" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <g stroke="#668455" stroke-width="2" fill="none">
+    <path d="M616 175q-4-12 0-32m28 35 11-43M300 179q3-16-2-35M99 188l-3-23M73 185l-2-16M350 182l-4-21"/>
+  </g>
+  <use href="#flower" transform="translate(616 140) rotate(-15)"/><use href="#flower" transform="translate(655 131) scale(1.1)"/>
+  <use href="#flower" transform="translate(298 144) scale(.8)"/><use href="#flower" transform="translate(96 164) scale(.85)"/>
+  <use href="#flower" transform="translate(71 169) scale(.52)"/><use href="#flower" transform="translate(346 157) scale(.6)"/>
+  <ellipse cx="481" cy="175" rx="130" ry="12" fill="#779659" opacity=".5"/>
+  <g stroke="#60422c" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Body, feet and red kerchief -->
+    <path d="M477 157Q460 132 484 101Q504 78 543 88Q600 94 594 150Q593 169 562 171L492 170Z" fill="url(#fur)"/>
+    <path d="M535 158q-11 11-8 16 16 6 25-5m16-15q-1 14-9 19 17 3 24-6" fill="#c8834a"/>
+    <path d="M510 120q12-2 26-11l18 26-15-2-2 13Z" class="scarf" fill="#d45b37"/>
+    <path d="M428 119Q460 151 520 112L524 123Q473 160 430 134Z" class="scarf" fill="#e46c3e"/>
+    <!-- Ears, head, muzzle -->
+    <path d="M422 62q-11-10-1-18 9-6 17 7" fill="#bd7641"/>
+    <path d="M400 95C404 61 422 41 461 42Q510 38 526 79Q541 126 482 133L423 132Q385 131 400 95Z" fill="url(#fur)"/>
+    <path d="M498 55q2-19 15-14 12 8-2 21" fill="#c8834c"/>
+    <path d="M504 54q5-11 8-6" stroke="#945734" stroke-width="3" fill="none"/>
+    <path d="M429 79q-35-1-43 18-6 26 18 33 38 9 50-12 12-39-25-39" fill="#ad7146"/>
+    <path d="M388 98q5-13 25-11 4 8-6 14-13 6-19-3" fill="#583723" stroke-width="1"/>
+    <path d="M404 104q0 14 13 8m-13-6q-3 6-9 5" fill="none" stroke-width="2.7"/>
+    <path d="M455 80q8 8 15-2" fill="none" stroke-width="3.7"/>
+    <ellipse cx="477" cy="93" rx="10" ry="5.5" fill="#e88c61" stroke="none"/>
+    <path d="m488 72 1 5m6-6 2 4M561 117l4 5m-13-2 3 5" fill="none" stroke="#ad7246" stroke-width="2"/>
+    <g id="mandarin">
+    <path d="M440 40q-6-15 8-21 20-6 29 9 3 9-4 16-20 4-33-4" fill="#fa9a34"/>
+    <path d="M458 18q-12-13-21-7 5 9 21 7m1 0q4-12 18-10-6 11-17 10" fill="#77a365" stroke-width="2.4"/>
+    <path d="M447 27l2-2" stroke="#ffe9a6" stroke-width="4"/>
+    </g>
+    <g id="gentle">
+      <path d="M486 41q-10-13-24-9 4 13 24 9m-5 1q7-15 21-9-3 12-21 9" fill="#75995b" stroke-width="2.6"/>
+      <g transform="translate(480 31) scale(1.9)" stroke-width="1.4" fill="#ffe8df">
+        <path d="M-5-5Q-5-13 2-10Q6-10 6-6Q14-5 10 2L6 4Q8 11 2 11L-2 8Q-10 12-10 4L-8 1Q-15-6-5-5Z"/>
+        <circle r="4" fill="#f2af48"/>
+      </g>
+    </g>
+    <g id="precise">
+      <g fill="#7fa193">
+        <path d="M422 45q3-35 39-32 34-1 40 33Z"/>
+        <path d="M458 13v-5m-51 37q29-5 85 1" fill="none"/>
+      </g>
+      <g fill="none" stroke="#443e32">
+        <circle cx="462" cy="80" r="16"/>
+        <path d="M478 79l31-13M446 77q-9-7-18-1"/>
+      </g>
+    </g>
+    <!-- Notebook and pencil -->
+    <path d="M370 164l32-17 46 11 47-14 31 21-67 21Z" fill="#47876b"/>
+    <path d="M374 157l14-13q30-1 62 15 31-21 58-16l15 16-66 21Z" fill="#fff9e6"/>
+    <path d="M457 179l-7-20m5 14q-26-13-65-18m73 16q23-12 42-13" stroke="#d7bc87" stroke-width="2.5" fill="none"/>
+    <path d="M491 135q2 22-9 26-14 1-15-13" fill="#d79655"/>
+    <path d="M398 126l38 35-3-12-28-30Z" fill="#f6b445" stroke-width="2.6"/>
+    <path d="M440 137q-19-6-23 3-1 11 21 12" fill="#db9655"/>
+    <!-- A little friend -->
+    <path d="M335 127l-14-2q5 14 14 15 11 10 24 3 14-7 7-22-4-13-20-11-13 1-11 17" fill="#ffce58" stroke-width="2.8"/>
+    <circle cx="359" cy="122" r="2.5" fill="#503925" stroke="none"/><path d="m368 125 8 4-8 2Z" fill="#e88432" stroke-width="2"/>
+    <path d="M342 130q9 7 13 1m-10 15-1 5m10-6 1 5" fill="none" stroke-width="2"/>
+  </g>
+  <use href="#shine" transform="translate(385 54) scale(1.2)"/><use href="#shine" transform="translate(370 72) scale(.7)"/>
+  <path d="M0 191Q95 186 162 192T319 194L460 191Q573 184 680 193V200H0Z" fill="#fffdf6"/>
+</svg>

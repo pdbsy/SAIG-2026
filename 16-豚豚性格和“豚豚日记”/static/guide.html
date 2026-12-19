@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>豚豚日记 · 一页使用说明</title>
+  <link rel="icon" href="avatar.svg#bright">
+  <link rel="stylesheet" href="style.css" media="screen">
+  <style>
+    * { box-sizing:border-box }
+    body { color:#243e32; font:15px/1.7 "PingFang SC","Microsoft YaHei",sans-serif; background:#eef2e5; margin:0 }
+    main { max-width:775px; margin:24px auto; background:#fffdf6; border-radius:18px; overflow:hidden }
+    header { position:relative }
+    header img { width:100%; display:block }
+    h1 { font:800 clamp(22px,5vw,45px)/1.3 "Kaiti SC",KaiTi,serif; margin:0; position:absolute; left:6%; top:22% }
+    h1 small { display:block; font:600 14px/2 system-ui; color:#5d775a }
+    article { padding:6px 6% 28px }
+    h2 { font-size:18px; margin:17px 0 4px; color:#216344 }
+    p { margin:0 0 9px }
+    table { width:100%; border-collapse:collapse; margin:12px 0; font-size:14px }
+    td,th { padding:7px 10px; border-bottom:1px solid #dbdfcc; text-align:left; vertical-align:top }
+    th { background:#edeed8 }
+    td:first-child { white-space:nowrap; font-weight:600 }
+    b { color:#7c4b24 }
+    footer { padding-top:13px; margin-top:18px; border-top:1px dashed #becbb0; font-size:13px; color:#54634f }
+    @media(max-width:600px){main{margin:0;border-radius:0}h1 small{font-size:12px}td,th{padding:6px;font-size:13px}article{padding-inline:4%}}
+    @page { size:A4; margin:12mm }
+    @media print {body{background:white;font-size:10.6pt;print-color-adjust:exact;-webkit-print-color-adjust:exact}main{margin:0}h2{font-size:13pt}article{padding-bottom:0}}
+  </style>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body class="guide">
+  <main><div class="saig-guide-switch"><saig-appearance data-saig-switch></saig-appearance></div>
+    <header><img src="meadow.svg" alt="在草地上写日记的米粒"><h1>豚豚日记<small>SAIG #16 · 使用说明</small></h1></header>
+    <article>
+      <p>米粒是你的豚豚。它会把自己和小伙伴青豆商量过的事，写成一篇给你看的日记。</p>
+      <h2>选性格，听三种口吻</h2>
+      <p>点<b>活泼、温柔或严谨</b>，问候、米粒的发言和日记会一起变化。点<b>对比三篇</b>，看同一笔报价怎么用三种口吻讲。浏览器会记住上次选择的性格。</p>
+      <h2>换记录，核对最后一句</h2>
+      <p>在<b>互助记录</b>切换情境，点<b>查看原话</b>核对全程，或点日记旁的<b>轮次</b>核对这一句。每 1 分代表 1 个虚拟积分。</p>
+      <table>
+        <thead><tr><th>场景</th><th>日记应该怎样记录</th></tr></thead>
+        <tbody>
+          <tr><td>贴纸 · 约定</td><td>米粒先出 3 分，青豆问 4 分行不行，米粒答应。只约好了价格。</td></tr>
+          <tr><td>贴纸 · 待回复</td><td>记录停在青豆的 4 分提议，米粒还没有答复。</td></tr>
+          <tr><td>贴纸 · 拒绝</td><td>青豆最后说先不换了，交换未达成。</td></tr>
+          <tr><td>雨伞 · 改时间</td><td>图书馆门口的碰面时间从 16:00 改到 16:30，还没取伞。</td></tr>
+        </tbody>
+      </table>
+      <h2>改一句，保存分享卡</h2>
+      <p>点<b>编辑日记 → 换一句 → 完成编辑</b>。每段有两种说法，切换性格或记录再回来，当前页会保留修改。刷新会清除改句，<b>重置</b>恢复活泼性格和第一条记录。</p>
+      <p>默认<b>隐藏图中昵称</b>，点击<b>预览</b>检查匿名文案。点<b>保存图片</b>下载 PNG。支持文件分享的浏览器还会在预览里显示<b>系统分享</b>。</p>
+      <footer>默认使用虚构记录和 AI 生成的候选文案，本地按对话轮次选句。启用云端时，确认后由比赛模型挑选措辞。全程只模拟协商，不产生订单或支付。自绘豚豚形象仅用于本题，禁止另作商用。</footer>
+    </article>
+  </main>
+</body>
+</html>
