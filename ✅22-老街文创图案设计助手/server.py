@@ -104,7 +104,7 @@ def cloud_request(path, payload, key):
                 raise Problem(429, "云端限流或额度不足，请核对额度后再试。")
             if res.status in (400, 404, 422):
                 raise Problem(502, "云端未接受请求，请核对模型、接口权限和输出格式。")
-            raise Problem(502, "云端请求失败。请稍后重试，或继续使用本地功能。")
+            raise Problem(502, "模型请求失败，原设计保留。请稍后重试。")
         raw = res.read(limit + 1)
         if len(raw) > limit:
             raise Problem(502, "云端返回数据过大，已中止处理。")
@@ -302,7 +302,7 @@ def main():
     parser.add_argument("--port", type=int, default=8722)
     opts = parser.parse_args()
     try:
-        app = App(opts.port, os.environ.pop("SAIG_API_KEY", ""),
+        app = App(opts.port, (os.environ.pop("SAIG22_API_KEY", "") or os.environ.pop("SAIG_API_KEY", "")),
                   os.environ.get("SAIG_TEXT_MODEL", TEXT_MODELS[0]),
                   os.environ.pop("SAIG_IMAGE_API_KEY", ""))
     except Problem as exc:

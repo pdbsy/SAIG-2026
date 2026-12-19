@@ -247,7 +247,10 @@ function render(){
   if(different)$('#themeMatch').textContent='主体已更换为「'+subject.label+'」，请核对地标。'
   $('#themeMatch').classList.toggle('warn',generic||!!different)
   $('#selectedStyle').textContent=design.theme+' · '+choice().title
-  $('#styleCount').textContent=design.model?'云端构思 · 本地排版':'本地排版 · 3 张原创或本机登记图'
+  $('#styleCount').textContent=design.model?'模型构思 · 本机绘制':'预置样稿 · 尚未生成'
+  $('#modelIdea').hidden=!design.model
+  $('#modelTitle').textContent=choice().conceptTitle||''
+  $('#modelBrief').textContent=design.model?choice().description:''
   all('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===design.theme))
   $('#printHint').textContent='单边出血 '+[...new Set(specs.map(s=>s.bleed))].join(' / ')+' mm'
   $('#libraryToggleHint').textContent=availableMaterials().length+' 个素材 · 更换或导入'
@@ -274,41 +277,47 @@ async function api(route,body) {
 
 if(location.protocol!=='file:')api('status').then(data=>{
   connection=data
-  $('#generation').hidden=!data.configured
+  if(!data.configured)$('#modelState').textContent='模型未配置。当前展示预置样稿，生成新图案需配置比赛 API。'
 }).catch(()=>{})
-$('#generation').onchange=()=>{
-  if($('#generation').value==='cloud')notify('只填写可公开的主题。生成时将调用比赛文本接口，可能消耗额度。')
-}
 $('#create').onsubmit=async event=>{
   event.preventDefault()
   const theme=$('#theme').value.trim()
   if(!theme){notify('请先填写创作主题');return}
   if(!printFontReady){notify('正在准备素材，请稍候');return}
-  const cloud=$('#generation').value==='cloud'
-  if(cloud&&!connection.configured){notify('请使用本地生成');return}
+  if(!connection.configured){$('#modelState').textContent='生成未开始。请检查服务端授权并重新载入，原稿已保留。';return}
   await lock($('#generate'),async()=>{
     const seed=theme===design.theme?design.seed+1:0
     const presetSelections=automaticTheme(theme)
-    const result=cloud?await api('ideas',{theme}):null
+    $('#modelState').textContent='正在为「'+theme+'」构思水墨、复古和场景款…'
+    const result=await api('ideas',{theme})
+    if(!result?.model||!Array.isArray(result.ideas)||result.ideas.length!==3||
+       result.ideas.some(item=>!item?.title||!item.description||!item.prompt||!Array.isArray(item.colors)||item.colors.length!==4)){
+      throw Error('模型没有返回三套完整设计。')
+    }
     const ideas=structuredClone(defaults)
     if(themeSubject(theme)?.ids===bridgeIds)selected=0
-    if(result)ideas.forEach((idea,index)=>{
+    ideas.forEach((idea,index)=>{
       const suggestion=result.ideas[index]
+      idea.conceptTitle=suggestion.title
       idea.description=suggestion.description
       idea.prompt=suggestion.prompt
       idea.colors=suggestion.colors
     })
     displayCache.clear()
-    design={theme,ideas,seed,model:result?.model||'',created:new Date().toISOString(),imports:design.imports,openAssets:defaultOpenAssets,presetSelections}
-    if(cloud)design.concept={source:'SAIG 比赛授权文本接口',scope:'用于本次文创图案构思及打样',evidence:'使用者主动选择云端主题构思，返回文本与配色建议由本地程序绘制。',confirmed:true}
+    design={theme,ideas,seed,model:result.model,created:new Date().toISOString(),imports:design.imports,openAssets:defaultOpenAssets,presetSelections}
+    design.concept={source:'SAIG 比赛授权文本接口',scope:'用于本次文创图案构思及打样',evidence:'文字模型生成主题构思，返回文本与配色建议由本地程序绘制。',confirmed:true}
     updated()
+    $('#modelState').textContent=result.model+' 已为「'+theme+'」生成三套构思与配色。切换风格查看各款说明。'
     notify('已生成三套图案')
+  },err=>{
+    $('#modelState').textContent=(err?.message||'模型请求未完成。')+' 未生成新方案，仍展示「'+design.theme+'」原稿。'
   })
 }
 all('[data-theme]').forEach(button=>button.onclick=()=>{
   if(working)return
   $('#theme').value=button.dataset.theme
-  $('#create').requestSubmit()
+  $('#modelState').textContent='已填入主题，点「生成三套图案」后提交给模型，可能计费。'
+  $('#generate').focus({preventScroll:true})
 })
 const categoryNames={architecture:'建筑地标',botanical:'花卉植物',pattern:'传统纹样',street:'街景元素',river:'江岸意象',import:'本机导入'}
 const thumbColors=['#f6ebd4','#1c4644','#b64e36','#84ada4']
@@ -815,6 +824,7 @@ async function buildExport(items,scope,format) {
     '印刷设置　使用 100% 比例。TrimBox 为裁切框，BleedBox 为出血框。',
     '图案与来源　按文件编号前五位在素材来源.csv 中查询授权、提供者、原始链接、处理方式和文件指纹。',
     ...indices.map(i=>'JA-0'+(i+1)+'　'+design.ideas[i].title+' · '+openAssetFor(design,i).label+' · '+openAssetFor(design,i).license+(selectedMotifs(design,i).length?' · '+selectedMotifs(design,i).map(m=>m.label).join('、'):'')),
+    ...(design.model?indices.map(i=>design.model+' · '+design.ideas[i].conceptTitle+'　'+design.ideas[i].description):[]),
     '成品规格　逐件实测数据见印前检查.csv。以下单位均为毫米。',
     ...[...new Set(items.map(item=>item.j))].map(j=>{const s=specs[j];return names[j]+(j===1?'正面印区':'')+'　净尺寸 '+dim(s)+' / 单边出血 '+s.bleed+' / 含出血 '+full(s)+' / 安全边距 '+s.safe}),
     '裁切　PDF 页面在出血外每边另留 5 mm 裁切标记区。按原尺寸输出，关闭适合页面和自动缩放。邮票齿边为装饰图形，无需实物打孔。',

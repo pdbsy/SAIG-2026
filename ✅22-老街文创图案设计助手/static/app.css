@@ -196,6 +196,10 @@
   html[data-saig-tone] .choice b::before {content:counter(plate,decimal-leading-zero);font:400 14px/20px var(--af-font-data,sans-serif);color:var(--muted);margin-right:8px}
   html[data-saig-tone] .choice .choice-label {gap:3px;padding:0}
   html[data-saig-tone] .theme-match {margin-top:10px}
+  html[data-saig-tone] #modelIdea {margin:10px 0;padding:10px 0;border-block:1px dashed var(--muted);overflow-wrap:anywhere}
+  html[data-saig-tone] #modelIdea strong {font-size:17px;line-height:24px}
+  html[data-saig-tone] #modelBrief {margin:4px 0 0;color:var(--ink);font-size:15px;line-height:22px}
+  html[data-saig-tone] #modelState {margin-top:6px;overflow-wrap:anywhere}
   html[data-saig-tone] .preview-section {display:flex;flex-direction:column}
   html[data-saig-tone] .preview-heading {position:static;pointer-events:auto;flex-wrap:wrap}
   html[data-saig-tone] .preview-title {display:flex;align-items:baseline;flex:1 1 190px;flex-wrap:wrap;gap:0 14px}
