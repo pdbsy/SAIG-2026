@@ -77,6 +77,10 @@ const Drawing=(()=>{
     }
   }
   function artwork(c,s,x,y,w,h,kind) {
+    if(typeof StageGraphics!=='undefined'&&StageGraphics.ready(s)){
+      c.drawImage(StageGraphics.panel(s,kind),x,y,w,h);
+      return;
+    }
     const theme=themes[s.theme], [,ink,base,mid,gold]=theme;
     c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();
     box(c,0,0,w,h,grad(c,0,0,w,h,mid,base,ink,base));
@@ -156,12 +160,7 @@ const Drawing=(()=>{
     for(const p of s.points){
       if('XY'.includes(p.id)||(s.standing&&'LR'.includes(p.id)))continue;
       if('LR'.includes(p.id)){
-        const cols=Math.floor(p.w/7);
-        const count=Math.min(seats(s,p.id),Layout.capacity(p));
-        for(let i=0;i<count;i++){
-          const row=Math.floor(i/cols),n=Math.min(cols,count-row*cols);
-          objects.push({id:'chair',x:p.x+(p.w-n*7)/2+(i%cols+.5)*7,y:p.y+row*9+6,d:0});
-        }
+        for(const pos of Layout.seatPositions(s,p))objects.push({id:'chair',...pos,d:0});
       }else objects.push(p);
     }
     c.save();c.beginPath();c.rect(0,0,W,H);c.clip();

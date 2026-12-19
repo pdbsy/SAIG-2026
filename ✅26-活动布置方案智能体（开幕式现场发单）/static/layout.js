@@ -3,10 +3,12 @@
 const Layout = (() => {
   const names = {S:'主舞台', L:'左席区', R:'右席区', D:'签到台', P:'合影墙', G:'入口导视', X:'禁摆区 X', Y:'禁摆区 Y'};
   const themes = {
-    sea:   ['江潮蓝','#0c3275','#1376d1','#36ddec','#fad37d','水纹与日出','蓝色渐变水纹延伸至台口，以金色日轮聚焦主标题。'],
+    sea:   ['江潮蓝','#12334a','#05627a','#7fd4df','#fad37d','水纹与日出','青蓝江面与金色日轮呼应，以渐变水纹引向台口。'],
     bloom: ['春日橘','#af282a','#f16539','#fab591','#fdec84','纸雕花园','叠色花瓣从两侧向中心舒展，浅黄色花心呼应日光。'],
     fern:  ['松石绿','#064337','#088570','#99d3a2','#f1db8e','林间晨雾','青绿山影层叠，以柔金色圆月和渐变线条勾勒远景。'],
-    iris:  ['暮光紫','#35215d','#7952cb','#d28df0','#ffe8a4','星河花语','紫色光晕与层叠花形相映，在舞台两侧延续花瓣图案。']
+    iris:  ['暮光紫','#35215d','#7952cb','#d28df0','#ffe8a4','星河花语','紫色光晕与层叠花形相映，在舞台两侧延续花瓣图案。'],
+    summit:['曜石金','#232125','#4c4946','#c4aa82','#ffe6b9','商务会议','墨黑底配香槟色线刻拱廊，中央为演讲预留清晰的视觉焦点。'],
+    pop:['电光橙','#422153','#e44218','#ffc12d','#ffecad','品牌快闪','朱橙渐变与大胆的折纸几何形成对角构图。']
   };
   // 每种目录条目都有独立、可编辑的含制作及搭拆的演示单价。
   const rates = {
@@ -27,10 +29,19 @@ const Layout = (() => {
     people:key==='a'?96:144, budget:key==='a'?20000:32000,
     note:key==='a'?'中央通道留空，入口左侧安排签到，右侧安排合影。':'左上角设临时禁摆区，采用可移除布置，地面不打孔。',
     standing:false, planReviewed:false, options:{D:true,P:true,G:true,X:key==='b',Y:false},
-    prices:Object.fromEntries(Object.entries(rates).map(([id,row])=>[id,row[3]])),
+    prices:Object.fromEntries(Object.entries(rates).map(([id,row])=>[id,row[3]])),priceSources:{},
     points:[], photo:'',plan:'', idea:'', planBox:[0,0,100,100],
     camera:key==="a"?[47,57,82,121,94,103]:[50,54,89,123,94,110]
   });
+  // 单一席位枚举，同时供照片、三维和拖动命中使用。坐标单位为分米。
+  function seatPositions(s,p){
+    if(s.standing)return [];
+    const cols=Math.floor(p.w/7), count=Math.min(seats(s,p.id),capacity(p));
+    return Array.from({length:count},(_,i)=>{
+      const row=Math.floor(i/cols), n=Math.min(cols,count-row*cols);
+      return {x:p.x+(p.w-n*7)/2+(i%cols+.5)*7,y:p.y+row*9+6};
+    });
+  }
   const dims = {
     S:[60,200,25,50,20,55], L:[7,200,9,360,8,8], R:[7,200,9,360,8,8],
     D:[12,35,6,14,8,12], P:[20,60,6,18,17,35],
@@ -97,6 +108,34 @@ const Layout = (() => {
     if (s.options.G) place(s,point('G',lane.x+lane.w+2,s.d-(outside?11:6),8,5,outside?16:12));
     return s;
   }
+  // 风格排位只重排既有功能区。保留每项尺寸、点位侧别和核价来源。
+  // 按原通道边缘和台口生成候选。只要整套位置有冲突就保持原方案。
+  const styles={
+    sea:   ['科技发布会','两组席位沿中轴对称，签到与合影分流至后侧。',1.1,0,.42,.65,1.4,2,.25],
+    summit:['商务会议','首排贴近台前，签到靠近中轴，合影区沿墙布置。',1,0,.68,.76,1.1,1.6,.38],
+    fern:  ['国风文旅','前排退让形成观景留白，侧边合影区向前延伸。',1.8,.15,.31,.79,1.1,3.2,.75],
+    bloom: ['户外市集','开幕式席区居中，接待和合影分置外沿，中央留出交流空间。',1.4,0,.23,.74,1.7,2.3,.48],
+    iris:  ['庆典开幕式','两侧席区略退，强化入场主轴，签到和合影平行。',1.5,.30,.33,.67,1.5,1.5,.18],
+    pop:   ['品牌快闪','合影靠近入口，签到向内，留出拍照等待区。',1.2,.1,.40,.60,2.7,1,.55]
+  };
+  function styledPlan(s){
+    const [,,gap,edge,desk,wall,dz,pz,gz]=styles[s.theme],lane=path(s);
+    const points=s.points.map(p=>{
+      const q={...p};
+      const left=p.x+p.w/2<=s.w/2;
+      const start=left?0:lane.x+lane.w, span=left?lane.x:s.w-start;
+      if('LR'.includes(p.id)){
+        q.x=(left?lane.x-p.w:lane.x+lane.w)+(left?-1:1)*Math.round(10*edge);
+        q.y=lane.y+Math.round(gap*10);
+      }else if('DPG'.includes(p.id)){
+        const share=p.id==='D'?desk:p.id==='P'?1-wall:.09;
+        q.x=start+Math.round((left?share:1-share)*(span-p.w));
+        q.y=s.d-p.d-Math.round(10*(p.id==='D'?dz:p.id==='P'?pz:gz));
+      }
+      return q;
+    });
+    return {...s,points};
+  }
   function issues(s) {
     const notes=[], stage=by(s,'S'), lane=path(s);
     for(const [i,p] of s.points.entries()){
@@ -118,11 +157,13 @@ const Layout = (() => {
   const meter = n=> String(n/10);
   const size=(p)=>[p.w,p.d,p.h].map(meter).join(' × ')+' m';
   const money=c=>(c/100).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const budgetCents=s=>Math.round(s.budget*100);
   function quote(s) {
     const rows=[];
     function add(loc,code,spec,qty){
       const [name,material,unit]=rates[code], price=s.prices[code];
-      rows.push({loc,code,name,material,unit,spec,qty,price,cost:Math.floor((qty*price+50)/100)});
+      const source=s.priceSources[code]||(price===rates[code][3]?'示例':'自填');
+      rows.push({loc,code,name,material,unit,spec,qty,price,source,cost:Math.floor((qty*price+50)/100)});
     }
     for(const p of s.points) {
       const {id,w,d,h}=p;
@@ -140,6 +181,59 @@ const Layout = (() => {
     add('全场','travel','含卸货与回运',100);
     return {rows,total:rows.reduce((sum,r)=>sum+r.cost,0)};
   }
+  function parseCents(value) {
+    if(!/^\d{1,6}(?:\.\d{1,2})?$/.test(value))return null;
+    const [whole,fraction='']=value.split('.');
+    return Number(whole)*100+Number(fraction.padEnd(2,'0'));
+  }
+  const rateHeader=['品名','单位','单价（元）'];
+  const quoteHeader=['点位','品名','数量','单位','单价（元）','金额（元）'];
+  function readRates(raw) {
+    // 仅接受本项目的两种固定表格。字段无需逗号、换行或嵌套引号。
+    const lines=raw.trim().split(/\r\n?|\n/);
+    const cells=(line,n)=>line.split(',').map(value=>{
+      const cell=value.trim();
+      if(!cell.includes('"'))return cell;
+      if(!/^"[^"]*"$/.test(cell))throw new Error('第 '+n+' 行引号或分隔符有误。');
+      return cell.slice(1,-1).trim();
+    });
+    const header=cells(lines[0],1).join(',');
+    const full=header===quoteHeader.join(',');
+    if(!full&&header!==rateHeader.join(','))throw new Error('表头不匹配，请使用本页下载的 UTF-8 单价模板或报价单。');
+    const result={};
+    for(let i=1;i<lines.length;i++){
+      if(!lines[i].trim())continue;
+      const row=cells(lines[i],i+1),prefix='第 '+(i+1)+' 行';
+      if(row.length!==(full?6:3))throw new Error(prefix+'列数有误，请去掉千位分隔符。');
+      if(full&&i===lines.length-1&&row[0]==='合计'&&row.slice(1,5).every(v=>v===''))continue;
+      const [name,unit,value]=full?[row[1],row[3],row[4]]:row;
+      const key=Object.keys(rates).find(k=>rates[k][0]===name);
+      if(!key)throw new Error(prefix+'品名不在目录中，请与模板核对。');
+      if(unit!==rates[key][2])throw new Error(prefix+name+'的单位应为「'+rates[key][2]+'」。');
+      const cents=parseCents(value);
+      if(cents===null)throw new Error(prefix+name+'单价应为 0 至 999999.99 元，最多两位小数。');
+      if(key in result&&result[key]!==cents)throw new Error(prefix+name+'与前面同品名单价不一致。');
+      result[key]=cents;
+    }
+    if(!Object.keys(result).length)throw new Error('价表为空，请至少保留一种物料。');
+    return result;
+  }
+  function stageSavings(s) {
+    const total=quote(s).total,target=budgetCents(s);
+    if(total<=target||issues(s).length)return null;
+    // 限于现有舞台范围内收窄，优先保留原中线并始终覆盖通道。原方案只读。
+    const stage=by(s,'S'),lane=path(s);
+    let best=null,lowest=total;
+    for(let w=stage.w-1;w>=dims.S[0];w--){
+      const x=clamp(stage.x+Math.floor((stage.w-w)/2),lane.x+lane.w-w,lane.x);
+      const trial={...s,points:s.points.map(p=>p===stage?{...stage,x,w}:p)};
+      const cost=quote(trial).total;
+      if(cost>=lowest||issues(trial).length)continue;
+      best=trial;lowest=cost;
+      if(cost<=target)break;
+    }
+    return best;
+  }
   function proposal(s) {
     const {total}=quote(s), stage=by(s,'S'), idx=id=>by(s,id), {options:o}=s;
     const side=p=>p.x+p.w/2<s.w/2?'左侧':'右侧';
@@ -148,7 +242,7 @@ const Layout = (() => {
       ['场地布置',meter(s.w)+' × '+meter(s.d)+' 米'+(s.key==='a'?'室内会场':'户外广场')+'，共 '+s.w*s.d/100+' ㎡。主舞台宽 '+meter(stage.w)+' 米、深 '+meter(stage.d)+' 米，台高 0.4 米。背景板高 '+meter(stage.h)+' 米。'+(o.X||o.Y?'图中禁摆区保留，不放物料。':'')+(pillars(s).length?'按虚构平面为两根前柱各留 1.2 米见方。':'')],
       ['到场动线','从图下方进入'+(o.G?'，沿'+side(idx('G'))+'导视行进':'')+(o.D?'，在'+side(idx('D'))+'签到':'')+'。经 '+meter(s.aisle)+' 米中央通道分流，左区 '+seats(s,'L')+(s.standing?' 人，右区 ':' 席，右区 ')+seats(s,'R')+(s.standing?' 人，站立观礼，不布置座椅。':' 席。')+(o.P?'散场分批前往'+side(idx('P'))+'合影墙。':'')],
       ['进场顺序','先核实边界及入口 → 放线复核 → 搭建地台与背板 → 安装灯光 → '+(s.standing?'划定站立区域':'摆放座椅')+'与配套物料布置 → 通道复尺、通电试场。'],
-      ['报价范围','物料含制作或租用、现场搭拆。配送另列。场租、报批、人员及音响另议。'+(total>s.budget*100?'超预算 ¥'+money(total-s.budget*100)+'，请确认增项或调整方案。':'预算余量 ¥'+money(s.budget*100-total)+'。')],
+      ['报价范围','物料含制作或租用、现场搭拆。配送另列。场租、报批、人员及音响另议。'+(total>budgetCents(s)?'超预算 ¥'+money(total-budgetCents(s))+'，请确认增项或调整方案。':'预算余量 ¥'+money(budgetCents(s)-total)+'。')],
       ['现场复核',s.key==='b'?'户外配重为估价占位，须另核风雨预案、结构、地面及供电条件。':'须向场地方核实门宽、吊顶、承重、用电及走线路径。']
     ];
   }
@@ -161,20 +255,24 @@ const Layout = (() => {
     return author+' · https://commons.wikimedia.org/wiki/File:'+title+'.jpg · '+license+' · 已缩放裁切并叠加布置示意';
   }
   function extract(input) {
-    const raw=input.normalize('NFKC').replace(/\s/g,'').replace(/[，,](?=\d{3}(?:元|块))/g,'');
+    const raw=input.normalize('NFKC').replace(/\s/g,'');
     const result={};
     const pair=raw.match(/(\d+(?:\.\d+)?)米?[×xX*乘](\d+(?:\.\d+)?)(?:米|m)/);
     if(pair){result.w=+pair[1];result.d=+pair[2];}
     const rules={
       people:/(\d+)(?:人|位|席)/,
-      budget:/(?:预算|总价|限价)(?:不超|控制在|上限|约|为|[:¥￥])*(\d+(?:\.\d+)?)(万)?/,
+      budget:/(?:预算|总价|限价)(?:不超过?|控制在|上限|约|为|[:¥￥])*((?:\d{1,3}(?:,\d{3})+(?=[.元块万,。;]|$)|\d+)(?:\.\d+)?)(万)?/,
       aisle:/(?:通道|走道|走廊)(?:预留|留|至少|宽|约|为|:)*(\d+(?:\.\d+)?)(?:米|m)/,
       h:/(?:净高|限高|场高)(?:约|为|:)*(\d+(?:\.\d+)?)(?:米|m)/,
       w:/(?:场宽|面宽|宽度)(?:约|为|:)*(\d+(?:\.\d+)?)(?:米|m)/,
       d:/(?:进深|场深|深度)(?:约|为|:)*(\d+(?:\.\d+)?)(?:米|m)/
     };
     for(const [k,re] of Object.entries(rules)){
-      const hit=raw.match(re);if(hit)result[k]=+hit[1]*(hit[2]==='万'?10000:1);
+      const hit=raw.match(re);
+      if(hit){
+        const value=Number(hit[1].replaceAll(',',''));
+        result[k]=hit[2]==='万'?Number((value*10000).toFixed(6)):value;
+      }
     }
     return Object.assign(result,decisions(raw).values);
   }
@@ -245,9 +343,9 @@ const Layout = (() => {
   }
   function confirmed(s){
     const selected=['D','P','G','X','Y'].filter(id=>s.options[id]).map(id=>names[id]);
-    return '已确认 '+countLabel(s)+'，场宽 '+meter(s.w)+' 米，进深 '+meter(s.d)+' 米，预算 ¥'+money(s.budget*100)+'。'+
+    return '已确认 '+countLabel(s)+'，场宽 '+meter(s.w)+' 米，进深 '+meter(s.d)+' 米，预算 ¥'+money(budgetCents(s))+'。'+
       (selected.length?'增选点位为'+selected.join('、')+'。':'不增设可选点位。');
   }
-  return {decisions,unresolved,unsupported,differences,confirmed,countLabel,displayName,pointLimits,pillars,extract,credit,names,defaults,dims,themes,by,clamp,seats,capacity,path,arrange,issues,size,meter,money,quote,proposal,rates};
+  return {styles,styledPlan,seatPositions,budgetCents,parseCents,readRates,rateHeader,quoteHeader,stageSavings,decisions,unresolved,unsupported,differences,confirmed,countLabel,displayName,pointLimits,pillars,extract,credit,names,defaults,dims,themes,by,clamp,seats,capacity,path,arrange,issues,size,meter,money,quote,proposal,rates};
 })();
 if(typeof module!=='undefined') module.exports=Layout;

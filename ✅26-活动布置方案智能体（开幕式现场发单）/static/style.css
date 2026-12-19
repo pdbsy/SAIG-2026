@@ -258,6 +258,23 @@ td input{margin-left:auto;width:98px}
   html[data-saig-tone] #quote tfoot td {font-size:22px; line-height:32px; padding-block:16px; color:var(--fg); border:0}
   html[data-saig-tone] #quote tfoot tr {background:var(--rule)}
   html[data-saig-tone] #quote .twins {display:flex; justify-content:flex-end; flex-wrap:wrap}
+  html[data-saig-tone] #edit > .cap {gap:4px; flex-wrap:wrap}
+  html[data-saig-tone] #edit > .cap h2 {margin-right:auto}
+  html[data-saig-tone] #quote .price-tools {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+  html[data-saig-tone] #quote .price-tools button {font-size:14px; padding-inline:8px}
+  html[data-saig-tone] #quote .price-tools button:not(.link) {background:var(--faint)}
+  html[data-saig-tone] #quote #resetPrice {margin-left:auto}
+  html[data-saig-tone] :is(#localVersions,#tryBudget,#importRates,#templateRates) {text-decoration:underline; text-underline-offset:4px}
+  html[data-saig-tone] #tryBudget {order:2}
+  html[data-saig-tone] #dialogInner :is(.compare-row,.version-row) {display:grid; gap:6px 12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere}
+  html[data-saig-tone] #dialogInner .compare-row {grid-template-columns:minmax(0,1fr) repeat(2,minmax(0,1.2fr)); font-variant-numeric:tabular-nums; text-align:right}
+  html[data-saig-tone] .compare-row > :first-child {text-align:left}
+  html[data-saig-tone] .compare-row:first-child {font-size:14px; color:var(--soft)}
+  html[data-saig-tone] .compare-row:last-child {border-bottom:0; background:var(--rule)}
+  html[data-saig-tone] #dialogInner .version-row {grid-template-columns:minmax(0,1fr) auto auto}
+  html[data-saig-tone] .version-row small {display:block}
+  html[data-saig-tone] #rateError:not(:empty) {border-left:3px solid var(--fg); padding-left:10px}
+  html[data-saig-tone] #clearVersions {margin-top:12px}
   html[data-saig-tone] #summary .item {grid-template-columns:104px minmax(0,1fr); gap:16px; padding:16px 0}
   html[data-saig-tone] #summary .item p {color:var(--fg); line-height:26px}
   html[data-saig-tone] .cloud {margin-top:16px; border-radius:0; padding:16px}
@@ -381,6 +398,11 @@ td input{margin-left:auto;width:98px}
     html[data-saig-tone] #toast {bottom:16px; padding:12px 16px}
   }
   @media (max-width:480px) {
+    html[data-saig-tone] #dialogInner .compare-row {grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; font-size:14px}
+    html[data-saig-tone] .compare-row > :first-child {grid-column:1/-1}
+    html[data-saig-tone] .compare-row:first-child > :first-child {display:none}
+    html[data-saig-tone] #dialogInner .version-row {grid-template-columns:repeat(2,minmax(0,1fr))}
+    html[data-saig-tone] .version-row > span {grid-column:1/-1}
     html[data-saig-tone] header {grid-template-columns:minmax(0,1fr) 44px auto; gap:8px 4px}
     html[data-saig-tone] .actions {display:contents}
     html[data-saig-tone] header saig-appearance {grid-column:2 / 4; grid-row:1; justify-self:end}
@@ -407,4 +429,45 @@ td input{margin-left:auto;width:98px}
   @media (forced-colors:active) {
     html[data-saig-tone] button[aria-pressed=true], html[data-saig-tone] #options label:has(input:checked) {text-decoration:underline; text-underline-offset:4px}
   }
+}
+
+@media screen {
+  html[data-saig-tone] #effect {display:block;min-width:0}
+  html[data-saig-tone] #effect .media {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px}
+  #effect .media canvas {grid-column:1/-1;max-height:none}
+  html[data-saig-tone] #effect .float {grid-area:auto;flex-wrap:wrap;gap:6px;padding:0}
+  #effect .lenses,.shots,.viewline,.lensTools {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  #effect .lenses {justify-content:space-between;gap:8px;margin-bottom:12px}
+  #effect :is(.shots,.lensTools) button,#concept {font-size:14px;line-height:20px;padding:7px 12px;border:1px solid var(--af-border-control);background:var(--af-surface);color:var(--fg)}
+  #effect .shots button[aria-pressed=true] {background:var(--af-primary);color:var(--af-on-primary);border-color:var(--af-primary)}
+  #effect :is(.shots,.lensTools) button:hover:not([aria-pressed=true]),#concept:hover {background:var(--af-selected)}
+  #effect .lensTools {gap:5px}
+  #effect .lensTools button {min-width:36px}
+  #viewHint {font-size:14px;line-height:20px;color:var(--soft);flex:1 1 16em}
+  #scene {aspect-ratio:1200/760}
+  #scene:focus-visible {outline:2px solid var(--fg);outline-offset:2px}
+  html[data-saig-tone] #effect .themes {margin:14px 0 4px;border-top:1px solid var(--line);padding-top:12px;align-items:flex-start}
+  #effect .themes b {line-height:36px}
+  #lookbook {max-height:67vh;object-fit:contain}
+  @media(max-width:1000px){
+    html[data-saig-tone] #effect .media {display:flex;flex-direction:column;align-items:stretch;gap:8px}
+    #effect .viewline {justify-content:space-between}
+    html[data-saig-tone] #effect .float {justify-content:flex-start}
+  }
+  @media(max-width:600px){
+    #effect .shots {width:100%;display:grid;grid-template-columns:1fr 1fr}
+    #effect #concept {margin-inline-start:auto}
+    #effect .viewline {align-items:flex-start}
+    #effect .lensTools {margin-inline-start:auto}
+    html[data-saig-tone] #effect :is(.shots,.lensTools) button {padding:6px;min-height:44px;min-width:44px}
+    #effect .float {margin-inline-start:auto}
+    html[data-saig-tone] #themes button {font-size:13px;padding:5px 2px;gap:4px}
+    #themes span {width:14px;height:14px}
+  }
+}
+@media screen {
+  #effect .stylePreview {display:flex;align-items:center;justify-content:space-between;gap:2px 12px;flex-wrap:wrap}
+  #effect .stylePreview .mini {margin:4px 0;flex:1 1 20em}
+  #effect #previewLayout {margin-left:auto}
+  #styleMap {max-height:57vh;object-fit:contain}
 }

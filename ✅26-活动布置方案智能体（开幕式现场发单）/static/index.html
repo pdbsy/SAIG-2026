@@ -7,9 +7,13 @@
 <link rel="icon" href="data:,">
 <link href="style.css" rel="stylesheet">
 <script src="layout.js" defer></script>
+<script src="vendor/three.min.js" defer></script>
+<script src="graphics.js" defer></script>
+<script src="studio.js" defer></script>
 <script src="drawing.js" defer></script>
 <script src="deliver.js" defer></script>
 <script src="app.js" defer></script>
+<script src="views.js" defer></script>
 
   <script src="appearance.js"></script>
   <link rel="stylesheet" href="appearance.css">
@@ -34,12 +38,12 @@
   <aside id="sidebar">
     <button id="mobileToggle" class="mobile" aria-expanded="false" aria-controls="edit"><span><i data-icon="settings"></i>编辑需求与场地</span><span>展开 ＋</span></button>
     <section id="edit">
-      <div class="cap"><h2>场地与需求</h2><button class="link" id="reset"><i data-icon="reset"></i>恢复样例</button></div>
+      <div class="cap"><h2>场地与需求</h2><button class="link" id="localVersions">本机存档</button><button class="link" id="reset"><i data-icon="reset"></i>恢复样例</button></div>
       <div class="twins">
         <button id="photoOpen" class="thumb"><img id="venueThumb" alt="场地照片"><span>场地照片 <i data-icon="edit"></i></span></button>
         <button id="planOpen" class="thumb"><canvas id="planThumb" aria-label="平面图缩略图"></canvas><span>平面底图 <i data-icon="edit"></i></span></button>
       </div>
-      <form id="brief">
+      <form id="brief" autocomplete="off">
         <div class="customer">
           <div class="cap request"><label for="request">客户要求与限制</label><button type="button" id="parse" class="link">提取需求</button></div>
           <textarea id="request" name="note" maxlength="240" rows="2" aria-describedby="briefLimit" placeholder="例如 20×16米，96人，预算2万元，不要合影墙"></textarea>
@@ -49,7 +53,7 @@
         <label>活动名称<input name="subtitle" maxlength="32" required></label>
         <div class="twins">
           <label>到场人数<input type="number" name="people" min="2" max="400" step="1" required></label>
-          <label>预算上限（元）<input type="number" name="budget" min="1" max="9999999" required></label>
+          <label>预算上限（元）<input type="number" inputmode="decimal" name="budget" min="1" max="9999999" step="0.01" required></label>
         </div>
         <label>观礼方式<select name="standing"><option value="no">坐席 · 按人数配椅</option><option value="yes">站立 · 不设座椅</option></select></label>
         <div class="twins measurements">
@@ -70,6 +74,7 @@
       <div class="total">
         <div class="estimate"><span>预计总价</span><strong id="amount"></strong></div>
         <small id="remaining"><span id="balanceLabel"></span> <span id="balance"></span></small>
+        <button class="link" id="tryBudget" hidden>试算缩台节费</button>
       </div>
     </div>
     <div id="warning" role="alert" hidden></div>
@@ -81,15 +86,32 @@
         <button data-tab="summary" aria-pressed="false"><i data-icon="doc"></i>方案说明</button>
       </nav>
       <section id="effect" class="panel">
+        <div class="lenses">
+          <div role="group" aria-label="场地预览视角" class="shots">
+            <button data-view="audience">观众视角</button><button data-view="overview">3D 全场</button>
+            <button data-view="edit">俯视拖放</button><button data-view="photo">照片合成</button>
+          </div>
+          <button id="concept">AI 概念图 ↗</button>
+        </div>
         <div class="media">
-          <canvas id="scene" aria-label="场地布置效果示意图，AI 生成素材"></canvas>
+          <canvas id="scene" tabindex="0" aria-label="场地布置效果示意图，AI 生成素材" aria-describedby="viewHint"></canvas>
+          <div class="viewline">
+            <span id="viewHint" role="status"></span>
+            <div class="lensTools" role="group" aria-label="镜头工具">
+              <button id="orbitUndo" hidden>撤销移动</button>
+              <button id="zoomMinus" aria-label="缩小场景">−</button>
+              <button id="zoomPlus" aria-label="放大场景">＋</button>
+              <button id="homePose">复位</button>
+            </div>
+          </div>
           <div class="float">
             <button id="compare" aria-pressed="false">看原图</button>
             <button id="cameraOpen"><i data-icon="settings"></i>校准</button>
             <button data-zoom="scene" aria-label="放大效果示意"><i data-icon="zoom"></i></button>
           </div>
         </div>
-        <div class="themes"><b>主题配色</b><div id="themes"></div></div>
+        <div class="themes"><b>舞美风格</b><div id="themes"></div></div>
+        <div class="stylePreview"><p class="mini" id="layoutIdea"></p><button id="previewLayout" class="link">预览排位建议 ↗</button></div>
         <p class="hint" id="photoHint">照片透视合成示意，可按地面调整视角。精确位置见平面点位图。</p>
       </section>
       <section id="plan" class="panel" hidden>
@@ -104,10 +126,10 @@
       <section id="quote" class="panel" aria-label="物料与报价" hidden></section>
       <section id="summary" class="panel" hidden></section>
     </div>
-    <footer>虚构项目及价目 · 本地算法排位和核价 · AI 生成素材 · 交付前请复尺，离开前请导出项目</footer>
+    <footer>虚构样例 · 本地算法排位和核价 · AI 生成素材 · 交付前请复尺，离开前请导出项目</footer>
   </section>
 </main>
-<dialog id="dialog"><div class="cap"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭"><i data-icon="close"></i></button></div><div id="dialogInner"></div></dialog>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="cap"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭"><i data-icon="close"></i></button></div><div id="dialogInner"></div></dialog>
 <input id="file" type="file" hidden>
 <div id="toast" role="status" hidden></div>
 </body></html>

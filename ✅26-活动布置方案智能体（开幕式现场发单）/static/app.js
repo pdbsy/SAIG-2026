@@ -18,6 +18,22 @@ const icons={
 all('[data-icon]').forEach(i=>i.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+icons[i.dataset.icon]+'"/></svg>');
 const projects={a:arrange(defaults('a')),b:arrange(defaults('b'))};
 const media={a:{},b:{}}, historyBy={a:[],b:[]};
+const backedUp=new WeakMap();
+function projectRecord(project){
+  const {photo,plan,idea,planReviewed,...details}=project;
+  return {photo,plan,content:JSON.stringify(details)};
+}
+function markSaved(project){backedUp.set(project,projectRecord(project));}
+function edited(project){
+  const prior=backedUp.get(project),now=projectRecord(project);
+  return !prior||prior.photo!==now.photo||prior.plan!==now.plan||prior.content!==now.content;
+}
+Object.values(projects).forEach(markSaved);
+const priceEdits=new WeakMap();
+function editHistory(){
+  if(!priceEdits.has(s))priceEdits.set(s,{past:[],future:[]});
+  return priceEdits.get(s);
+}
 let s=projects.a,tab='effect',selection='S',saved='',reviewedText='',timer=0,drag=null,original=false;
 let config={cloud:false},cloudBusy=false;
 const fields=['title','subtitle','people','budget','w','d','h','aisle','note'];
@@ -61,14 +77,14 @@ function readForm(){
   if(!main.reportValidity())return false;
   for(const k of fields){
     const el=field(k);
-    s[k]=el.type!=='number'?el.value.trim():Math.round(Number(el.value)*(lengths.includes(k)?10:1));
+    s[k]=el.type!=='number'?el.value.trim():k==='budget'?Number(el.value):Math.round(Number(el.value)*(lengths.includes(k)?10:1));
   }
   s.standing=field('standing').value==='yes';
   optionKeys.forEach(k=>s.options[k]=field(k).checked);
   return true;
 }
 function refreshHeader() {
-  const {total}=quote(s),rest=s.budget*100-total;
+  const {total}=quote(s),rest=Layout.budgetCents(s)-total;
   $('projectName').textContent=s.title;
   $('eventName').textContent=s.subtitle;
   $('capacity').textContent=Layout.countLabel(s);
@@ -78,6 +94,7 @@ function refreshHeader() {
   $('balance').textContent='¥'+money(Math.abs(rest));
   $('remaining').classList.toggle('error',rest<0);
   const problems=issues(s);
+  $('tryBudget').hidden=rest>=0||unsaved()||problems.length>0;
   $('positionIssues').textContent=problems.join('　·　');
   const limit=Layout.unsupported(field('note').value);
   for(const [key,name] of [['w','场宽'],['d','进深'],['h','净高'],['aisle','通道'],['people','人数']]){
@@ -104,10 +121,15 @@ function paint() {
   if(tab==='effect'){
     if(original&&current().photo){
       const cv=$('scene'),img=current().photo;
-      cv.width=2400;cv.height=1520;
+      cv.width=2400;cv.height=1520;cv.dataset.engine='original';
+      document.querySelector('.lensTools').hidden=true;
+      $('viewHint').textContent='当前为原始场地照片。点「看效果」返回布置方案。';
+      $('photoHint').hidden=false;$('cameraOpen').hidden=false;
+      cv.style.touchAction='auto';cv.style.cursor='default';
       const ratio=Math.max(cv.width/img.width,cv.height/img.height);
       cv.getContext('2d').drawImage(img,(cv.width-img.width*ratio)/2,(cv.height-img.height*ratio)/2,img.width*ratio,img.height*ratio);
-    }else Drawing.effect($('scene'),s,current().photo);
+    }else if(typeof paintView==='function')paintView();
+    else Drawing.effect($('scene'),s,current().photo);
   }
   if(tab==='plan')Drawing.plan($('map'),s,current().plan,selection,1.5);
 }
@@ -213,6 +235,7 @@ async function loadVenue(project) {
 }
 $('reset').onclick=()=>ask('恢复当前样例','将清除当前场地的需求、素材、点位和单价修改。其他场地不受影响。',()=>{
   const key=s.key;projects[key]=arrange(defaults(key));changes().length=0;media[key]={};
+  markSaved(projects[key]);
   switchTo(key);loadVenue(s);
 });
 $('compare').onclick=()=>{
@@ -221,8 +244,14 @@ $('compare').onclick=()=>{
 all('[data-zoom]').forEach(el=>el.onclick=()=>{
   const plan=el.dataset.zoom==='map';
   show(plan?'平面点位图':'效果示意 · AI 生成素材','<canvas id="zoom"></canvas><button class="primary wide" id="savePic">下载高清 PNG</button>',true);
-  if(plan)Drawing.plan($('zoom'),s,current().plan);else Drawing.effect($('zoom'),s,current().photo);
+  if(plan)Drawing.plan($('zoom'),s,current().plan);else Studio.draw($('zoom'),s,current().photo,2,true);
   $('savePic').onclick=()=>download(plan?'map':'scene');
+  if(!plan){
+    const zoom=$('zoom'),project=s;
+    if(!graphicsLoaded(s))loadGraphics(project).then(()=>{
+      if(zoom.isConnected&&s===project)Studio.draw(zoom,project,current().photo,2,true);
+    });
+  }
 });
 function record(list=s.points){
   changes().push(list.map(p=>({...p})));if(changes().length>30)changes().shift();
@@ -267,12 +296,103 @@ function drop(e) {
   drag=null;refreshHeader();
 }
 $('map').onpointerup=drop;$('map').onpointercancel=drop;
+function comparisonRow(label,before,after){
+  return '<div class="compare-row"><span>'+label+'</span><span>'+before+'</span><b>'+after+'</b></div>';
+}
+function priceComparison(next,rows){
+  const before=quote(s).total,after=quote(next).total,rest=Layout.budgetCents(s)-after;
+  return '<div class="compare-list">'+comparisonRow('项目','当前','试算')+rows+
+    comparisonRow('总计','¥'+money(before),'¥'+money(after))+'</div>'+
+    '<p id="priceDelta">'+(after===before?'总价不变':(after>before?'增加':'节省')+' ¥'+money(Math.abs(before-after)))+
+    '，'+(rest<0?'仍超预算':'预算余量')+' ¥'+money(Math.abs(rest))+'。</p>';
+}
+$('tryBudget').onclick=()=>{
+  if(unsaved())return;
+  const trial=Layout.stageSavings(s);
+  if(!trial){
+    show('缩台试算','<p>在当前尺寸和单价下，收窄舞台无法再节费。请与客户确认预算或增选点位。</p>');
+    return;
+  }
+  const before=by(s,'S'),after=by(trial,'S'),old=quote(s),next=quote(trial);
+  const rows=comparisonRow('舞台宽',meter(before.w)+' 米',meter(after.w)+' 米')+
+    comparisonRow('舞台左距',meter(before.x)+' 米',meter(after.x)+' 米')+
+    next.rows.map((r,i)=>r.cost===old.rows[i].cost?'':comparisonRow(r.name,'¥'+money(old.rows[i].cost),'¥'+money(r.cost))).join('');
+  show('缩台试算','<p>按 0.1 米逐步收窄原舞台，保留 '+Layout.countLabel(s)+'、通道、其他点位及单价。'+
+    (next.total>Layout.budgetCents(s)?'下方为可节省最多的方案，仍超出预算。':'下方为预算内最宽的可用尺寸。')+'</p>'+
+    priceComparison(trial,rows)+'<p class="hint">地台、背板和灯数将联动。请确认舞台宽度符合客户要求，应用后可在平面点位中撤销。</p>'+
+    '<div class="twins"><button id="keepStage">保留原案</button><button id="applyStage" class="primary">应用并看点位</button></div>');
+  $('keepStage').onclick=()=>dialog.close();
+  $('applyStage').onclick=()=>{
+    record();s.points=trial.points;selection='S';tab='plan';s.planReviewed=false;
+    dialog.close();render();$('selected').focus();notify('已调整舞台与报价，可撤销');
+  };
+};
+const rateState=()=>({prices:{...s.prices},priceSources:{...s.priceSources}});
+function syncRateHistory(){
+  const h=editHistory();
+  $('undoPrice').disabled=!h.past.length;
+  $('redoPrice').disabled=!h.future.length;
+}
+function rememberPrices(before){
+  const h=editHistory();
+  h.past.push(before);
+  if(h.past.length>30)h.past.shift();
+  h.future.length=0;
+  syncRateHistory();
+}
+function commitPrices(next,message){
+  rememberPrices(rateState());
+  Object.assign(s,next);
+  refreshHeader();priceTable();$('undoPrice').focus();notify(message);
+}
+function stepPrices(back){
+  const {past,future}=editHistory(),from=back?past:future,to=back?future:past;
+  if(!from.length)return;
+  to.push(rateState());Object.assign(s,from.pop());
+  refreshHeader();priceTable();
+  const preferred=$(back?'undoPrice':'redoPrice');
+  (preferred.disabled?$(back?'redoPrice':'undoPrice'):preferred).focus();
+  notify((back?'已撤销':'已重做')+'改价，合计 ¥'+money(quote(s).total));
+}
+function importRates(){
+  if(unsaved()){notify('请先生成已修改的需求，避免按上一版报价核算。');return;}
+  const project=s;
+  show('导入单价表','<p>选择 UTF-8 CSV。可填写本场地的单价模板，也可直接读取本页导出的报价单。</p>'+
+    '<p>只读取品名、单位和单价，忽略旧数量与金额。可删除整行以沿用原价。填 0 表示免费，同一物料须同价。</p>'+
+    '<p class="hint">限 64 KB。文件仅在本机解析，确认前不改价。</p><p id="rateError" role="alert" class="error"></p>'+
+    '<div class="twins"><button id="templateRates">下载模板</button><button id="chooseRates" class="primary">选择 CSV</button></div>');
+  $('templateRates').onclick=()=>saveBlob(Deliver.rateSheet(s),filename()+'-单价模板.csv');
+  const picker=$('chooseRates');
+  picker.onclick=()=>pick('.csv,text/csv',async file=>{
+    try{
+      if(!/\.csv$/i.test(file.name)||file.size>65536)throw new Error('请选择不超过 64 KB 的 CSV。');
+      const input=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+      const ratesIn=Layout.readRates(input);
+      if(!dialog.open||!picker.isConnected||s!==project)return;
+      const active=new Set(quote(s).rows.map(r=>r.code)),keys=Object.keys(ratesIn);
+      const next=rateState();
+      const rows=keys.map(k=>{
+        next.prices[k]=ratesIn[k];next.priceSources[k]='CSV';
+        return comparisonRow(rates[k][0]+' / '+rates[k][2]+(active.has(k)?'':'（本单未用）'),
+          '¥'+money(s.prices[k]),'¥'+money(ratesIn[k])+(ratesIn[k]===0?' 免费':''));
+      }).join('');
+      const unchanged=[...active].filter(k=>!(k in ratesIn)).map(k=>rates[k][0]);
+      show('确认 '+keys.length+' 项单价',priceComparison({...s,...next},rows)+
+        (unchanged.length?'<p class="hint">本单沿用原价的物料有'+unchanged.join('、')+'。</p>':'')+
+        '<div class="twins"><button id="cancelRates">取消</button><button id="applyRates" class="primary">确认改价</button></div>');
+      $('cancelRates').onclick=()=>dialog.close();
+      $('applyRates').onclick=()=>{dialog.close();commitPrices(next,'已更新 '+keys.length+' 项单价，可整批撤销');};
+    }catch(error){
+      if(picker.isConnected)$('rateError').textContent=(error instanceof TypeError?'请另存为 UTF-8 CSV。':error.message)+' 未修改任何单价。';
+    }
+  });
+}
 function materialRow(r,i){
   const point=by(s,r.loc);
   const label=point?'查看 '+r.loc+' · '+Layout.displayName(s,r.loc)+' 的平面点位（'+r.name+'）':'';
   const location=point?'<button type="button" data-point="'+r.loc+'" title="'+label+'" aria-label="'+label+'">'+r.loc+'</button>':r.loc;
   return '<tr><td class="location">'+location+'</td>'+
-    '<td class="material"><b>'+r.name+'</b><small>'+r.material+'</small></td>'+
+    '<td class="material"><b>'+r.name+'</b><small>'+r.material+' · <span id="source'+i+'">'+r.source+'价</span></small></td>'+
     '<td class="spec">'+r.spec+'</td>'+
     '<td class="quantity" data-label="计价量">'+r.qty/100+' '+r.unit+'</td>'+
     '<td class="unit-price" data-label="单价（元）"><input type="number" inputmode="decimal" min="0" max="999999.99" step=".01" required aria-label="'+r.loc+r.name+'单价（元）" data-rate="'+r.code+'" value="'+(r.price/100).toFixed(2)+'"></td>'+
@@ -280,11 +400,15 @@ function materialRow(r,i){
 }
 function priceTable(){
   const q=quote(s);
-  $('quote').innerHTML='<div class="cap"><h2 id="quoteTitle">物料清单与报价单</h2><button class="link" id="resetPrice">恢复单价</button></div>'+
-    '<p class="hint">点编号查看平面点位。修改单价会同步更新同类物料，每行金额四舍五入到分后相加。</p>'+
+  $('quote').innerHTML='<div class="cap"><h2 id="quoteTitle">物料清单与报价单</h2><button class="link" id="importRates">导入单价表</button></div>'+
+    '<div class="price-tools"><button id="undoPrice">撤销改价</button><button id="redoPrice">重做改价</button><button class="link" id="resetPrice">恢复单价</button></div>'+
+    '<p class="hint">点编号看点位。同品名同步改价，逐行四舍五入到分后相加。示例价均为虚构。</p>'+
     '<div class="scroll"><table aria-labelledby="quoteTitle"><thead><tr><th scope="col">点位</th><th scope="col">物料 / 材质</th><th scope="col">宽 × 深 × 高或内容</th><th scope="col">计价量</th><th scope="col">单价（元）</th><th scope="col">金额（元）</th></tr></thead><tbody>'+
     q.rows.map(materialRow).join('')+
-    '</tbody><tfoot><tr><td colspan="5">总计</td><td id="totalCell">¥'+money(q.total)+'</td></tr></tfoot></table></div><p class="hint">虚构价目。背板和合影墙按单面画幅，地台按占地，每 2 米台宽配一盏灯，余量向上取整。户外配重仅为估价项。</p><div class="twins"><button id="materialCSV" class="ghost">下载物料表</button><button class="primary" id="priceCSV">下载报价单</button></div>';
+    '</tbody><tfoot><tr><td colspan="5">总计</td><td id="totalCell">¥'+money(q.total)+'</td></tr></tfoot></table></div><p class="hint">背板和合影墙按单面画幅，地台按占地，每 2 米台宽配一盏灯，余量向上取整。户外配重仅为估价项。</p><div class="twins"><button id="materialCSV" class="ghost">下载物料表</button><button class="primary" id="priceCSV">下载报价单</button></div>';
+  $('importRates').onclick=importRates;
+  $('undoPrice').onclick=()=>stepPrices(true);$('redoPrice').onclick=()=>stepPrices(false);
+  syncRateHistory();
   $('materialCSV').onclick=()=>download('materials');$('priceCSV').onclick=()=>download('price');
   for(const button of all('#quote [data-point]'))button.onclick=()=>{
     selection=button.dataset.point;
@@ -293,21 +417,32 @@ function priceTable(){
     $('selected').focus({preventScroll:true});
     $('position').scrollIntoView({block:'nearest'});
   };
-  $('resetPrice').onclick=()=>ask('恢复全部单价','当前场地所有单价将恢复为虚构示例价。',()=>{s.prices=defaults(s.key).prices;render();});
+  $('resetPrice').onclick=()=>ask('恢复全部单价','当前场地所有单价将恢复为虚构示例价。',()=>commitPrices({prices:defaults(s.key).prices,priceSources:{}},'已恢复示例单价，可撤销'));
   for(const el of all('[data-rate]')){
-    const valid=()=>el.checkValidity()&&/^\d{1,6}(?:\.\d{1,2})?$/.test(el.value);
-    el.oninput=()=>{
-      const key=el.dataset.rate;
-      if(!valid()){el.setAttribute('aria-invalid','true');return;}
-      el.removeAttribute('aria-invalid');
-      const parts=el.value.split('.');
-      s.prices[key]=Number(parts[0])*100+Number((parts[1]||'').padEnd(2,'0'));
+    const key=el.dataset.rate;
+    let before;
+    el.onfocus=()=>before=rateState();
+    function update(){
       for(const other of all('[data-rate="'+key+'"]'))if(other!==el)other.value=(s.prices[key]/100).toFixed(2);
-      const q=quote(s);q.rows.forEach((r,i)=>$('cost'+i).textContent=money(r.cost));
+      const q=quote(s);q.rows.forEach((r,i)=>{
+        $('cost'+i).textContent=money(r.cost);$('source'+i).textContent=r.source+'价';
+      });
       $('totalCell').textContent='¥'+money(q.total);refreshHeader();
+    }
+    el.oninput=()=>{
+      const cents=Layout.parseCents(el.value);
+      if(cents===null){el.setAttribute('aria-invalid','true');return;}
+      el.removeAttribute('aria-invalid');
+      s.prices[key]=cents;s.priceSources[key]='自填';
+      update();$('undoPrice').disabled=false;
     };
     el.onblur=()=>{
-      if(!valid())notify('单价须为 0 至 999999.99 元，最多两位小数。已恢复最近有效单价。');
+      if(Layout.parseCents(el.value)===null){
+        Object.assign(s,before);update();
+        notify('单价须为 0 至 999999.99 元，最多两位小数。已恢复编辑前单价。');
+      }else if(before.prices[key]!==s.prices[key])rememberPrices(before);
+      else{Object.assign(s,before);update();}
+      syncRateHistory();
       el.value=(s.prices[el.dataset.rate]/100).toFixed(2);
       el.removeAttribute('aria-invalid');
     };
@@ -317,7 +452,7 @@ function summary(){
   const items=[['最终确认',Layout.confirmed(s)],['原话备查',s.note||'无额外要求'],...proposal(s)];
   $('summary').innerHTML='<div class="cap"><h2>布置方案</h2><span class="mini">本地规则生成</span></div>'+
     items.map(([title,value])=>'<div class="item"><b>'+title+'</b><p>'+esc(value)+'</p></div>').join('')+
-    '<div class="cloud"><h3>可选云端创意</h3><p class="mini">'+(config.cloud?'仅发送下方固定虚构命题，可能消耗额度。建议仅供参考，不计入报价或导出方案。':'当前为本地模式。云端仅处理固定虚构样例，不传项目、图片或输入的需求。')+'</p><p>'+esc(config.briefs?.[s.key]||'')+'</p><button class="primary" id="inspire" '+(!config.cloud||cloudBusy?'disabled':'')+'>'+(cloudBusy?'正在请求…':config.cloud?'获取云端建议':'云端未开启')+'</button><p id="cloudResult">'+esc(s.idea)+'</p></div>';
+    '<div class="cloud"><h3>可选云端创意</h3><p class="mini">'+(config.cloud?'仅发送下方固定虚构命题，可能消耗额度。建议仅供参考，不计入报价或导出方案。':'当前为本地模式。创意建议只处理预设命题，不传客户输入。')+'</p><p>'+esc(config.briefs?.[s.key]||'')+'</p><button class="primary" id="inspire" '+(!config.cloud||cloudBusy?'disabled':'')+'>'+(cloudBusy?'正在请求…':config.cloud?'获取云端建议':'云端未开启')+'</button><p id="cloudResult">'+esc(s.idea)+'</p></div>';
   $('inspire').onclick=async()=>{
     const project=s;cloudBusy=true;summary();
     try{
@@ -380,11 +515,12 @@ function asset(type,calibrate=false){
     link.download=filename()+'-场地原始平面图.png';link.href=$('sample').toDataURL();link.click();
   };
   if(more)$('calibrate').onclick=()=>{
-    project[prop]=values;if(!photo)project.planReviewed=false;dialog.close();stopCompare();tab=photo?'effect':'plan';render();notify('校准已应用');
+    project[prop]=values;if(photo){project.view='photo';delete project.orbit;}if(!photo)project.planReviewed=false;dialog.close();stopCompare();tab=photo?'effect':'plan';render();notify('校准已应用');
   };
   $('replace').onclick=()=>pick('image/jpeg,image/png,image/webp',async file=>{
     const data=await readPicture(file),image=await loadImage(data);
     if(project!==s)return;
+    if(photo){project.view='photo';delete project.orbit;}
     current()[type]=image;if(!photo)project.planReviewed=false;project[type]=data;project[prop]=defaults(key)[prop];
     stopCompare();tab=photo?'effect':'plan';render();asset(type,true);
   });
@@ -414,13 +550,22 @@ const outputs={
   project:['可编辑项目.json','仅供内部续编，包含上传图片和项目资料'],
   price:['报价单.csv',''],materials:['物料清单.csv',''],map:['平面点位图.png',''],scene:['效果示意.png','']
 };
-function download(kind){
+async function download(kind){
+  if(['scene','report','zip'].includes(kind)){
+    const project=s;
+    await loadGraphics(project);
+    if(s!==project)return;
+  }
   const block=canExport(kind);
   if(block){dialog.close();notify(block);return;}
   const blob=Deliver.output(s,kind,current().photo,current().plan);
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename()+'-'+outputs[kind][0];
-  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  saveBlob(blob,filename()+'-'+outputs[kind][0]);
+  if(kind==='project')markSaved(s);
   if(dialog.open)dialog.close();
+}
+function saveBlob(blob,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
 }
 $('deliver').onclick=()=>{
   const block=canExport('zip');
@@ -438,16 +583,35 @@ function parseProject(raw){
   const project=defaults(p.key);
   for(const k of fields){
     const input=field(k),factor=lengths.includes(k)?10:1;
-    if(input.type==='number')requireOk(integer(p[k],Number(input.min)*factor,Number(input.max)*factor));
+    if(k==='budget')requireOk(Number.isFinite(p.budget)&&p.budget===Layout.budgetCents(p)/100&&p.budget>=Number(input.min)&&p.budget<=Number(input.max));
+    else if(input.type==='number')requireOk(integer(p[k],Number(input.min)*factor,Number(input.max)*factor));
     else requireOk(typeof p[k]==='string'&&p[k].length<=input.maxLength&&(k==='note'||p[k].trim().length>0));
     project[k]=p[k];
   }
   requireOk(Object.keys(themes).includes(p.theme));project.theme=p.theme;
+  if(p.view!==undefined){
+    requireOk(['audience','overview','edit','photo'].includes(p.view));
+    project.view=p.view;
+  }
+  if(p.orbit!==undefined){
+    requireOk(Array.isArray(p.orbit)&&p.orbit.length===3&&p.orbit.every(Number.isFinite));
+    const [yaw,pitch,zoom]=p.orbit;
+    requireOk(Studio.mode(p)!=='photo'&&zoom>=.65&&zoom<=2.5&&
+      (Studio.mode(p)==='audience'?Math.abs(yaw)<=40&&pitch>=-6&&pitch<=20:
+      Math.abs(yaw)<=180&&pitch>=12&&pitch<=87));
+    project.orbit=[yaw,pitch,zoom];
+  }
   requireOk(p.standing===undefined||typeof p.standing==='boolean');
   project.standing=Boolean(p.standing);
   if(p.options.Y===undefined)p.options.Y=false;
   for(const k of optionKeys){requireOk(typeof p.options[k]==='boolean');project.options[k]=p.options[k];}
-  for(const k of Object.keys(rates)){requireOk(integer(p.prices[k],0,99999999));project.prices[k]=p.prices[k];}
+  for(const k of Object.keys(rates)){
+    requireOk(integer(p.prices[k],0,99999999));project.prices[k]=p.prices[k];
+    const origin=p.priceSources?.[k];
+    if(origin!==undefined){
+      requireOk(['CSV','自填','旧版'].includes(origin));project.priceSources[k]=origin;
+    }else if(p.prices[k]!==rates[k][3])project.priceSources[k]='旧版';
+  }
   const required=['S','L','R',...optionKeys.filter(k=>project.options[k])];
   requireOk(Array.isArray(p.points)&&p.points.length===required.length);
   for(const point of p.points) {
@@ -465,15 +629,124 @@ function parseProject(raw){
   project.camera=p.camera;project.planBox=p.planBox;
   return project;
 }
+async function restoreProject(project,currentRequest=()=>true,fromDisk=true){
+  const key=project.key,photo=await loadImage(project.photo||'/venues/'+key+'.jpg'),plan=project.plan?await loadImage(project.plan):null;
+  if(!currentRequest())return;
+  if([photo,plan].some(img=>img&&img.width*img.height>40000000))throw new Error('项目图片超过 4000 万像素。');
+  ask('导入「'+project.title+'」','将覆盖本页已打开的'+(key==='a'?'室内会场':'户外广场')+'方案。'+
+    (unsaved()?'当前未生成的草稿也会丢失。':'')+(plan?'请重新核对上传底图。':''),()=>{
+    if(fromDisk)markSaved(project);
+    media[key]={photo,plan};projects[key]=project;historyBy[key]=[];tab='effect';switchTo(key);notify('已恢复项目和单价');
+  });
+}
 $('openProject').onclick=()=>pick('.json,application/json',async file=>{
   if(file.size>28*1024**2)throw new Error('项目文件超过 28 MB，请检查。');
   let project;
   try {project=parseProject(await file.text());}catch{throw new Error('请选择从「导出方案」保存的有效项目 JSON。');}
-  const key=project.key,photo=await loadImage(project.photo||'/venues/'+key+'.jpg'),plan=project.plan?await loadImage(project.plan):null;
-  ask('导入「'+project.title+'」','将覆盖本页已打开的'+(key==='a'?'室内会场':'户外广场')+'方案。',()=>{
-    media[key]={photo,plan};projects[key]=project;historyBy[key]=[];tab='effect';switchTo(key);notify('已恢复项目和单价');
-  });
+  await restoreProject(project);
 });
-setForm();render();Object.values(projects).forEach(loadVenue);
+
+// 托管页面只用内存，刷新即清空，避免下一位登录者读到业务资料。
+const localMode=['localhost','127.0.0.1'].includes(location.hostname);
+const versionLabel=localMode?'本机存档':'会话版本';
+$('localVersions').textContent=versionLabel;
+const sessionVersions=new Map();
+let versionId=0;
+function captureVersion(){
+  const item={title:s.title,key:s.key,created:Date.now(),total:quote(s).total};
+  return {item,snapshot:JSON.stringify({format:1,project:s})};
+}
+// 本机也只有主动存档才保存业务内容。索引和正文一次提交，浏览列表不读取照片。
+function archives(action,id){
+  const entry=action==='save'?captureVersion():null;
+  if(!localMode){
+    if(action==='list')return [...sessionVersions.values()].map(v=>v.item);
+    if(action==='get')return sessionVersions.get(id)?.snapshot;
+    if(action==='remove')sessionVersions.delete(id);
+    if(action==='clear')sessionVersions.clear();
+    if(action==='save'){
+      if(sessionVersions.size>=10)throw new Error('存档已满');
+      entry.item.id=++versionId;sessionVersions.set(versionId,entry);
+    }
+    return;
+  }
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open('saig-26-versions',1);
+    request.onupgradeneeded=()=>{
+      request.result.createObjectStore('index',{autoIncrement:true,keyPath:'id'});
+      request.result.createObjectStore('projects');
+    };
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+      const db=request.result;
+      const tx=db.transaction(['index','projects'],['get','list'].includes(action)?'readonly':'readwrite');
+      const index=tx.objectStore('index'),projects=tx.objectStore('projects');
+      let result,full=false;
+      tx.oncomplete=()=>resolve(result?.result);
+      tx.onabort=()=>reject(full?new Error('存档已满'):tx.error);
+      if(action==='list')result=index.getAll();
+      if(action==='get')result=projects.get(id);
+      if(action==='remove'){index.delete(id);projects.delete(id);}
+      if(action==='clear'){index.clear();projects.clear();}
+      if(action==='save'){
+        const {snapshot,item}=entry;
+        const count=index.count();
+        count.onsuccess=()=>{
+          if(count.result>=10){full=true;tx.abort();return;}
+          const add=index.add(item);
+          add.onsuccess=()=>projects.add(snapshot,add.result);
+        };
+      }
+      db.close();
+    };
+  });
+}
+async function versions(action='list',id){
+  show(versionLabel,'<p id="readingVersions" role="status">正在读取版本…</p>');
+  const marker=$('readingVersions'),active=()=>dialog.open&&marker.isConnected;
+  try{
+    if(action==='get'){
+      const raw=await archives('get',id);
+      if(!active())return;
+      await restoreProject(parseProject(raw),active,localMode);return;
+    }
+    if(action!=='list')await archives(action,id);
+    const items=await archives('list');
+    if(!active())return;
+    if(action==='save'&&localMode)markSaved(s);
+    const disabled=unsaved()||items.length>=10;
+    const status=action==='save'?'本版已保存。':action==='remove'?'已删除所选版本。':action==='clear'?'已清空版本。':'';
+    inside.innerHTML=(localMode?'<p>仅在点击保存时写入此浏览器，含需求、图片与单价。共用浏览器的其他人也能读取，请勿在公共设备保存。</p>'+
+      '<p class="hint">最多 10 版，清除站点数据会丢失。请另存项目 JSON 备份。</p>':
+      '<p>本页临时保留最多 10 版，刷新或关闭后清空。继续编辑请先导出项目 JSON。</p>')+
+      '<button id="storeVersion" class="primary wide" '+(disabled?'disabled':'')+'>保存当前版本</button>'+
+      '<p role="status">'+status+(unsaved()?'请先生成已修改的需求。':items.length>=10?'已存满，请先删除不需要的版本。':items.length?'已保存 '+items.length+' 版':'暂无版本')+'</p>'+
+      items.reverse().filter(item=>Number.isSafeInteger(item.id)&&Number.isSafeInteger(item.total)).map(item=>'<div class="version-row"><span><b>'+esc(item.title)+'</b> · ¥'+money(item.total)+
+        '<small>'+(item.key==='a'?'室内':'户外')+' · '+new Date(item.created).toLocaleString('zh-CN')+'</small></span>'+
+        '<button data-restore="'+item.id+'">恢复</button><button data-remove="'+item.id+'">删除</button></div>').join('')+
+      (items.length?'<button class="link" id="clearVersions">清空'+versionLabel+'</button>':'');
+    $('storeVersion').onclick=()=>versions('save');
+    all('[data-restore]').forEach(el=>el.onclick=()=>versions('get',Number(el.dataset.restore)));
+    all('[data-remove]').forEach(el=>el.onclick=()=>ask('删除这一版','删除后无法恢复，不影响当前打开的方案。',()=>versions('remove',Number(el.dataset.remove))));
+    if(items.length)$('clearVersions').onclick=()=>ask('清空'+versionLabel,'室内和户外版本都将删除，当前打开的方案不变。',()=>versions('clear'));
+  }catch(error){
+    if(!active())return;
+    const message=error?.message==='存档已满'?'已存满，请先删除不需要的版本。':
+      action==='get'?'存档不存在、损坏或无法读取，当前方案未替换。':'无法完成存档操作，请检查浏览器存储权限和空间，或另存项目 JSON。';
+    marker.textContent=message;
+  }
+}
+$('localVersions').onclick=()=>versions();
+// 首幅布局在视角模块就绪后绘制。
+setForm();
 fetch('/api/config').then(res=>res.json()).then(value=>{config=value;refreshHeader();if(tab==='summary')summary();}).catch(()=>{});
-window.addEventListener('beforeunload',e=>{if(unsaved()){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{
+  if(!document.body.hidden&&(unsaved()||Object.values(projects).some(edited))){e.preventDefault();e.returnValue='';}
+});
+// 浏览器从前进/后退缓存恢复时重新经过托管网关，避免继续显示旧会话。
+if(!localMode){
+  window.addEventListener('pagehide',e=>{
+    if(e.persisted){dialog.close();document.body.hidden=true;sessionVersions.clear();}
+  });
+  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+}
