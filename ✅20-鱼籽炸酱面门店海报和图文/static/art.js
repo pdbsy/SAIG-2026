@@ -154,6 +154,10 @@
     media[key] = uri;
     previews[key] = preview;
   }
+  function clearMedia(key) {
+    delete media[key];
+    delete previews[key];
+  }
   function fit(text, max, width, spacing=0) {
     return Math.min(max, Math.floor(width/Math.max(1,textLength(text))-spacing));
   }
@@ -309,7 +313,7 @@
     const source=d.artwork==="vector" && asset.kind!=="social"?"AI 辅助原创矢量图":"AI 生成彩绘插画";
     return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="'+width+'" height="'+height+'" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+esc(asset.name)+'"><title>'+esc(d.shop+" · "+asset.name)+'</title><desc>'+source+' · 非实拍</desc>'+body+'</svg>';
   }
-  const api={defaults,assets,validate,render,price,referencePrice,canFeature,mediaKeys,setMedia,disclosure,menuSections,menuSources};
+  const api={defaults,assets,validate,render,price,referencePrice,canFeature,mediaKeys,setMedia,clearMedia,disclosure,menuSections,menuSources};
   if(typeof document!=="undefined") root.Art=api;
   else if(typeof module!=="undefined" && module.exports) module.exports=api;
 })(globalThis);

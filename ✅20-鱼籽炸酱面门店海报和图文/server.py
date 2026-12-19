@@ -78,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
                 "mode": "demo",
                 "localArtwork": True,
                 "cloud": self.server.image_adapter.status(),
-                "message": "本地插画演示。云端出图需服务端启用与页面主动触发。",
+                "message": "首屏为预置样稿。请生成一张模型主图后导出。",
             })
         else:
             self.json_response(404, {"error": "资源不存在"})

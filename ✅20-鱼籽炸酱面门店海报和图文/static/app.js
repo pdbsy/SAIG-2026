@@ -29,7 +29,7 @@ let busy = false;
 let picturesReady=false,localSaved=true;
 let cloudReady = false;
 let cloudGenerating = false;
-let cloudModeEpoch = 0;
+let generated = null;
 const sourcePixels=new Map();
 const pendingPictures=new Map(),failedPictures=new Set();
 // Navigation images never enter the full-size media or print readiness maps.
@@ -95,7 +95,7 @@ $("save-project").onclick=()=>{
 $("open-project").onclick=()=>$("import-file").click();
 if(hosted){
   document.querySelector(".mode-tag").textContent="商户工作台";
-  $("more").hidden=true;
+  $("cloud-status").textContent="此商户网关仅开放样稿校对。生成与导出需连接授权图片服务。";
   $("project-hint").textContent="作品仅在当前页面编辑，不上传、不自动保存。离开前请下载项目 JSON，下次打开文件即可继续。";
   document.querySelectorAll("input,textarea").forEach(field=>field.autocomplete="off");
   window.addEventListener("beforeunload",event=>{
@@ -127,6 +127,7 @@ async function loadThumbnail(key){
     image.src=url;
     await image.decode();
     if(image.naturalWidth!==120||image.naturalHeight!==120)return;
+    if(key==="bowl"&&generated)return;
     thumbnails.set(key,url);
     if($("preview")){
       for(const asset of Art.assets){
@@ -157,6 +158,7 @@ async function loadPicture(key) {
       reader.onerror=()=>reject(new Error("彩绘插画载入失败"));
       reader.readAsDataURL(blob);
     });
+    if(key==="bowl"&&generated){URL.revokeObjectURL(url);return;}
     Art.setMedia(key,uri,url);
     sourcePixels.set(key,image.naturalWidth);
   }catch(error){
@@ -322,10 +324,11 @@ function renderKey(asset,project){
   if(asset.id==="poster-b")values.push(tagline);
   return JSON.stringify(values);
 }
-const renderKeys=new WeakMap();
+let renderKeys=new WeakMap();
 function drawThumb(asset){
   const node=document.querySelector('[data-asset="'+asset.id+'"] .thumb');
-  const thumbnail=thumbnails.get(pictureKey(asset,goodState))||"";
+  const key=pictureKey(asset,goodState);
+  const thumbnail=key==="bowl"&&generated?"":thumbnails.get(key)||"";
   drawIfChanged(node,asset,"thumb-"+asset.id,thumbnail);
 }
 function drawIfChanged(node,asset,prefix,thumbnail=""){
@@ -369,7 +372,8 @@ function update(refreshThumbs) {
   $("undo").disabled=!previousEdits.length||busy;
   $("redo").disabled=!nextEdits.length||busy;
   $("save-project").disabled=!valid||busy;
-  $("open-project").disabled=$("reset").disabled=busy;
+  $("open-project").disabled=$("reset").disabled=busy||cloudGenerating;
+  $("cloud-generate").disabled=!cloudReady||cloudGenerating||busy||!valid;
   if(valid) {
     if(!Art.canFeature(state))state.featured=false;
     goodState=clone(state);
@@ -406,9 +410,13 @@ function update(refreshThumbs) {
     checkline(state.hidePrices?"价格已隐藏，请核实供应":state.showPrice?"已标明演示价，待门店核定":"现价和供应待门店核实","warn")
   );
   if(low.length)$("checklist").append(checkline(low.join("、")+"，印前请打样","warn"));
-  for(const id of ["export-svg","export-png","print"]) $(id).disabled=!valid||!ready||busy;
+  const exportReady=valid&&!busy&&!cloudGenerating&&generated&&state.artwork==="illustrated";
+  if(!exportReady&&!busy&&valid)$("checklist").prepend(checkline(
+    !generated?"整碗主图生成后开放导出。":"切回彩绘插画后可导出模型主图。","warn"));
+  for(const id of ["export-svg","export-png","print"]) $(id).disabled=!exportReady||!ready;
   $("preview").disabled=$("zoom").disabled=!ready;
-  for(const id of ["package","open-posts","download-posts","copy-caption"]) $(id).disabled=!valid||busy;
+  $("open-posts").disabled=!valid||busy;
+  for(const id of ["package","download-posts","copy-caption"]) $(id).disabled=!exportReady;
 }
 function setBusy(value) {
   busy=value;
@@ -572,7 +580,7 @@ async function makePackage(project) {
   }
   for(let i=0;i<6;i++)add("captions/social-"+(i+1)+".txt",captionFor(i,project));
   add("project.json",JSON.stringify(project,null,2));
-  const source=(project.artwork==="vector"?"海报和菜单使用 AI 辅助原创矢量图。":"海报和菜单使用原创 AI 整碗与挑面插画。")+"小红书另用六幅独立生成的 AI 彩绘，逐张完整嵌入 SVG。";
+  const source="整碗海报和菜单使用本次 "+generated.model+" 生成的虚构菜品图。挑面插画和六幅小红书插画为预置 AI 彩绘。项目 JSON 不含图片，请保留 SVG 成品。";
   add("sources.txt",source+"\n九份物料均有 AI 生成及非实拍标识。\n"+priceSummary(project)+"\n\n样例资料来源\n"+Art.menuSources);
   add("整篇笔记.txt",fullNote(project)+"\n");
   add("READ-ME.txt","包含 9 个可编辑 SVG 源文件、1 张菜单 PNG、6 张图文 PNG 和配文、项目 JSON、来源说明。\n海报 SVG 尺寸为 420×594 mm，菜单为 210×297 mm。使用网页的 打印/PDF 导出单份 PDF。\n印前请印厂确认字体、出血、色彩与纸张设置。\n将 project.json 导入工作台可以复原编辑内容。\n");
@@ -670,10 +678,7 @@ $("caption").addEventListener("input",()=>{
 $("reset").addEventListener("click",()=>{
   remember();
   state=clone(Art.defaults);
-  $("local-mode").click();
-  $("cloud-preview").hidden=true;
-  $("cloud-status").textContent="";
-  $("more").open=false;
+  clearGenerated();
   select(Art.assets[0]);
   syncInputs();
   update(true);
@@ -690,8 +695,9 @@ $("import-file").addEventListener("change",async ()=>{
     const project=readProject(data);
     const target=Object.hasOwn(data,"currentAsset")?Art.assets.find(a=>a.id===data.currentAsset):selected;
     if(!target)throw new Error("无效的物料编号");
-    if(epoch!==activeImport)return;
+    if(epoch!==activeImport||busy||cloudGenerating)return;
     remember();
+    clearGenerated();
     state=project;
     select(target);syncInputs();update(true);notify("项目已载入，可撤销。");
   }catch{
@@ -701,86 +707,73 @@ $("import-file").addEventListener("change",async ()=>{
     notify("打开项目失败，原稿已保留。");
   }
 });
-$("local-mode").addEventListener("click",()=>{
-  cloudModeEpoch++;
-  $("local-mode").setAttribute("aria-pressed","true");$("cloud-mode").setAttribute("aria-pressed","false");
-  $("mode-info").textContent="当前版面使用本地素材。";
-  $("cloud-controls").hidden=true;
-});
-$("cloud-mode").addEventListener("click",async ()=>{
-  const epoch=++cloudModeEpoch;
-  $("local-mode").setAttribute("aria-pressed","false");$("cloud-mode").setAttribute("aria-pressed","true");
-  $("cloud-controls").hidden=false;
-  cloudReady=false;
-  $("cloud-generate").disabled=true;
-  $("mode-info").textContent="正在读取本机接口状态…";
+const modelHint="预置样稿 · 仅发送固定虚构菜品提示词，生成一张可能计费。";
+function clearGenerated(){
+  if(generated) Art.clearMedia("bowl");
+  generated=null;
+  sourcePixels.delete("bowl");
+  failedPictures.delete("bowl");
+  pendingPictures.delete("bowl");
+  renderKeys=new WeakMap();
+  document.querySelector(".mode-tag").textContent="预置样稿";
+  $("cloud-status").textContent=modelHint;
+}
+async function checkModel(){
   try{
-    const response=await fetch("/api/capabilities");
-    if(!response.ok)throw new Error();
-    const info=await response.json();
-    if(epoch!==cloudModeEpoch)return;
-    cloudReady=info.cloud.enabled===true;
-    const status=cloudReady?"已启用，点击按钮才会出图。":
-      info.cloud.status==="missing_key"?"缺少服务端专用图片密钥。":"服务端默认关闭。";
-    $("mode-info").textContent=info.cloud.model+" · "+status;
-    $("cloud-generate").disabled=!cloudReady||cloudGenerating;
+    const response=await fetch("/api/capabilities",{signal:AbortSignal.timeout(8000)});
+    const data=await response.json();
+    cloudReady=response.ok&&data.cloud?.enabled===true;
+    $("cloud-status").textContent=cloudReady?modelHint:"仅供预览。请在服务端配置图片授权并重新启动，生成后才可导出。";
   }catch{
-    if(epoch===cloudModeEpoch)$("mode-info").textContent="本机接口不可用，可继续编辑已有插画。";
+    $("cloud-status").textContent="无法连接图片服务，请检查服务后刷新页面。";
   }
-});
-function drawCloudPreview(result){
-  return new Promise((resolve,reject)=>{
-    if(!["image/png","image/jpeg"].includes(result.mime)||typeof result.base64!=="string"||
-      result.base64.length>11200000||!Number.isInteger(result.width)||!Number.isInteger(result.height)||
-      result.width<64||result.height<64||result.width>2048||result.height>2048){
-      reject(new Error("云端图片格式或尺寸异常。"));return;
-    }
-    const image=new Image();
-    image.onload=()=>{
-      try{
-        if(image.naturalWidth!==result.width||image.naturalHeight!==result.height){
-          throw new Error("图片实际尺寸与响应不一致。");
-        }
-        const canvas=$("cloud-canvas"), labelHeight=Math.max(32,Math.round(result.width*.046));
-        canvas.width=result.width;canvas.height=result.height+labelHeight;
-        const context=canvas.getContext("2d");
-        if(!context)throw new Error("浏览器预览画布不可用。");
-        context.drawImage(image,0,0);
-        context.fillStyle="#254c3c";context.fillRect(0,result.height,result.width,labelHeight);
-        const label=Art.disclosure;
-        context.font="600 "+Math.max(8,Math.round(result.width*.021))+"px PingFang SC, sans-serif";
-        context.fillStyle="#fff";context.textAlign="right";context.textBaseline="middle";
-        context.fillText(label,result.width-Math.max(4,result.width*.018),result.height+labelHeight/2,result.width-8);
-        $("cloud-preview").hidden=false;resolve();
-      }catch(error){
-        reject(error);
-      }
-    };
-    image.onerror=()=>reject(new Error("云端图片无法解码。"));
-    image.src="data:"+result.mime+";base64,"+result.base64;
-  });
+  update(false);
+}
+async function applyImage(result){
+  if(!["image/png","image/jpeg"].includes(result.mime)||!result.base64||
+     !result.model||result.width>2048||result.height>2048)throw Error("模型未返回可用主图。");
+  const image=new Image();
+  image.src="data:"+result.mime+";base64,"+result.base64;
+  await image.decode();
+  if(image.naturalWidth!==result.width||image.naturalHeight!==result.height)
+    throw Error("主图尺寸与返回信息不一致。");
+  const canvas=document.createElement("canvas");
+  canvas.width=result.width;canvas.height=result.height;
+  canvas.getContext("2d").drawImage(image,0,0);
+  const png=canvas.toDataURL("image/png");
+  Art.setMedia("bowl",png,png);
+  generated={model:result.model};
+  failedPictures.delete("bowl");
+  sourcePixels.set("bowl",result.width);
+  renderKeys=new WeakMap();
+  state.artwork="illustrated";
+  select(Art.assets[0]);
+  syncInputs();
+  update(true);
+  document.querySelector(".mode-tag").textContent="整碗主图已生成";
 }
 $("cloud-generate").addEventListener("click",async ()=>{
-  if(!cloudReady||cloudGenerating||$("cloud-mode").getAttribute("aria-pressed")!=="true")return;
-  cloudGenerating=true;$("cloud-generate").disabled=true;
-  $("cloud-preview").hidden=true;
-  const canvas=$("cloud-canvas");canvas.width=0;canvas.height=0;
-  $("cloud-status").textContent="正在请求一张虚构菜品底图…";
+  if($("cloud-generate").disabled||cloudGenerating||busy)return;
+  cloudGenerating=true;
+  activeImport++;
+  update(false);
+  $("cloud-status").textContent="正在生成虚构菜品主图，请勿重复提交…";
   try{
     const response=await fetch("/api/images/generate",{
-      method:"POST",
+      method:"POST",signal:AbortSignal.timeout(160000),
       headers:{"Content-Type":"application/json","X-SAIG-Action":"generate-fictional-image"},
       body:JSON.stringify({preset:"fictional-noodle"})
     });
     const result=await response.json();
-    if(!response.ok)throw new Error(result.error||"云端出图失败。");
-    await drawCloudPreview(result);
-    $("cloud-status").textContent="已获得云端底图 · "+result.width+" × "+result.height+" px";
+    if(!response.ok)throw Error(result.error||"图片服务未返回主图。");
+    await applyImage(result);
+    $("cloud-status").textContent="已应用 "+result.model+" 主图到整碗海报与菜单。请下载 SVG 留存，草稿不含图片。再次生成可能计费。";
   }catch(error){
-    $("cloud-preview").hidden=true;
-    $("cloud-status").textContent=error.message||"云端出图失败，可手动重试。";
+    $("cloud-status").textContent=(error.name==="Error"?error.message:"生成失败，请核对服务状态。")+
+      (generated?" 保留上次成功的主图。":" 当前仅为样稿，未导出。");
   }finally{
-    cloudGenerating=false;$("cloud-generate").disabled=!cloudReady;
+    cloudGenerating=false;
+    update(false);
   }
 });
 $("export-svg").addEventListener("click",()=>{download(svgBlob(selected,state),selected.id+".svg");notify("已准备 SVG 源文件");});
@@ -838,6 +831,7 @@ async function startEditor(){
   select(selected);
   for(const key of Art.mediaKeys)loadThumbnail(key);
   update(true);
+  if(!hosted)checkModel();
   $("startup").hidden=true;
   document.querySelector(".workbench").inert=false;
   document.querySelector(".header-actions").inert=false;

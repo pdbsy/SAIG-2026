@@ -19,7 +19,7 @@
     </svg>
     <div class="brand-title"><strong>门店设计室</strong><small id="brand-shop">陶仙居鱼籽炸酱面</small></div>
   </div>
-  <span class="mode-tag"><i></i>本地演示</span>
+  <span class="mode-tag"><i></i>预置样稿</span>
   <div class="header-actions" inert><button id="reset" class="button ghost">重置<span>样例</span></button><button id="open-posts" class="button ghost">小红书<span>图文</span></button><button id="package" class="button primary"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2v11m-5-5 5 5 5-5M3 13v4h14v-4"/></svg>导出物料包</button></div>
   <saig-appearance data-saig-switch></saig-appearance>
 </header>
@@ -30,7 +30,12 @@
     <div class="nav-section"><h2>小红书图文 <span>6</span></h2><div id="social-nav" class="nav-list"></div></div>
   </nav>
   <section class="workspace" id="canvas" aria-label="画布预览" tabindex="-1">
-    <div class="canvas-top"><div class="headline"><span id="breadcrumb"></span><h1 id="canvas-title" aria-live="polite">整碗海报</h1></div><span id="dimensions"></span></div>
+    <div class="art-head"><div class="canvas-top"><div class="headline"><span id="breadcrumb"></span><h1 id="canvas-title" aria-live="polite">整碗海报</h1></div><span id="dimensions"></span></div>
+      <div id="more">
+        <button type="button" id="cloud-generate" class="button primary" disabled>生成海报主图</button>
+        <p id="cloud-status" class="help" role="status">预置样稿 · 正在检查图片服务授权</p>
+      </div>
+    </div>
     <div class="stage" id="stage" aria-label="预览作品，可用左右方向键翻页">
       <button id="prev" aria-label="上一张" class="arrow"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 4 7 12 15 20"/></svg></button>
       <button id="preview" class="artboard" aria-label="放大当前作品" aria-haspopup="dialog"></button>
@@ -95,23 +100,10 @@
     <details id="print-check">
       <summary>印刷清晰度与出血</summary>
       <dl id="resolution" class="price-list"></dl>
-      <p class="help">按彩绘原图和版面尺寸估算。低于 150 PPI 的大幅彩绘请先打样，近距离观看可切换全矢量插画。网页按成品尺寸输出，RGB，无额外出血。</p>
+      <p class="help">按彩绘原图和版面尺寸估算。低于 150 PPI 的大幅彩绘请先打样，矢量版可作构图对照，导出请切回彩绘。网页按成品尺寸输出，RGB，无额外出血。</p>
     </details>
     <p class="help">规则检查常见禁词。发布前请复核菜品、文案及印厂规格。</p>
     <div class="rule"></div>
-    <details id="more"><summary>云端预览</summary>
-      <div class="segmented" role="group" aria-label="图片模式"><button id="local-mode" aria-pressed="true">本地素材</button><button id="cloud-mode" aria-pressed="false">云端底图</button></div>
-      <div id="mode-info" class="help" aria-live="polite">当前版面使用本地素材。</div>
-      <div id="cloud-controls" hidden>
-        <button id="cloud-generate" class="button ghost cloud-button" disabled>生成 1 张虚构菜品底图</button>
-        <p class="help">只发送固定的虚构菜品提示词。生成可能消耗额度，结果仅供预览。</p>
-        <p id="cloud-status" class="help" role="status"></p>
-        <figure id="cloud-preview" hidden>
-          <canvas id="cloud-canvas" role="img" aria-label="AI 生成的虚构菜品示意图"></canvas>
-          <figcaption>AI 生成 · 虚构菜品示意 · 非实拍</figcaption>
-        </figure>
-      </div>
-    </details>
     <div class="control-links"><a class="guide-link" href="/guide" target="_blank" rel="noopener">一页使用说明 ↗</a><a class="preview-link" href="#canvas">↑ 返回预览</a></div>
   </aside>
 </main>

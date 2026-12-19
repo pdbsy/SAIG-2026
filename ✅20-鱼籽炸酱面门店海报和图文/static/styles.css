@@ -477,3 +477,13 @@ figure{margin:10px 0}canvas{width:100%;height:auto}figcaption{font-size:12px}
   html[data-saig-tone] .studio .brand strong {font-size:21px}
   html[data-saig-tone] .studio .brand svg {width:27px}
 }
+
+@media screen {
+  html[data-saig-tone] .studio .art-head {min-width:0;grid-column:1/-1;grid-row:1}
+  html[data-saig-tone] .studio #more {display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:10px 0 2px}
+  html[data-saig-tone] .studio #cloud-status {flex:1 1 200px;margin:0;font-size:14px;line-height:20px;color:var(--af-text);overflow-wrap:anywhere}
+  html[data-saig-tone] .studio #cloud-generate {min-height:44px}
+}
+@media screen and (max-width:960px) {
+  html[data-saig-tone] .studio .workspace .page-tools {align-self:start;margin-top:6px}
+}

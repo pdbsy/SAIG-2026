@@ -1,7 +1,6 @@
-"""Local, standard-library web launcher. Only an explicit --cloud enables paid requests."""
+"""Local, standard-library web launcher. Generation requires a server key and a user action."""
 import argparse
 import errno
-import getpass
 import hashlib
 from http.client import HTTPConnection, HTTPException
 import os
@@ -11,7 +10,6 @@ import re
 import subprocess
 import sys
 import threading
-import warnings
 
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
@@ -82,29 +80,14 @@ def check_files():
 def configure(cloud, check):
     if "SAIG_TENANT" in os.environ:
         raise SetupError("托管部署需独立网关。请用未设置 SAIG_TENANT 的本机终端。")
-    os.environ["SAIG_ENABLE_CLOUD"] = "0"
-    if not cloud:
-        for name in ("SAIG_API_KEY", "SAIG_IMAGE_API_KEY"):
+    names = ("SAIG20_IMAGE_API_KEY", "SAIG_IMAGE_API_KEY", "SAIG20_API_KEY", "SAIG_API_KEY")
+    if check:
+        for name in names:
             os.environ.pop(name, None)
-        print("本机模式，不调用付费接口。需要比赛服务时可用 --cloud。")
-        return
-    name = "SAIG_IMAGE_API_KEY"
-    key = (os.getenv(name) or os.getenv("SAIG_API_KEY") or "").strip()
-    if not key and not check and sys.stdin.isatty():
-        print("仅输入比赛网关的个人授权，输入隐藏，仅本次运行有效。按 Ctrl+C 取消。")
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", getpass.GetPassWarning)
-                key = getpass.getpass("SAIG API Key > ").strip()
-        except (EOFError, getpass.GetPassWarning):
-            raise SetupError("当前终端不能隐藏输入。请换用系统终端。") from None
-    if not key:
-        raise SetupError(f"未配置 {name}。请在交互终端用 --cloud 启动并隐藏输入，或去掉 --cloud。")
-    if not re.fullmatch(r"[!-~]{1,512}", key) or key.lower().startswith(("sk-proj-", "sk-svcacct-", "sk-admin-")):
-        raise SetupError("授权格式不适用于比赛网关，请检查后重试。")
-    os.environ[name] = key
-    os.environ["SAIG_ENABLE_CLOUD"] = "1"
-    print("仅校验了授权格式，未联网。手动使用比赛服务可能计费。")
+    elif not any(os.getenv(k, "").strip() for k in names):
+        print("未配置图片服务。可核对样稿，生成主图和导出需要服务端图片授权。")
+    else:
+        print("点击生成海报主图时向比赛图片服务请求一张图，可能计费。")
 
 
 def create(port, cloud, check, temp):
@@ -166,7 +149,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="在临时端口检查页面和依赖，不调用付费接口")
     parser.add_argument("--no-browser", action="store_true", help="打印网址，不自动打开页面")
     parser.add_argument("--port", type=int, default=8720, help="本机端口，0 表示自动分配")
-    parser.add_argument("--cloud", action="store_true", help="手动启用比赛服务，可能计费")
+    parser.add_argument("--cloud", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if sys.version_info < (3, 11):
         raise SetupError("请安装 Python 3.11 或更新版本。")

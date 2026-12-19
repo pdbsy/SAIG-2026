@@ -1,4 +1,4 @@
-"""Optional SAIG image generation for one fixed fictional preset.
+"""SAIG image generation for one fixed fictional preset.
 
 The transport is injected in tests. No user input or project data enters the
 upstream request and no remote image URL is followed.
@@ -24,7 +24,7 @@ MAX_IMAGE = 8 * 1024 * 1024
 MAX_RESPONSE = (MAX_IMAGE * 4 // 3) + 65536
 MAX_DIMENSION = 2048
 MIN_DIMENSION = 64
-TIMEOUT = 75
+TIMEOUT = 145
 
 
 class CloudError(Exception):
@@ -124,10 +124,9 @@ class CloudImageAdapter:
 
     @classmethod
     def from_env(cls):
-        enabled = os.environ.get("SAIG_ENABLE_CLOUD") == "1"
-        # Read the dedicated key only when the operator explicitly enables cloud.
-        key = os.environ.get("SAIG_IMAGE_API_KEY", "").strip() if enabled else None
-        return cls(enabled, key)
+        names = ("SAIG20_IMAGE_API_KEY", "SAIG_IMAGE_API_KEY", "SAIG20_API_KEY", "SAIG_API_KEY")
+        key = next((os.getenv(k, "").strip() for k in names if os.getenv(k, "").strip()), "")
+        return cls(True, key)
 
     @property
     def available(self):
@@ -139,7 +138,7 @@ class CloudImageAdapter:
 
     def generate(self):
         if not self.available:
-            raise CloudError(403, "CLOUD_DISABLED", "云端模式未启用或缺少专用图片密钥。")
+            raise CloudError(403, "CLOUD_DISABLED", "缺少图片服务授权，无法生成主图。")
         payload = {
             "model": MODEL,
             "prompt": PROMPT,
