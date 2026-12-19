@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>小店账本 · 一页使用说明</title><link rel="stylesheet" href="guide.css">
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+<main><div class="saig-guide-switch"><saig-appearance data-saig-switch></saig-appearance></div>
+ <header><div>小店账本　/　#18 店主语音记账和备料建议</div><a href="/">回到记账</a></header>
+ <h1>收工记一笔，明早备好料</h1>
+ <p>默认进入虚构面馆。右上角可切换账本、恢复样例或退出。临时演示服务停止后，所有账本清空。</p>
+ <section><h2>1　说出销售和进货</h2>
+ <p>点「语音记账」下的麦克风，说完再点一次。可选 20 秒内的录音，或直接输入。也可点「一销一进」和「核对金额」。本机有 Qwen 时默认由大模型计算金额，按分复核不符会拦截，可手动选「规则核算」。</p>
+ <blockquote>卖了三碗炸酱面，每碗十五块，又进了两斤面条，每斤四块。</blockquote>
+ <p>核对营业日、收入 <b>45 元</b>、支出 <b>8 元</b>，确认后一起保存。跨日请按日期拆开录入。</p>
+ <p>点「遇到新品」试录牛肉面和西红柿。<b>出售只提示加入菜单，进货只提示加入备货单</b>，也可选「单次记录」或「说错了」。<a href="/00">菜单与备货单</a>每项都可移除，保留历史流水，再次录入会重新询问。</p></section>
+ <section><h2>2　有错先改，再看报表</h2>
+ <p>点「金额不清」后核对。「两斤黄豆，十块」会要求选择总价或每斤单价。已入账可点流水旁的「更正」或「撤销」。重复记录与金额冲突会拦住整组。</p>
+ <p>「账本报表」点汇总卡或日期柱看明细，周报从周一算到所选日。点「用大模型算收支差」复算差额。</p>
+ <table><caption>恢复样例后，12 月 18 日可核对以下金额（元）</caption>
+ <thead><tr><th>范围</th><th>收入</th><th>支出</th><th>收支差</th></tr></thead>
+ <tbody><tr><td>当日</td><td>816</td><td>128</td><td>688</td></tr><tr><td>本周至周五</td><td>3486</td><td>540</td><td>2946</td></tr><tr><td>近 30 天</td><td>22,702</td><td>3,539</td><td>19,163</td></tr></tbody></table></section>
+ <section><h2>3　看明日用量</h2>
+ <p>选择商品和模拟天气。按近七天该商品有销量的日期取平均，晴天或未知乘 1，雨天乘 0.8，向上取整。样例日均 40 碗，每碗用鲜面条 150 克、鱼籽酱 25 克。晴天备 <b>6000 克面、1000 克酱</b>，雨天备 <b>4800 克面、800 克酱</b>。选择豆浆可看黄豆用量。点「用大模型算备料」可复算份数和克数。系数与配方为演示假设。</p></section>
+ <section><h2>十句怎么验</h2>
+ <p>打开「十句试读」，每句点「试读」并按题卡朗读，结束后检查首次转写和金额。现场目标是十句至少九句全字段一致。文字验证和本机合成音频分别计分，均不写入营业账本。</p></section>
+ <footer>语音和核价都在本机。缺少大模型时用规则计算。专属账本请保管口令，云端对照限固定虚构题卡。</footer>
+</main></body></html>

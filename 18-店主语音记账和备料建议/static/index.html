@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>小店账本 · 店主语音记账和备料建议</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/00/catalog.css">
+  <script src="/app.js" type="module"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18m3-13h6m-6 4h5"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V4m0 16h16M9 15V9m5 6V5m5 10v-4"/></symbol>
+  <symbol id="audio" viewBox="0 0 24 24"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></symbol>
+  <symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 6 0 0 1 15 0"/></symbol>
+</svg>
+<header>
+ <div class="bar">
+  <div class="brand"><span class="mark">陶</span><b>小店账本</b></div>
+  <nav aria-label="主功能">
+   <button data-tab="home"><svg><use href="#mic"/></svg>记一笔</button>
+   <button data-tab="catalog"><svg><use href="#book"/></svg>菜单与备货</button>
+   <button data-tab="reports"><svg><use href="#book"/></svg>账本报表</button>
+   <button data-tab="tests"><svg><use href="#audio"/></svg>十句试读</button>
+  </nav>
+  <a class="guide" href="/guide" target="_blank" rel="noopener">使用说明</a>
+  <button id="account-button" aria-label="切换或退出账本"><svg><use href="#user"/></svg><span id="account-name">我的账本</span>⌄</button>
+ <saig-appearance data-saig-switch></saig-appearance></div>
+</header>
+<main id="workspace" hidden>
+ <div class="heading">
+  <div><div class="headline"><h1 id="title">陶仙居鱼籽炸酱面</h1><span class="flag" id="mode">模拟账本</span></div>
+  <p class="sub" id="intro"></p></div>
+  <div id="dates" class="datebox">
+   <button id="prev" aria-label="前一天">‹</button>
+   <input type="date" id="day" aria-label="营业日" min="2000-01-01" max="2100-12-31">
+   <button id="next" aria-label="后一天">›</button>
+  </div>
+ </div>
+ <section id="home" hidden>
+  <div class="stats" id="stats"></div>
+  <div class="grid">
+   <article id="capture" class="card">
+    <div class="row"><h2><span class="folio" aria-hidden="true">01</span>语音记账</h2><span class="hint" id="voice-state">本机处理</span></div>
+    <div class="voice-area">
+      <button id="speech" class="microphone" aria-label="开始语音记账"><svg><use href="#mic"/></svg></button>
+      <div><b id="mic-text">点一下，说出今天的买卖</b><p id="mic-help">再点结束，单次最长 20 秒</p></div>
+      <button id="file-btn" class="plain">选录音</button>
+      <input id="file" type="file" accept="audio/*" hidden>
+    </div>
+    <p id="voice-tip" role="status" class="feedback"></p>
+    <div id="editing" class="edit" hidden>正在更正原流水<button id="cancel-edit" class="plain">取消更正</button></div>
+    <label class="input-wrap"><span>口述转写或手动输入</span><textarea aria-label="口述转写或手动输入" id="text" maxlength="220" rows="3" placeholder="例如，卖了三碗炸酱面，每碗十五块，又进了两斤面条，每斤四块。"></textarea></label>
+    <div class="examples">
+     <span>试一试</span>
+     <button id="multi">一销一进</button><button id="correction">说错改口</button><button id="boundary">金额不清</button><button id="novel">遇到新品</button>
+    </div>
+    <div class="row actions">
+      <div class="engine-choice">
+       <select id="engine" aria-label="金额计算方式"><option value="model">本机大模型</option><option value="rules">规则核算</option></select>
+       <span class="hint" id="entry-day"></span>
+      </div>
+      <button class="primary" id="preview">核对金额　→</button>
+    </div>
+    <p class="hint" id="engine-note"></p>
+    <p id="feedback" role="status" class="feedback"></p>
+    <div id="clarify" hidden><button class="soft" id="total-price">十元是总价</button><button class="soft" id="unit-price">每斤十元</button></div>
+    <section id="unknown" aria-labelledby="unknown-title" hidden>
+      <h3 id="unknown-title" aria-live="polite"></h3>
+      <p id="unknown-desc"></p>
+      <div id="needed"></div>
+      <p id="unknown-error" class="feedback error" role="alert"></p>
+      <div class="catalog-actions">
+        <button id="add-detected" class="recommended"></button>
+        <button data-choice="once">单次记录</button><button data-choice="wrong">说错了</button>
+      </div>
+      <p class="note">确认入账后才加入清单。选「单次记录」，下次仍会问。</p>
+    </section>
+    <div id="preview-box" hidden>
+     <div class="row"><h3 id="pending-count"></h3><button class="plain" id="change">返回修改</button></div>
+     <p id="model-source" class="source"></p>
+     <p id="chosen"></p>
+     <div id="pending"></div>
+     <button id="commit" class="primary wide">确认入账</button>
+    </div>
+   </article>
+   <article id="prep" class="card prep">
+    <div class="row"><h2><span class="folio" aria-hidden="true">02</span>明日备料</h2><span id="tomorrow" class="hint"></span></div>
+    <div class="prep-tools">
+     <select id="dish" aria-label="备料商品"><option value="bowls">鱼籽炸酱面</option><option value="cups">加购豆浆</option></select>
+     <div class="seg" id="weather" aria-label="明日模拟天气"><button data-weather="sunny">☀ 晴天</button><button data-weather="rain">☂ 雨天</button><button data-weather="unknown">未知</button></div>
+    </div>
+    <div class="recipe">
+     <div><span id="ingredient"></span><div class="dose" id="grams"></div><b id="portions"></b></div>
+     <svg class="drawing" viewBox="0 0 190 125" aria-hidden="true">
+      <ellipse cx="102" cy="108" rx="82" ry="10" fill="#d1d9b5"/>
+      <g stroke="#264e3a" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4">
+       <path d="M65 88l8 19q29 8 51 0l9-23" fill="#fef7e3"/>
+       <path d="M28 50q5 52 68 51t67-51" fill="#fff9e7"/>
+       <path d="M33 67q70 28 125-1l-6 12q-50 25-114 0z" fill="#527c54"/>
+       <ellipse cx="95" cy="51" rx="68" ry="18" fill="#fff9df"/>
+       <g id="beans" hidden="hidden" fill="#e9b251">
+        <path d="M42 52Q48 41 59 42Q59 30 72 31Q80 21 94 29Q112 23 118 39Q139 32 148 54Q100 72 42 52Z"/>
+        <path d="M63 44Q49 51 64 55q12 0 10-9m-3-13q14 1 9 10m-4 11q5-11 16-7t-2 11m-4-26q-4 10 7 9t6-10m2 22q-5-11 9-10t7 10m6-10q-7 11 6 11t4-10" fill="#f7ce70"/>
+       </g>
+       <g id="noodles" fill="none">
+        <path d="M42 52q24-30 64-4t36-1M53 55q18-18 40-6t46 7M80 59q18-20 50-19M96 48V18q0-6 8-3v33m6-1V19q0-5 7-5v33" stroke="#d89728" stroke-width="4"/>
+        <path d="M57 48q2-9 11-8 4-9 11-3 7-6 12 2 9-2 10 8z" fill="#ca5627" stroke-width="1.5"/>
+        <path d="M63 43l13-8m-4 10 15-10m39 12 11-6" stroke="#407547" stroke-width="3"/>
+        <path d="M87 18l87-13m-85 19 88-9" stroke-width="4"/>
+       </g>
+       <path d="M64 26c-9-8 8-10 1-19m16 12c-5-5 4-7 0-14" fill="none" opacity=".55"/>
+       <path d="M25 107c-12 4-17-14-5-15s16 12 5 15Zm24 4c-17 6-19-9-8-11s15 7 8 11Z" fill="#edb84f"/>
+       <path d="M153 94q2-24 28-20-4 20-28 20Zm0 0q-14-11-5-23 15 6 5 23Z" fill="#78a563"/>
+      </g>
+     </svg>
+    </div>
+    <div class="row"><h3>近 7 天销量</h3><span id="coverage" class="hint"></span></div>
+    <div id="bars" class="bars"></div>
+    <p class="why" id="reason"></p>
+    <p class="note">按规则估算 · 手选模拟天气 · 缺少销量的日期不计入均值</p>
+    <div id="prep-model" class="model-tools" hidden>
+     <button id="calc-prep" class="soft">用大模型算备料</button>
+     <p id="prep-answer" class="feedback" role="status"></p>
+    </div>
+   </article>
+  </div>
+ </section>
+ <section id="catalog" hidden>
+  <p id="catalog-status" role="status" class="feedback"></p>
+  <div class="grid">
+    <article class="card" id="menu-list">
+      <div class="row catalog-head"><div>
+        <div class="book-title"><h2><span class="folio" aria-hidden="true">01</span>菜单</h2><span class="flag" id="menu-count"></span></div>
+        <span class="hint">卖给客人的菜品和饮料</span>
+      </div><button class="soft" data-new="menu">＋ 加菜品</button></div>
+      <div id="menu-rows"></div>
+      <p class="note book-tail">点「记销售」带入单价，可改数量和价格。</p>
+    </article>
+    <article class="card prep" id="stock-list">
+      <div class="row catalog-head"><div>
+        <div class="book-title"><h2><span class="folio" aria-hidden="true">02</span>备货单</h2><span class="flag" id="stock-count"></span></div>
+        <span class="hint" id="stock-day"></span>
+      </div><button class="soft" data-new="stock">＋ 加物料</button></div>
+      <div id="stock-rows"></div>
+      <p class="note book-tail">备料量按「记一笔」里的销量、天气和配方估算，未扣库存。新物料按需备货。</p>
+    </article>
+  </div>
+ </section>
+ <section id="reports" hidden>
+  <div id="periods" class="periods"></div>
+  <div id="reports-model" class="model-tools" hidden>
+   <button id="calc-reports" class="soft">用大模型算收支差</button>
+   <p id="reports-answer" class="feedback" role="status"></p>
+  </div>
+  <article class="card trend">
+   <div class="row"><h2>近 30 天收支</h2><span class="hint">点击任一天查流水</span></div>
+   <div id="trend" class="trend-bars"></div>
+   <div class="row"><span id="from"></span><div class="legend">销售收入　<i></i> 进货支出</div><span id="to"></span></div>
+  </article>
+ </section>
+ <article id="ledger" class="card ledger" hidden>
+  <div class="row"><h2 id="ledger-title" tabindex="-1">当天流水</h2><button id="more" class="plain">查看全部报表 →</button>
+   <select id="filter" hidden aria-label="流水范围"><option value="day">日报明细</option><option value="week">周报明细</option><option value="month" selected>近 30 天</option><option value="all">全部流水</option></select>
+  </div>
+  <p class="sub" id="record-count"></p>
+  <div id="rows"></div>
+ </article>
+ <section id="tests" hidden>
+  <article class="card">
+   <h2>十句独立对账</h2>
+   <p class="sub">按下方题卡朗读，比较首次转写后的每个字段。点「试读」后再点一次结束。这里的操作不写入营业账本。</p>
+   <div class="scores">
+    <div><span>文字解析</span><strong id="passed">待验证</strong><button id="validate" class="soft">运行文字验证</button></div>
+    <div><span>合成音频 · 本机识别</span><strong id="synthetic-result">待验证</strong><button id="synthetic" class="soft">合成并识别十句</button></div>
+    <div><span>麦克风 · 现场试读</span><strong id="live-result">未试读</strong><button id="clear-live" class="soft">重新试读</button></div>
+   </div>
+   <p class="why" id="test-info">现场目标为 10 句中至少 9 句正确。文字与合成音频各自计分。刷新页面会清除试读记录。</p>
+   <p class="feedback" role="status" id="test-tip"></p>
+   <div class="row test-row"><h3>口述题卡与人工底稿</h3><select id="result-mode" aria-label="查看验证层级"><option value="text">文字解析</option><option value="synthetic">合成音频</option><option value="microphone">现场试读</option></select></div>
+   <div id="checks"></div>
+  </article>
+  <details id="cloud" class="card"><summary>可选云端样例对照</summary>
+   <p class="sub">仅用于固定的虚构样例。需要从演示中心启动云端模式，手动请求会消耗额度。结果不入账。</p>
+   <select id="cloud-case" aria-label="云端样例"></select>
+   <label><input type="checkbox" id="consent"> 同意发送上方这一条内置虚构文本</label>
+   <button id="cloud-run" class="soft" disabled>请求云端对照</button><p id="cloud-result" class="feedback"></p>
+  </details>
+ </section>
+ <footer><span id="privacy"></span><a href="/guide" target="_blank" rel="noopener">一页使用说明 ↗</a></footer>
+</main>
+<p id="fatal" role="alert"></p>
+<dialog id="catalog-editor" aria-labelledby="new-title">
+ <form id="new-product">
+  <div class="row"><h2 id="new-title">添加品项</h2><button class="close" id="cancel-add" type="button" aria-label="取消添加">×</button></div>
+  <label>品名<input id="new-name" required maxlength="20" placeholder="例如 牛肉面" autocomplete="off"></label>
+  <div class="new-options">
+   <label>常用单位<select id="new-unit"></select></label>
+   <label>参考单价（元）<input id="new-price" inputmode="decimal" maxlength="10" required placeholder="0.00" autocomplete="off"></label>
+  </div>
+  <button type="submit" class="primary wide" id="add-product">添加</button>
+  <p class="feedback" id="new-error" role="alert"></p>
+ </form>
+</dialog>
+<dialog id="accounts">
+ <form method="dialog" class="row"><h2>选择账本</h2><button class="close" aria-label="关闭">×</button></form>
+ <p id="account-notice" class="sub">练习请用虚构数据。自己的流水请先建立专属账本。</p>
+ <div class="choices"><button data-account="A">陶仙居鱼籽炸酱面 · 模拟</button><button data-account="B">店主 B · 独立练习</button></div>
+ <div id="reset-box"><h3>当前模拟店铺</h3><button id="restore" class="plain">恢复 30 天样例</button>　<button id="empty" class="plain">清空练习</button></div>
+ <form id="personal" autocomplete="off">
+  <h3>本机专属账本</h3>
+  <label>账本名<input id="owner" required minlength="2" maxlength="24" placeholder="2 至 24 个字"></label>
+  <label>口令<input id="password" type="password" autocomplete="off" required minlength="8" maxlength="100" placeholder="至少 8 位，请自行保管"></label>
+  <div class="choices"><button type="submit" class="primary">登录账本</button><button type="submit" value="new" class="soft">新建空账本</button></div>
+ </form>
+ <p id="account-error" role="alert" class="feedback"></p>
+ <button id="logout" class="plain">退出当前账本</button>
+</dialog>
+</body></html>

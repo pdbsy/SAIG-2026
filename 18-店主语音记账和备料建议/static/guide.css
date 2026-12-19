@@ -1,0 +1,19 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ee;color:#203f35;font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+main{max-width:800px;margin:24px auto;padding:36px 46px;background:#fff}
+header,footer{font-size:14px;color:#46624d}
+header{display:flex;justify-content:space-between;border-bottom:2px solid #315c46;padding-bottom:14px}
+a{color:inherit;white-space:nowrap}
+h1{font-size:30px;margin:15px 0 6px}
+h2{margin:16px 0 4px;font-size:19px;color:#22644d}
+p{margin:5px 0}
+blockquote{border-left:4px solid #bb4a27;margin:8px 0;padding:7px 13px;background:#faf4e8;font-weight:600}
+table{margin:10px 0;width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-size:14px;margin-bottom:5px}
+th,td{text-align:right;padding:4px 10px;border-bottom:1px solid #dde4da}
+th:first-child,td:first-child{text-align:left}
+th{background:#e5eee2}
+footer{border-top:1px solid #ccd6c7;padding-top:10px;margin-top:18px}
+@media(max-width:580px){main{padding:18px;margin:0}body{font-size:15px}h1{font-size:23px}td,th{padding:4px}}
+@page{size:A4;margin:14mm 15mm}
+@media print{body{font-size:10.5pt;line-height:1.55;background:white}main{margin:0;padding:0}header a{display:none}h1{font-size:21pt}h2{font-size:13pt}footer,header,caption{font-size:9pt}}
