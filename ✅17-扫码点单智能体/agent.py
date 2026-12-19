@@ -307,7 +307,7 @@ def _feasible(menu, intent, mode, requested, excluded, budget):
         if key not in available:
             raise Clarify(f"{item['name']}已售罄，请换一种。")
         if qty > item["stock"]:
-            raise Clarify(f"{item['name']}只剩{item['stock']}份，请调整数量。")
+            raise Clarify(f"{item['name']}份数不足，请减少数量。")
 
     # Prices, quantities and availability come from the shop. A direct order has
     # exactly one legal interpretation, never an extra side or changed quantity.
@@ -689,6 +689,35 @@ def _offline(text,menu,previous):
     return "recommend",None,choices[0]
 
 
+PRIVATE_DATA = re.compile(
+    r"后台|营业额|销售额|销量|售出多少|卖了多少|进价|利润|成本价|复购率|客单价|"
+    r"会员(?:名单|列表|资料|数据|总数)|其他(?:顾客|会员|人)的|全店订单|销售记录|"
+    r"\b(?:revenue|profits?|sales|member list|customer (?:list|data)|other customers|all orders)\b",
+    re.I)
+AVAILABILITY = re.compile(
+    rf"库存|存货|余量|剩|还[有能](?:多少|几)|(?:还?有|够){NUM}[份杯碗盘个]|"
+    r"多少[份杯碗盘个]|能(?:做|买|点|卖)几[份杯碗盘个]|有几[份杯碗盘个]")
+
+
+def _availability(text, menu, previous):
+    """Answer availability questions from public facts, never a numeric estimate."""
+    if not AVAILABILITY.search(text):
+        return None
+    aliases,pattern,_=_vocabulary(menu)
+    named={aliases[m[4]] for m in pattern.finditer(text) if m[4] not in CATEGORIES}
+    groups=set(GROUP.findall(text.replace("配菜","小菜")))
+    if not named and not groups and previous and re.search(r"这|那|它|刚才|还剩|还有几份|库存呢",text):
+        named={i["id"] for i in previous}
+    if not named:
+        named={key for key,row in menu.items() if not groups or _group(key,row) in groups}
+    rows=[row for key,row in menu.items() if key in named]
+    if not rows:
+        raise Clarify("请告诉我想问哪道菜。")
+    statuses=[row["name"]+("已售罄" if row["soldOut"] or not row["stock"] else "在售") for row in rows]
+    return dict(intent="query",mode=None,items=[],source="menu",reason="rules",
+                availability=True,listed=[row["id"] for row in rows],message="、".join(statuses)+"。")
+
+
 def answer(text, menu, previous=None, session=None):
     menu = {item["id"]: item for item in menu}
     source = "mock"
@@ -697,6 +726,9 @@ def answer(text, menu, previous=None, session=None):
         if not isinstance(text, str) or not text.strip() or len(text) > 240:
             raise Clarify(HELP)
         question = text.strip()
+        if PRIVATE_DATA.search(unicodedata.normalize("NFKC",question)):
+            return dict(intent="clarify",source="menu",reason="rules",private=True,items=[],mode=None,
+                        message="我可以介绍菜品、价格和在售状态，不能提供店内经营数据。")
         if re.search('[a-zA-Z]',text):
             text=english.normalize(text,menu)
             if not text:
@@ -709,6 +741,9 @@ def answer(text, menu, previous=None, session=None):
             raise Clarify("请只填写菜名、份数或预算，无需提供个人信息。")
         if previous and not _valid(previous, menu):
             raise Clarify(HELP)
+        public=_availability(text,menu,previous)
+        if public:
+            return public
         proposal, reason = _infer(question, menu, previous or [], session)
         decision = None
         if reason == "validated":
@@ -744,7 +779,7 @@ def answer(text, menu, previous=None, session=None):
         row = menu[key]
         ingredients, taste = _facts(key,row)
         sold = row["soldOut"] or not row["stock"]
-        status = "已售罄" if sold else f"还剩{row['stock']}份"
+        status = "已售罄" if sold else "目前在售"
         price = _money(row["price"])
         unreviewed=row.get('generatedFields',[])
         ingredient_info=('可能含有' if 'ingredients' in unreviewed else '主要食材是')+ingredients
@@ -766,11 +801,12 @@ def answer(text, menu, previous=None, session=None):
             items = [{"id":key, "qty":qty}]
     elif intent == "query":
         def describe(item):
-            status = "（售罄）" if item["soldOut"] or not item["stock"] else f"（剩{item['stock']}份）"
+            status = "（已售罄）" if item["soldOut"] or not item["stock"] else "（在售）"
             return item["name"] + _money(item["price"]) + status
         message = "、".join(describe(menu[key]) for key in choice or menu) + "。"
-        if not GROUP.search(text) and sum(choice.values()) > 1 and all(not menu[k]["soldOut"] and menu[k]["stock"] >= n
-                                          for k, n in choice.items()):
+        show_total=not GROUP.search(text) and sum(choice.values()) > 1 and all(
+            not menu[k]["soldOut"] and menu[k]["stock"] > 0 for k in choice)
+        if show_total:
             amount = sum(menu[k]["price"] * n for k, n in choice.items())
             message += f"按您说的份数，合计{_money(amount)}。"
     else:
@@ -788,6 +824,7 @@ def answer(text, menu, previous=None, session=None):
     result=dict(intent=intent, mode=mode, message=message, items=items, source=source, reason=reason, localModel=local)
     if intent=='query':
         result['listed']=list(choice or menu)
+        result['showTotal']=show_total
         result['quantities']=choice
     if intent=='detail':
         result.update(detailId=key,topic=topic)

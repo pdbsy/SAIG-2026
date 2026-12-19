@@ -52,7 +52,7 @@ export function membership({api,owner,leaveMenu,toast,newKey,menu,picture,ensure
   const member=()=>state?.member
   const coupons=()=>state?.coupons||[]
   const item=id=>menu().find(row=>row.id===id)
-  const sold=row=>!row||row.soldOut||!row.stock
+  const sold=row=>!row||row.soldOut
   const cost=row=>Math.ceil(row.price/state.pointFen)
   const rule=()=>t('实付每满 1 元积 1 分，20 积分抵 1 元','Earn 1 pt per ¥1 spent · 20 pts = ¥1')
   const pts=n=>n+t(' 积分',' pts')

@@ -15,7 +15,7 @@ export function intro(row){
   return profiles[row.id]?.intro||([ingredients,row.taste].filter(Boolean).join('，')||'具体食材请询问店主')+'。'+
     (draft?'介绍由 AI 辅助生成，食材请向店主核实。':'')
 }
-const available=i=>!i.soldOut && i.stock>0
+const available=i=>!i.soldOut
 function limit(text){
   const m=text.match(/(\d+(?:\.\d{1,2})?|[一二两三四五六七八九十]+)(块钱|块|元)/)
   if(!m)return null
@@ -29,12 +29,13 @@ function limit(text){
 }
 
 export function detail(row, qty=1, mode=null){
-  const message=intro(row)+(available(row)?' 每份'+row.price/100+'元，剩'+row.stock+'份。':' 今天已售罄。')
-  return {intent:'detail',mode,source:'menu',message,items:available(row)&&qty<=row.stock?[{id:row.id,qty}]:[]}
+  const message=intro(row)+(available(row)?' 每份'+row.price/100+'元，目前在售。':' 今天已售罄。')
+  return {intent:'detail',detailId:row.id,mode,source:'menu',message,items:available(row)?[{id:row.id,qty}]:[]}
 }
 function note(message){return {intent:'clarify',mode:null,source:'menu',items:[],message}}
 
-export function advice(input,menu,context,answer,cart){
+export function advice(input,menu,context,answer){
+  if(answer.private||answer.availability||/份数不足|足够库存/.test(answer.message))return answer
   const text=input.normalize('NFKC').replace(/[\s,?。!、~]/g,'')
   if(answer.byCategory||answer.localModel||answer.source==='cloud'||answer.intent==='order'||/[a-zA-Z]|主食|小菜|配菜/.test(text))return answer
   const exact=menu.filter(i=>text.includes(i.name.replaceAll(' ','')))
@@ -69,8 +70,7 @@ export function advice(input,menu,context,answer,cart){
   if(change)pool=pool.filter(i=>!current.some(line=>line.id===i.id))
   if(!pool.length)return answer
   if(!pool.some(available))return note(pool.map(i=>i.name).join('、')+'已售罄，换一道试试吧。')
-  pool=pool.filter(i=>available(i)&&i.stock>(cart[i.id]||0))
-  if(!pool.length)return note('剩余份数已在餐单内，请先核对餐单。')
+  pool=pool.filter(available)
   if(budget!==null)pool=pool.filter(i=>i.price<=budget)
   if(!pool.length)return note('预算内暂时没有符合要求的菜品，可以换个口味或调整预算。')
   const pick=pool[0]

@@ -106,6 +106,9 @@ class GuestStore:
     def menu(self):
         return self._call('/api/menu')
 
+    def question(self, data):
+        return self._call('/api/ask/local',data)
+
     def guest_order(self, number, key):
         if not re.fullmatch(r'[a-fA-F0-9-]{36}', key):
             raise StoreError(404,'未找到订单')
@@ -129,7 +132,7 @@ class GuestShop:
         return {k:config[k] for k in ('provider','ready','maxConcurrent','timeoutMs')}
 
     def question(self, data):
-        return server.ask(self.store, data, self.session)
+        return self.store.question(data)
 
     def notify(self, *topics):
         # The original LAN listener notifies the local owner and kitchen.

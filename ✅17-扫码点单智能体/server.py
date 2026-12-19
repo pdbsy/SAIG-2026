@@ -133,6 +133,23 @@ class Shop(ThreadingHTTPServer):
             self.condition.notify_all()
 
 
+ANSWER_FIELDS = ('intent','mode','message','items','source','availability','private',
+                 'localModel','listed','showTotal','quantities','detailId','byCategory')
+
+
+def customer_menu(rows):
+    """Only menu facts. Neither a stock count nor the reason for unavailability is public."""
+    fields = ('id','name','price','version','category','ingredients','taste',
+              'nameEn','descriptionEn','generatedFields')
+    result=[]
+    for row in rows:
+        item={k:row[k] for k in fields if k in row}
+        # The relay already receives this projection from the guest listener.
+        item['soldOut']=bool(row['soldOut'] or row.get('stock') == 0)
+        result.append(item)
+    return result
+
+
 def ask(store, body, session=None):
     text, previous = body.get('text'), body.get('previous', [])
     menu = store.menu()
@@ -188,6 +205,9 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 changed = [k for k, v in seen.items() if shop.revision[k] != v]
                 seen = shop.revision.copy()
+            if changed and isinstance(self.server,GuestListener):
+                # Guest browsers never need staff activity names.
+                changed=['sync']
             msg = 'data: '+','.join(changed) if changed else ': keepalive'
             self.wfile.write((msg+'\n\n').encode())
 
@@ -255,7 +275,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if not listener.active or 'saig17' not in jar or jar['saig17'].value != listener.code:
                 raise StoreError(403, '手机链接已失效，请用店主提供的新链接进店。')
-            allowed = (path in ('/api/orders', '/api/ask', '/api/member') if post else
+            allowed = (path in ('/api/orders', '/api/ask', '/api/ask/local', '/api/member') if post else
                        path in ('/', '/api/events', '/api/menu', '/api/config', '/api/member') or
                        path.startswith('/static/') or re.fullmatch(r'/api/orders/[0-9]{1,18}', path))
             if not allowed:
@@ -299,11 +319,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == '/api/events':
                 return self.events(shop)
             if path == '/api/menu':
+                return self.respond(customer_menu(db.menu()))
+            if path == '/api/owner/menu' and not guest:
                 return self.respond(db.menu())
             if path == '/api/check':
                 return self.respond(agent.offline_checks())
             if path == '/api/config':
-                return self.respond(shop.settings(guest))
+                settings=shop.settings(guest)
+                return self.respond({k:settings[k] for k in ('provider','ready')} if guest else settings)
             if path == '/api/orders':
                 return self.respond(db.orders())
             if match := re.fullmatch(r'/api/orders/(\d{1,18})', path):
@@ -330,8 +353,12 @@ class Handler(BaseHTTPRequestHandler):
                 result = db.restore()
                 shop.notify('menu')
                 return self.respond(result)
-            if path == '/api/ask':
-                return self.respond(shop.question(data))
+            if path == '/api/ask' or (guest and path == '/api/ask/local'):
+                # The temporary bridge requests offline advice. Check quantities
+                # inside the shop without sending private inventory to the bridge.
+                result=(shop.question(data) if path == '/api/ask' else
+                        ask(db,data,providers.bind({'assistant':'local'})))
+                return self.respond({k:result[k] for k in ANSWER_FIELDS if k in result})
             if path == '/api/menu/add':
                 return self.respond(shop.add_dish(data))
             if path == '/api/menu':

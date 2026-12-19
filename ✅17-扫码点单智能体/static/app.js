@@ -29,7 +29,9 @@ function ico(name) {
 }
 const price = n => '¥'+(n/100).toFixed(2).replace(/\.00$/,'')
 const total = items => items.reduce((sum,i)=>sum+i.price*i.qty,0)
-const unavailable = i => i.soldOut || !i.stock
+// The menu exposes availability only. The server checks the real stock at checkout.
+const unavailable = i => i.soldOut || (route==='/owner' && i.stock===0)
+const maxQuantity=9999 // order line format, independent of stock
 const ticket = id => 'A'+String(id).padStart(3,'0')
 const clock = ms => new Date(ms).toLocaleTimeString('zh-CN',{hour12:false})
 const pictures = Object.fromEntries(['noodle','soy','egg','tomato'].map(id=>[id,dish(id)]))
@@ -85,7 +87,7 @@ async function api(path,body,headers={}) {
 let menu=[], cart={}, mode='堂食', notice='', draft=null, previous=[], suggestion=0
 let pending=null, sending=false, receipt=null, receiptKey='', reviewChanged=false
 const chosen = ()=>menu.filter(i=>cart[i.id]).map(i=>({...i,qty:cart[i.id]}))
-const invalid = i => unavailable(i) || i.qty>i.stock
+const invalid = i => unavailable(i) || i.qty>maxQuantity
 
 const loyalty=route==='/kitchen'?null:membership({api,owner:route==='/owner',toast,newKey,
   menu:()=>menu,picture:id=>pictures[id]||'',
@@ -230,14 +232,14 @@ function applySpokenItems(items,nextMode){
     }
     if(!row||!Number.isInteger(qty)||qty<=0)return t('请说清菜名和份数','Repeat the dish and quantity')
     next[id]=(next[id]||0)+qty
-    if(unavailable(row)||next[id]>row.stock)return stockWarning(row)
+    if(unavailable(row)||next[id]>maxQuantity)return stockWarning(row)
   }
   dismiss()
   restoreBasket({cart:next,mode:nextMode||mode})
   return (items.some(i=>i.cancel)?t('已更新，合计 ','Updated · Total '):t('已加入，合计 ','Added · Total '))+price(total(chosen()))
 }
 function stockWarning(row){
-  return t(row.name+(unavailable(row)?'已售罄':'仅剩 '+row.stock+' 份'),dishName(row)+(unavailable(row)?' sold out':' · only '+row.stock+' left'))
+  return t(row.name+(unavailable(row)?'已售罄':'请减少份数'),dishName(row)+(unavailable(row)?' sold out':' · reduce the quantity'))
 }
 function voiceQuantity(command){
   const id=voiceTarget(command),row=menu.find(i=>i.id===id)
@@ -247,7 +249,7 @@ function voiceQuantity(command){
   const qty=command.action==='set'?command.qty:command.action==='remove'?0:
     command.action==='minus'?Math.max(0,old-(command.qty||1)):old+1
   if(!old&&qty<=0)return t('餐单里还没有这道菜','That dish is not in your order')
-  if(qty>0&&(unavailable(row)||qty+(line?cart[id]||0:0)>row.stock))return stockWarning(row)
+  if(qty>0&&(unavailable(row)||qty+(line?cart[id]||0:0)>maxQuantity))return stockWarning(row)
   if(line){
     const items=draft.items.map(i=>i.id===id?{id,qty}:i).filter(i=>i.qty>0)
     if(!items.length)dismiss()
@@ -293,7 +295,7 @@ function changeBasket(command){
       if(!lastVoiceEdit)return t('没有可撤销的语音操作','No voice edit to undo')
       for(const [id,qty] of Object.entries(lastVoiceEdit.cart)){
         const row=menu.find(i=>i.id===id)
-        if(!row||unavailable(row)||qty>row.stock)return t('库存已变化，无法撤销','Stock changed. Cannot undo.')
+        if(!row||unavailable(row)||qty>maxQuantity)return t('库存已变化，无法撤销','Stock changed. Cannot undo.')
       }
       restoreBasket(lastVoiceEdit)
       lastVoiceEdit=null
@@ -458,11 +460,11 @@ function showAnswer(result){
   const reply=$('#reply')
   reply.hidden=false
   $('#toast').hidden=true
-  const source=result.localModel?t('本地小模型','Local assistant'):{mock:t('模拟识别','Offline demo'),cloud:t('大模型识别 · 已校验','AI · Checked'),fallback:t('已回退到本地规则','Local fallback'),menu:t('示例菜单','Menu')}[result.source]
+  const source=result.source==='fallback'?t('云端未成功 · 本地结果','Cloud failed · Local'):result.localModel?t('本地小模型','Local assistant'):{mock:t('本地规则','Local rules'),cloud:t('大模型识别 · 已校验','AI · Checked'),menu:t('示例菜单','Menu')}[result.source]
   const rows=result.items.map(line=>({...menu.find(i=>i.id===line.id),qty:line.qty}))
   const choices=rows.map(i=>`<button class="choice" data-action="detail" data-id="${i.id}">
     <span class="mini">${pictures[i.id]}</span>
-    <span><b>${dishName(i)}</b><small>${t('剩 '+i.stock+' 份 · 点图看介绍',i.stock+' left · Details')}</small></span>
+    <span><b>${dishName(i)}</b><small>${t('点图看介绍','View details')}</small></span>
     <strong>${price(i.price)}<small> × ${i.qty}</small></strong></button>`).join('')
   reply.innerHTML=`<div class="response"><div class="reply-title">
       <strong>${t('小陶','Tao')}</strong><small>${source}</small>
@@ -474,6 +476,7 @@ function showAnswer(result){
       <button class="primary" data-action="apply">${t('放入餐单','Add to order')}</button></div>`:''}
     </div>`
   reply.querySelector('p').textContent=answerText(result,menu,price)
+  if(result.source==='fallback')reply.querySelector('p').append(t(' 云端未返回有效结果，可稍后重新发送。',' No valid cloud response. Send again to retry.'))
   if(result.transcript)showTranscript(result.transcript)
   $('#question').placeholder=rows.length?t('继续问，比如“这是什么菜？”','Ask what is in it'):t('问小陶，想吃点什么？','Ask Tao about the menu')
 }
@@ -493,7 +496,7 @@ async function ask(text,spoken=false,signal=null,autoOrder=false) {
   try {
     const result=await api('/ask',{text,previous})
     if(request!==suggestion)return
-    const response=advice(text,menu,contextDish,result,cart)
+    const response=advice(text,menu,contextDish,result)
     if(earlier&&response.intent==='clarify'&&!response.items.length){
       showAnswer(earlier)
       toast(answerText(response,menu,price))
@@ -550,7 +553,7 @@ function applyDraft() {
   for(const {id,qty} of draft.items) {
     const row=menu.find(i=>i.id===id)
     next[id]=(next[id]||0)+qty
-    if(!row || unavailable(row) || next[id]>row.stock)return toast('库存不足，请调整餐单。')
+    if(!row || unavailable(row) || next[id]>maxQuantity)return toast(t('请调整餐单。','Please adjust your order.'))
   }
   cart=next
   if(draft.mode)mode=draft.mode
@@ -570,7 +573,7 @@ function controls(i,inCart=false) {
   const prefix=inCart?t('餐单内','In cart, '):''
   return `<div class="controls">
     ${qty?`<button aria-label="${prefix}${remove?t('移除','Remove '):t('减少一份','Decrease ')}${dishName(i)}" data-id="${i.id}" data-action="${remove?'remove':'minus'}">${ico('minus')}</button><b>${qty}</b>`:''}
-    ${!unavailable(i)?`<button class="add" aria-label="${prefix}${t('加一份','Add ')}${dishName(i)}" data-id="${i.id}" data-action="plus" ${qty>=i.stock?'disabled':''}>${ico('plus')}</button>`:`<span class="sold">${t('已售罄','Sold out')}</span>`}
+    ${!unavailable(i)?`<button class="add" aria-label="${prefix}${t('加一份','Add ')}${dishName(i)}" data-id="${i.id}" data-action="plus" ${qty>=maxQuantity?'disabled':''}>${ico('plus')}</button>`:`<span class="sold">${t('已售罄','Sold out')}</span>`}
   </div>`
 }
 
@@ -596,7 +599,7 @@ function showMenu() {
     const item=$('#item-'+i.id)
     item.hidden=!visible(i)
     item.classList.toggle('unavailable',unavailable(i))
-    item.querySelector('.dish-title small').textContent=unavailable(i)?'':t('剩 '+i.stock+' 份',i.stock+' left')
+    item.querySelector('.dish-title small').textContent=unavailable(i)?'':t('在售','Available')
     item.querySelector('.action').innerHTML=`<strong class="price">${price(i.price)}</strong>${controls(i)}`
   }
   $('#emptyCategory')?.remove()
@@ -606,7 +609,7 @@ function showMenu() {
 function lines(items, live=false,editable=false) {
   return items.map(i=>`<div class="line">
     <div><b>${dishName(i)}</b><span>${price(i.price)} × <strong>${i.qty}</strong></span>
-    ${live && invalid(i)?`<em>${unavailable(i)?t('已售罄','Sold out'):t('仅剩 '+i.stock+' 份','Only '+i.stock+' left')}</em>`:''}</div>
+    ${live && invalid(i)?`<em>${unavailable(i)?t('已售罄','Sold out'):t('请减少份数','Reduce quantity')}</em>`:''}</div>
     ${editable?controls(i,true):''}
     <b>${price(i.qty*i.price)}</b></div>`).join('')
 }
@@ -845,7 +848,7 @@ bill.onclose=()=>{
 function showConfig(c) {
   lastConfig=c
   if(route==='/'){
-    $('#provider').textContent=c.provider==='cloud'?(c.ready?t('大模型识别 · 仅用虚构信息','AI · Demo data only'):t('本地回退 · 演示','Local fallback · Demo')):t('模拟识别 · 演示','Offline demo')
+    $('#provider').textContent=c.provider==='cloud'?(c.ready?t('大模型识别 · 仅用虚构信息','AI · Demo data only'):t('云端未配置 · 本地识别','Cloud unavailable · Local')):t('本地识别 · 演示','Offline demo')
     return
   }
   if(route!=='/owner')return
@@ -1045,7 +1048,7 @@ function pageAction({action,id,mode:nextMode},btn,signal){
       if(pending){pending.mode=mode;drawReview()}
       break
     case 'plus':
-      if((cart[id]||0)>=menu.find(i=>i.id===id).stock)return
+      if((cart[id]||0)>=maxQuantity||unavailable(menu.find(i=>i.id===id)))return
       cart[id]=(cart[id]||0)+1
       break
     case 'minus':cart[id]--;break
@@ -1067,7 +1070,7 @@ async function refresh(topic) {
   refreshInProgress=true
   try {
     if(route!=='/kitchen'&&(topic==='sync'||topic.includes('config')))showConfig(await api('/config'))
-    if(route!=='/kitchen' && (topic==='sync'||topic.includes('menu')))syncMenu(await api('/menu'))
+    if(route!=='/kitchen' && (topic==='sync'||topic.includes('menu')))syncMenu(await api(route==='/owner'?'/owner/menu':'/menu'))
     if(loyalty&&(topic==='sync'||topic.includes('orders')||topic.includes('members'))){
       const prev=loyalty.member()?.id
       await loyalty.refresh()

@@ -92,8 +92,8 @@ def _suggestion(field, value):
     except StoreError:
         return ""
     if (not re.search(r"[\u3400-\u9fffA-Za-z]",value) or
-            re.search(r"过敏|无麸质|不含|无糖|无蛋|无奶|价格|售罄|库存|\d\s*元|下单|"
-                      r"\b(?:allerg\w*|free|order|stock|price|yuan|sold|cures?|heals?|healthiest|"
+            re.search(r"过敏|无麸质|不含|无糖|无蛋|无奶|价格|售罄|库存|剩|余量|存货|还有|\d\s*元|下单|"
+                      r"\b(?:allerg\w*|free|order|stock|left|remaining|inventory|price|yuan|sold|cures?|heals?|healthiest|"
                 r"best|guaranteed|none|null|unknown|undefined|n/a)\b",value,re.I)):
         return ""
     return value
@@ -193,7 +193,13 @@ class Store(Membership):
                   'nameEn':row['nameEn'] or default[1],'descriptionEn':row['descriptionEn'] or default[2]}
             fields=item.pop('fields')
             if fields:
-                item['generatedFields']=json.loads(fields)
+                # Apply the current disclosure rules to older, unreviewed model
+                # descriptions too. Do not rewrite the owner's database on read.
+                generated=json.loads(fields)
+                for field in generated:
+                    if field in TEXT_FIELDS:
+                        item[field]=_suggestion(field,item[field])
+                item['generatedFields']=generated
             result.append(item)
         return result
 
@@ -354,7 +360,7 @@ class Store(Membership):
                 if row["soldOut"] or not row["stock"]:
                     raise StoreError(409, f"{row['name']}已售罄，请移除后再确认")
                 if row["stock"] < qty:
-                    raise StoreError(409, f"{row['name']}仅剩 {row['stock']} 份，请调整数量")
+                    raise StoreError(409, f"{row['name']}份数不足，请减少数量")
                 items.append({"id": row["id"], "name": row["name"],
                               "price": row["price"], "qty": qty})
                 translation=db.execute("SELECT nameEn FROM dish_english WHERE id=?",(row["id"],)).fetchone()

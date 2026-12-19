@@ -58,20 +58,22 @@ export function message(text){
   if(/超时|忙|正在处理/.test(text))return 'The service is busy. Please try again.'
   if(/已更新|菜单版本/.test(text))return 'The menu changed. Please check your order again.'
   if(/售罄/.test(text))return 'This item is sold out. Please choose another.'
-  if(/库存|只剩|仅剩/.test(text))return 'Not enough portions left. Check the menu and adjust the quantity.'
+  if(/库存|份数不足/.test(text))return 'Not enough portions. Please reduce the quantity.'
   if(/请只填写|菜名|介绍|文字|格式/.test(text))return 'Use only the dish name, ingredients and flavor. Check the text and try again.'
   return 'Unable to complete this request. Please try again.'
 }
 
 export function answerText(result,menu,price){
   if(!en)return result.message
+  if(result.private)return 'I can share menu details, prices and availability. Store records are private.'
   const row=id=>menu.find(i=>i.id===id)
-  const stock=i=>i.soldOut||!i.stock?'Sold out':i.stock+' left'
+  const stock=i=>i.soldOut?'Sold out':'Available'
   if(result.intent==='query'&&result.listed){
     const list=result.listed.map(row).filter(Boolean)
+    if(result.availability)return list.map(i=>dishName(i)+' · '+stock(i)).join(' / ')
     const quantities=result.quantities||{}
     const sum=list.reduce((v,i)=>v+i.price*(quantities[i.id]||0),0)
-    const showTotal=!result.byCategory&&Object.values(quantities).reduce((a,b)=>a+b,0)>1&&list.every(i=>!i.soldOut&&i.stock>=quantities[i.id])
+    const showTotal=result.showTotal
     return list.map(i=>dishName(i)+' '+price(i.price)+' ('+stock(i)+')').join(' · ')+(showTotal?'. Total '+price(sum):'')
   }
   if(result.intent==='detail'){
@@ -86,7 +88,8 @@ export function answerText(result,menu,price){
   const text=result.message||''
   if(!/[一-鿿]/.test(text))return message(text)
   if(/预算/.test(text))return 'No match within that budget. Try a different amount or combination.'
-  if(/售罄|只剩|库存|仅剩/.test(text)){
+  if(/库存|份数不足/.test(text))return message(text)
+  if(/售罄/.test(text)){
     const i=menu.find(i=>text.includes(i.name))
     return i?dishName(i)+' · '+stock(i)+'. Please adjust your order.':message(text)
   }

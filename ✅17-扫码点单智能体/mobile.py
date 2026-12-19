@@ -37,7 +37,13 @@ def is_private(value):
 
 
 def lan_addresses():
-    # Local IPv4 interface inspection only. No DNS lookup or test connection.
+    # Only offer private interface addresses, never the management listener.
+    if sys.platform == "win32":
+        try:
+            entries = socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET, socket.SOCK_STREAM)
+            return sorted({row[4][0] for row in entries if is_private(row[4][0])})
+        except OSError:
+            return []
     try:
         import fcntl
     except ImportError:
