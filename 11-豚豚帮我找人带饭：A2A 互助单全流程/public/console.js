@@ -82,16 +82,24 @@ export function consoleUI({account,endpoint,send,select,notify,icon,esc,avatar,r
   function accounts(){
     return `<div class="switch-roles">${state.people.map(p=>`<a href="/${number(p.id)}#auto">/${number(p.id)} ${name(p.id)}</a>`).join('')}</div>`
   }
+  function delegatedOrders(){
+    const accepted=orders.filter(o=>o.auto&&o.candidate===account&&['confirm','agreed'].includes(o.phase))
+    return accepted.length?card('豚豚已代接 · 尚未取餐',accepted.map(o=>`<div class="line delegated-order">
+        <div><b>${esc(o.draft.item)} · ${phase[o.phase]}</b><small>${o.task} · 跑腿费 ${o.draft.fee} 积分</small></div>
+        <div class="buttons">${jump(o.task)}<button class="secondary cancel-accepted" data-do="withdraw" data-task="${o.task}">取消订单</button></div>
+        </div>`).join('')):''
+  }
   function autonomy(){
     const a=desk.auto
     return `<div class="lead"><div><b>${a.enabled?'豚豚可以代我接单':'当前由我手动接单'}</b><p>仅代答接单意愿。费用、见面和位置仍需本人逐单同意。</p></div>
       ${a.enabled?'<button class="secondary" data-stop>立即关闭</button>':''}</div>
+      <div id="delegated-orders">${delegatedOrders()}</div>
       <form id="auto-form">
         ${toggle('enabled','我授权豚豚按以下规则自主接单（含当前待回复邀请）',a.enabled)}
         <div class="grid-form">${field('start','开始时间',a.start,'time')}${field('end','最晚送达',a.end,'time')}
         ${field('minFee','最低跑腿费 · 积分',a.minFee)}${field('maxDistance','最远全程 · 米',a.maxDistance,'number',1,5000)}</div>
         ${toggle('preferred','仅代接我偏好的餐品',a.preferred)}${toggle('publicOnly','仅代接公共地点，宿舍单交给我',a.publicOnly)}
-        <p>先排除拉黑、请假、上课、宿舍限制和原接单规则不符的邀请。超出代接条件或另有交接时转本人。已代接的单可在双确认前退出。</p>
+        <p>超出代接条件或另有交接时转本人。关闭代接只影响新邀请。取餐前，即使双方已经确认，仍可取消订单。</p>
         ${save('保存自主接单设置')}
       </form>
       ${card('最近的决定',desk.audit.map(r=>`<div class="line"><div><b>${r.reason}</b><small>${fmt(r.at)} · ${r.task||'授权设置'}</small></div>${orders.find(o=>o.task===r.task)?jump(r.task):''}</div>`).join('')||empty('尚无代接记录。开启授权后，新邀请由服务端自动判断，无需保持页面打开。'))}
@@ -205,7 +213,10 @@ export function consoleUI({account,endpoint,send,select,notify,icon,esc,avatar,r
     $('#order-view').hidden=true
     $('#campus').hidden=true
     $('.tabs [data-order-link]').setAttribute('aria-current','false')
-    if(same&&!force&&panel.querySelector('form:focus-within'))return
+    if(same&&!force&&panel.querySelector('form:focus-within')){
+      if(tab==='auto')$('#delegated-orders').innerHTML=delegatedOrders()
+      return
+    }
     if(same)opened=new Set([...panel.querySelectorAll('details[open][data-keep]')].map(d=>d.dataset.keep))
     const currentTrial=same&&panel.querySelector('tuntun-rounds')
     panel.innerHTML=`<div class="heading row"><h2>${tabs[tab][0]}</h2>${link('11','回到本单')}</div>${pages[tab]()}`

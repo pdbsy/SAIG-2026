@@ -658,6 +658,14 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#f1f7f4; padding:
     --page:var(--af-surface,#202020); --pencil:var(--af-border-control,#989898);
     --wash:var(--af-surface-subtle,#2b2b2b); --reverse:var(--af-on-primary,#171717);
   }
+  /* 浅色手帐沿用校园插画的青绿和麦黄。页面底色、选中和待办分别用色。 */
+  html[data-saig-tone="light"] {
+    --af-canvas:#f6f2e8; --af-surface:#fffdf7; --af-surface-subtle:#e9f2e9; --af-surface-hover:#dcefe4;
+    --af-text:#253933; --af-text-secondary:#52655e; --af-border:#d6d8c9; --af-border-control:#788b80;
+    --af-primary:#106b59; --af-primary-hover:#075244; --af-selected:#ccebdd; --af-selected-text:#0b594a;
+    --seafoam:#ddf1e8; --honey:#ffedbf; --umber:#82430d;
+    --sky:#e2eef7; --blue-ink:#305c7a;
+  }
   html[data-saig-tone] body {background:var(--paper);color:var(--ink);font-family:var(--af-font-body,inherit)}
   html[data-saig-tone] .wrap {width:min(1376px,calc(100% - 64px))}
   html[data-saig-tone] .shell {grid-template-columns:224px minmax(0,1fr);gap:clamp(20px,2vw,32px)}
@@ -1049,5 +1057,58 @@ pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#f1f7f4; padding:
     html[data-saig-tone] :is(#order-view,#console,#popup) :is(button,.stars label) {min-width:44px}
     html[data-saig-tone] :is(#order-view,#console,#popup) a:not(.to-map,.address-link) {display:inline-flex;align-items:center;min-height:44px}
     html[data-saig-tone] :is(#order-view,#console,#popup) button {max-width:100%}
+  }
+
+  html[data-saig-tone="light"] :is(.logo,.tabs a[aria-current=page],.banner h1,#personal h2,#side h2,#steps .active) {
+    color:var(--af-selected-text)
+  }
+  html[data-saig-tone="light"] .mode:before {background:var(--af-primary)}
+  /* 地图四角透出底纸，保留原有白底和标记颜色。 */
+  html[data-saig-tone="light"] .atlas {background:#fff}
+  html[data-saig-tone="light"] .campus-art {--af-text:#242424;--af-text-secondary:#606060}
+  html[data-saig-tone="light"] .banner {
+    padding-inline:var(--gutter);background:var(--seafoam);border-radius:12px
+  }
+  html[data-saig-tone="light"] .banner:before {background-position:right bottom}
+  html[data-saig-tone="light"] .banner h1 span {color:#b25a16}
+  html[data-saig-tone="light"] #rail .rail-total {background:var(--honey);color:var(--umber)}
+  html[data-saig-tone="light"] #rail .rail-total b {color:inherit}
+  html[data-saig-tone="light"] #rail .rail-total:hover {background:#ffdf92}
+  html[data-saig-tone="light"] #rail a .urgent {background:#a84d17;color:var(--af-on-primary)}
+  html[data-saig-tone="light"] #drawer {background:var(--seafoam);color:var(--af-selected-text)}
+  html[data-saig-tone="light"] #drawer small {color:var(--umber)}
+  html[data-saig-tone="light"] #account {background:#eef6eb}
+  html[data-saig-tone="light"] :is(#account .account-balance,.to-map,.status:not(.muted),h2 small,.auto-win) {
+    background:var(--af-selected);color:var(--af-selected-text)
+  }
+  html[data-saig-tone="light"] :is(.personal-examples button,.bio-classes time,.exchange b) {color:var(--blue-ink)}
+  html[data-saig-tone="light"] :is(.bio-prefs span,.bundle-tag,.along,#console .journal.style-1) {
+    background:var(--honey);color:var(--umber)
+  }
+  html[data-saig-tone="light"] :is(#console .lead,#console .journal.style-2,#console>.summary,.replay) {
+    background:var(--seafoam);color:var(--af-selected-text)
+  }
+  html[data-saig-tone="light"] #console>.summary {border-radius:6px;padding:10px 16px;border:0}
+  html[data-saig-tone="light"] :is(#console>.summary strong,#console .budget strong,.ticket strong+strong,#total b) {color:var(--af-selected-text)}
+  html[data-saig-tone="light"] :is(#console .journal.style-0,#console .case-order:not(:empty),#console summary .case-status,.original) {
+    background:var(--sky);color:var(--blue-ink)
+  }
+  html[data-saig-tone="light"] :is(#draft-warning,#draft input[aria-invalid=true],#console tuntun-rounds .trial-error) {
+    background:#ffeadc;color:#8a3518;border-color:#a84d17
+  }
+  html[data-saig-tone="light"] #popup .log li:after {border-color:var(--af-primary)}
+  html[data-saig-tone="light"] #popup .log li:last-child:after {background:var(--af-primary)}
+  html[data-saig-tone] #console .delegated-order {flex-wrap:wrap;gap:8px 16px}
+  html[data-saig-tone] #console .delegated-order .buttons {margin:0;gap:16px}
+  html[data-saig-tone] #stage .delegate-link {display:flex;width:fit-content;margin:12px 0 0}
+  html[data-saig-tone] #stage .auto-win p {margin-top:4px}
+  html[data-saig-tone] #popup .cancel-note {margin-top:12px;color:var(--af-text-secondary)}
+  html[data-saig-tone] #popup .cancel-note + .buttons {gap:8px;flex-wrap:wrap}
+  html[data-saig-tone] #popup .cancel-note + .buttons button {min-width:max-content;white-space:nowrap;padding-inline:14px}
+  html[data-saig-tone] :is(#stage .cancel-accepted,#task-switch [data-do=cancel]) {
+    padding:6px 10px;border:1px solid var(--af-border-control);border-radius:6px;color:var(--af-text);background:var(--af-surface)
+  }
+  html[data-saig-tone="light"] :is(.cancel-accepted,#task-switch [data-do=cancel],#stage .cancel-accepted) {
+    background:var(--honey);color:var(--umber);border-color:#bc854e
   }
 }

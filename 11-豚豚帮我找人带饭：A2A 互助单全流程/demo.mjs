@@ -113,13 +113,17 @@ async function transition(s,model,people,actor,{type,data,id},trip,ctx) {
       check(a&&s.phase==='invited'&&data.round===s.round&&typeof data.final==='boolean')
       plan.timeout(s,data.final)
       break
+    case 'cancel': // 委托人的取消由 retire 处理。接单主人取消时保留委托方的任务卡。
     case 'withdraw':
-      check(helper&&s.phase==='confirm')
-      owner()
+      check(helper,'只有本单的接单主人可以取消接单。')
+      check(['confirm','agreed'].includes(s.phase),'仅可在取餐前取消接单。已取餐请从订单发起争议。')
+      record(s,'owner:'+actor,'server','withdraw',{})
       exhaust(s,'接单人退出交接，自动解冻','withdrawn')
       s.candidate=null
       s.terms=null
       s.group=null
+      s.along=false
+      s.auto=false
       s.confirmed=[]
       break
     case 'dispute':
@@ -193,7 +197,7 @@ export function createDemo(model,{now=Date.now}={}) {
   const history=[]
   const people=structuredClone(profilesByAccount)
   const agents=new Map(people.map(p=>[p.id,createAgent(p)]))
-  const journal=[],archive=[],book=createBook(now())
+  const journal=[],archive=[],withdrawnDiaries=[],book=createBook(now())
   const plan=planner(people,agents,()=>orders,now)
   const who=id=>people.find(p=>p.id===id)
   function rescore(){for(const p of people)p.credit=metrics(book,p.id).points}
@@ -217,6 +221,7 @@ export function createDemo(model,{now=Date.now}={}) {
     const {blocked,dorm,auto,audit}=p.policy
     const mine=orders.filter(o=>belongs(o,id))
     const diaries=[...mine,...archive.filter(o=>belongs(o,id))].map(o=>diary(o,id)).filter(Boolean)
+    diaries.push(...withdrawnDiaries.filter(row=>row.id===id).map(row=>row.entry))
     return {wallet:wallet(id,orders,journal),limits:p.limits,auto,blocked,dorm,audit,comments,
       trust:metrics(book,id),records:personalRecords(book,id),cases:book.cases.filter(c=>c.members.includes(id)).map(c=>evidence(book,c,id)),
       styles,diaries,examples,disputes:[...mine,...archive.filter(o=>belongs(o,id))].filter(o=>o.dispute).map(o=>({task:o.task,...o.dispute}))}
@@ -268,6 +273,7 @@ export function createDemo(model,{now=Date.now}={}) {
       settle(order,'本人取消或重开，解除担保',false,record)
       record(order,'owner:'+order.requester,'server','cancel',{})
       post(journal,order,start)
+      if(order.auto&&order.candidate)audit(who(order.candidate),order,'委托人已取消代接单，无需再取餐')
     }
     if(order.requester&&order.voices)archive.unshift(order)
     orders=orders.filter(o=>o!==order)
@@ -443,8 +449,8 @@ export function createDemo(model,{now=Date.now}={}) {
       check(belongs(order,actor)&&['done','refunded'].includes(order.phase),'请先完成本单互评。')
       return retire(order)
     }
-    if(cmd.type==='cancel'){
-      check(actor===order.requester&&['compose','draft','invited','confirm','agreed','unmatched'].includes(order.phase))
+    if(cmd.type==='cancel'&&actor===order.requester){
+      check(['compose','draft','invited','confirm','agreed','unmatched'].includes(order.phase),'取餐后不能直接取消，请从订单发起争议。')
       return retire(order)
     }
     if(cmd.type==='start'){
@@ -500,6 +506,12 @@ export function createDemo(model,{now=Date.now}={}) {
       for(const o of targets)post(journal,drafts.get(o.task),o.events.length)
       const current=drafts.get(order.task)
       orders=orders.map(o=>drafts.get(o.task)??(cmd.type==='receive'?{...o,balances:current.balances}:o))
+      if(cmd.type==='withdraw'||cmd.type==='cancel'){
+        // 退出后不再可见原单。仅留本人这一版的脱敏日记，不关联之后的改单。
+        const entry=diary(current,actor)
+        if(entry)withdrawnDiaries.unshift({id:actor,entry})
+        if(order.auto)audit(me,order,'你已取消代接单，委托人的跑腿费已解冻')
+      }
       if(current.phase==='done'){
         const {task,requester,candidate,terms,ratings,events,group}=current
         addRecord(book,{task,requester,candidate,at:now(),ok:true,given:ratings[requester].stars,received:ratings[candidate].stars})

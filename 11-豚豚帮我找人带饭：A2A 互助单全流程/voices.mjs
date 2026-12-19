@@ -24,6 +24,7 @@ const lines={
   done:['双方互评已归档。','双向评价集齐，给今天比个耶！','两份评价都收好了，愿善意继续传下去。'],
   unmatched:['本轮求助结束，无人承接。','这次没约上，换个时间再试吧！','暂时没人方便，稍后再试也好。'],
   withdrawn:['接单人已退出，本次交接取消。','搭子退出了，这趟先取消。','接单人临时退出了，这次交接先取消。'],
+  ownWithdrawal:['你已取消接单，无需取餐。','你取消了这单，不用跑这一趟啦！','你已取消这次帮忙，不用去取餐了。'],
   revoked:['授权已撤回，本次交接取消。','授权收回啦，这单先停下。','授权已经收回，咱们先停下交接。'],
   expired:['整单超时，无人接单。','时间到啦，这次没人接单。','等到截止时间也没人接单，稍后再试吧。'],
   refund:['担保已解除。','冻结解开啦！','冻结已解除，安心。'],
@@ -60,14 +61,14 @@ export function diary(o,id){
     if(e.type==='reply'&&!e.data.accept)continue
     if(e.type==='unmatched'){
       const key=['withdrawn','revoked','expired'].includes(e.data.cause)?e.data.cause:'unmatched'
-      entries.push(voice(style,key))
+      entries.push(voice(style,!owner&&key==='withdrawn'?'ownWithdrawal':key))
       continue
     }
     if(e.type==='resolve'){
       entries.push(voice(style,e.data.decision==='放款'?'payVerdict':'returnVerdict'))
       continue
     }
-    if(e.type==='confirm'&&events.filter(r=>r.type==='confirm').at(-1)===e&&o.confirmed.length===2)entries.push(voice(style,'agree'))
+    if(e.type==='confirm'&&events.filter(r=>r.type==='confirm')[1]===e)entries.push(voice(style,'agree'))
     if(e.type==='terms_checked'){
       entries.push('委托豚豚说 “'+voice(o.voices[o.requester],'terms_checked')+'”')
       continue

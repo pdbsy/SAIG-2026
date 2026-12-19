@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="670" viewBox="0 0 1160 670" role="img" aria-labelledby="title description">
+<title id="title">校园带饭积分担保状态流转图</title>
+<desc id="description">委托人逐单授权，冻结并邀请，首位接单后双方确认，取餐送达并收货结算。无人接单退回，取餐后可争议裁定。</desc>
+<defs>
+  <marker id="arrow" viewBox="0 0 10 10" markerWidth="8" markerHeight="8" refX="9" refY="5" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#398475"/></marker>
+  <style>
+    text{font:19px "PingFang SC","Microsoft Yahei",sans-serif;fill:#173f38;text-anchor:middle}
+    .heading{font-size:32px;font-weight:700;text-anchor:start}
+    .small{font-size:16px;fill:#4b665e}
+    .box{fill:white;stroke:#abccc1;stroke-width:1.5}
+    .success{fill:#cdf2e2;stroke:#70bc9c}
+    .alert{fill:#ffefce;stroke:#d9a85c}
+    .edge{fill:none;stroke:#398475;stroke-width:2.5;marker-end:url(#arrow)}
+  </style>
+</defs>
+<rect width="1160" height="670" fill="#f6faf8" rx="28"/>
+<text class="heading" x="45" y="65">一笔带饭单的积分如何流转</text>
+<text class="small" x="991" y="62">虚拟积分 · 默认每单上限 50</text>
+<g class="edge">
+  <path d="M230 163H285"/><path d="M480 163H530"/><path d="M725 163H775"/>
+  <path d="M333 206V318"/><path d="M627 206V260H384V318"/>
+  <path d="M877 206V318"/><path d="M807 206V239H627" marker-end="none"/>
+  <path d="M940 360H985"/><path d="M1060 402V428H870V455"/>
+  <path d="M740 360H665"/><path d="M565 402V495H740"/><path d="M465 360H415"/>
+  <path d="M940 499H1000"/>
+</g>
+<g class="box">
+  <rect x="40" y="120" width="190" height="86" rx="14"/><rect x="285" y="120" width="195" height="86" rx="14"/>
+  <rect x="530" y="120" width="195" height="86" rx="14"/><rect x="775" y="120" width="230" height="86" rx="14"/>
+  <rect x="740" y="318" width="200" height="84" rx="14"/><rect x="985" y="318" width="150" height="84" rx="14"/>
+  <rect x="1000" y="455" width="135" height="90" rx="14"/>
+</g>
+<rect class="alert" x="465" y="318" width="200" height="84" rx="14"/>
+<rect class="success" x="740" y="455" width="200" height="90" rx="14"/>
+<rect class="success" x="140" y="318" width="275" height="84" rx="14"/>
+<g>
+  <text x="135" y="155">本人核对任务卡</text><text class="small" x="135" y="185">逐单授权费用和位置</text>
+  <text x="382" y="155">冻结跑腿费</text><text class="small" x="382" y="185">每轮最多联系 3 位</text>
+  <text x="628" y="155">首位同意即停</text><text class="small" x="628" y="185">手动或已授权代接</text>
+  <text x="890" y="155">双方本人确认</text><text class="small" x="890" y="185">费用与见面均同意</text>
+  <text class="small" x="241" y="253">无人承接或超时</text>
+  <text class="small" x="548" y="291">取餐前撤回、改版或取消</text>
+  <text x="277" y="354">解除担保，余额不变</text><text class="small" x="277" y="382">改版后须重新授权</text>
+  <text x="565" y="354">争议暂停结算</text><text class="small" x="565" y="382">模拟人工裁定</text>
+  <text class="small" x="439" y="343">退</text><text class="small" x="617" y="479">放款</text>
+  <text x="840" y="354">取餐与报告送达</text><text class="small" x="840" y="382">此后仅能收货或争议</text>
+  <text x="1060" y="354">本人确认收货</text><text class="small" x="1060" y="382">须先送达</text>
+  <text x="840" y="494">解冻并一次结清</text><text class="small" x="840" y="520">餐费 + 跑腿费</text>
+  <text x="1067" y="494">双方互评</text><text class="small" x="1067" y="520">更新信用</text>
+  <text class="small" x="580" y="612">示例　餐费 12，跑腿费 5。冻结时可用 95，未结预算 17。确认收货后委托人余额 83，接单人余额 117。</text>
+</g>
+</svg>

@@ -109,7 +109,7 @@ function toggleMerge(task){
   render(view)
   $('#stage').scrollIntoView({block:'nearest'})
 }
-const actionLabels={dispute:'争议中',refunded:'已退款',compose:'发单',draft:'核对',invited:'待答复',confirm:'待确认',agreed:'待取餐',picked:'配送中',delivered:'待收货',review:'待互评',done:'已完成',unmatched:'无人接单'}
+const actionLabels={dispute:'争议中',refunded:'已退款',compose:'发单',draft:'核对',invited:'待答复',confirm:'待确认',agreed:'待取餐',picked:'配送中',delivered:'待收货',review:'待互评',done:'已完成',unmatched:'已解冻'}
 function taskSwitch(){
   const tabs=groups.length<2?'':groups.map(([o,...rest])=>{
     const who=o.requester===account?'我发的':rest.length&&mixed([o,...rest])?'顺路合送':name(o.requester)
@@ -119,7 +119,7 @@ function taskSwitch(){
   const add=view.canStart&&s.phase!=='done'?'<button class="new-order" data-do="start">＋ 我要发单</button>':''
   const history=view.historyCount?`<button data-do="history">历史订单 · ${view.historyCount}</button>`:''
   const cancel=mine()&&['compose','draft','invited','confirm','agreed','unmatched'].includes(s.phase)?
-    '<button data-do="cancel">取消本单</button>':''
+    `<button data-do="cancel">${s.phase==='unmatched'?'关闭本单':'取消订单'}</button>`:''
   $('#task-switch').innerHTML=tabs+add+history+cancel
   $('#task-switch').hidden=!tabs&&!add&&!history&&!cancel
 }
@@ -206,7 +206,7 @@ async function loadTimetable(result) {
   if(!response.ok)throw Error('无法读取本人课表。')
   result.timetable=await response.json()
 }
-async function send(owner,type,data={},id=crypto.randomUUID()) {
+async function send(owner,type,data={},id=crypto.randomUUID(),target=s) {
   if(busy || owner!==account) return
   busy=true
   generation++
@@ -217,7 +217,7 @@ async function send(owner,type,data={},id=crypto.randomUUID()) {
   try {
     const res=await fetch(endpoint, {
       method:'POST',headers:{'Content-Type':'application/json','X-Demo-Owner':view.actor,...(type==='campus'?{'X-Demo-Import':'timetable'}:{})},
-      body:JSON.stringify({id,task:s.task,rev:s.rev,type,data})
+      body:JSON.stringify({id,task:target.task,rev:target.rev,type,data})
     })
     const result=await res.json()
     if(!res.ok) {modal.close();notify(result.error);return}
@@ -488,7 +488,15 @@ function invitation() {
     ${terms()}${n===1?quote(account):''}
     <div class="row actions"><strong>${name(account)}本人答复</strong>
       <div class="buttons"><button data-do="decline" class="secondary">${n>1?'全部婉拒':'拒绝接单'}</button>${primary('accept',n>1?'一起接 '+n+' 单':'愿意接单',false)}</div></div>
+    <a class="delegate-link" href="#auto">${view.desk.auto.enabled?'查看豚豚未代接的原因':'让豚豚按我的条件接单'} →</a>
     ${view.canStart?'<button data-do="copy-order" class="link copy-order">我也发一份同款</button>':''}`
+}
+const cancelAccepted=()=>'<button class="link cancel-accepted" data-do="withdraw">取消订单</button>'
+function acceptedNotice(){
+  if(!s.auto)return ''
+  const ownerText=mine()?'对方豚豚已代接 · 已停止其他邀请':'我的豚豚已代接 · 符合时段、费用、路程与隐私规则'
+  const next=s.phase==='agreed'?'双方已确认交接。':s.confirmed.includes(account)?'你已确认，等待对方。':'费用与见面仍需本人确认。'
+  return `<div class="auto-win"><b>${ownerText}</b><p>${next}取餐前可取消订单。</p></div>`
 }
 function confirmCard(id) {
   const ok=s.confirmed.includes(id)
@@ -508,8 +516,7 @@ function confirmation() {
   const message=s.confirmed.length?`等待${name(s.confirmed[0]===requester()?helper:requester())}本人确认，暂未约定见面。`:
     route?'已接单，路线图已送达。双方确认费用和见面安排后再出发。':
     '等双方本人逐项确认。'
-  return title('双方核对交接安排',mine()?edit():'<button class="link" data-do="withdraw">退出本单</button>')+
-    (s.auto?'<div class="auto-win">豚豚已代接 · '+(mine()?'已停止其他邀请':'符合时段、费用、路程与隐私规则')+'。尚需本人授权。</div>':'')+
+  return title('双方核对交接安排',mine()?edit():cancelAccepted())+acceptedNotice()+
     `<div class="speech exchange" role="group" aria-label="本单协商">
       <p><b>${name(helper)}的豚豚</b><span>${esc(proposal)}</span></p>
       <p><b>${name(requester())}的豚豚</b><span>${esc(response)}</span></p>
@@ -527,7 +534,7 @@ function handover() {
   const tip=delivered?'拿到餐品后，请委托人确认收货并结算虚拟积分。':
     waitingPickup?`请${name(id)}在${esc(s.terms.pickup)}拿到${esc(s.terms.item)}后点击确认。`:
     `${name(id)}已确认取餐，请送至${esc(s.terms.place)}后再报告送达。`
-  return title(titleText,waitingPickup&&mine()?edit():'')+`<p class="sub">${tip}</p>`+terms()+`
+  return title(titleText,waitingPickup?(mine()?edit():cancelAccepted()):'')+(waitingPickup?acceptedNotice():'')+`<p class="sub">${tip}</p>`+terms()+`
     <div class="row actions"><div class="who">${avatar(id)}${name(id)} /${accountNumber(id)}</div>
     ${id===account?action:`<div class="buttons">${openLink(id,'打开'+name(id)+'账号')}</div>`}</div>`
 }
@@ -684,7 +691,8 @@ function render(result,phase=result.order.phase) {
     return !result.order.confirmed.includes(id) && phase==='confirm' ||
       !result.order.ratings[id] && phase==='review'
   }) : []
-  if(s&&s.task!==result.order.task&&modal.open)modal.close()
+  const cancelButton=modal.open&&modal.querySelector('[data-do=cancel-ok]')
+  if(s&&s.task!==result.order.task&&modal.open&&!cancelButton)modal.close()
   if(s&&s.task!==result.order.task&&phase==='compose')sampleIndex=0
   view=result
   s=view.order
@@ -707,7 +715,7 @@ function render(result,phase=result.order.phase) {
   renderPersonal(me,filters)
   $('#account').innerHTML=`<div class="who">${avatar(account)}<span><b>${me.name}</b> <small>当前账号 /${accountNumber(account)}</small></span></div>
     ${me.bio?'<button data-do="personal" class="link my-profile">个人资料'+icon('next')+'</button>':''}
-    <a href="#auto" class="auto-link">自主接单 · ${view.desk.auto.enabled?'已开启':'设置'}</a>
+    <a href="#auto" class="auto-link">${view.desk.auto.enabled?'豚豚代接 · 已开启':'让豚豚帮我接单'}</a>
     <a class="account-balance" href="#13">可用 ${view.desk.wallet.available} 分</a>
     ${me.rules?`<button class="rules-link" data-do="rules" aria-label="接单规则">${icon('shield')}接单规则<span>${filters.length?esc(filters.join('、')):'按课表、宿舍和时间筛选'}</span>${icon('next')}</button>`:''}`
   $('[data-do="reset"]').hidden=view.multiple||view.hasHistory||!!s.requester&&!mine()||['picked','delivered','review','done','dispute','refunded','idle'].includes(s.phase)
@@ -723,7 +731,11 @@ function render(result,phase=result.order.phase) {
   }).join('')
   taskSwitch()
   const content={compose,draft,invited:invitation,confirm:confirmation,agreed:handover,picked:handover,delivered:handover,
-    unmatched:()=>title('暂时无人接单',edit())+agentSummary()+terms()+'<p class="sub">'+esc(s.events.findLast(e=>e.type==='unmatched')?.data.reason)+'</p>',
+    unmatched:()=>{
+      const result=s.events.findLast(e=>e.type==='unmatched')?.data
+      const heading=result?.cause==='withdrawn'?'接单人已取消订单':result?.cause==='revoked'?'授权已撤回':'暂时无人接单'
+      return title(heading,edit())+'<p class="sub">'+esc(result?.reason)+'</p>'+terms()+agentSummary()
+    },
     dispute:()=>title('已转模拟人工复核')+terms()+'<p>冻结保留，裁定前不能收货或结算。</p><a href="#dispute">查看争议进度 →</a>',
     refunded:()=>title('复核完成 · 已退款')+terms()+primary('next','继续处理订单'),
     review,done:review}
@@ -736,7 +748,13 @@ function render(result,phase=result.order.phase) {
     if(['review','done','unmatched','confirm','agreed','picked','delivered'].includes(phase)&&involved)
       $('#stage').insertAdjacentHTML('beforeend','<a class="diary-link" href="#16">打开本单日记 →</a>')
   }
-  if(modal.open && !mine() && !pendingInvite() && account!==s.candidate) modal.close()
+  if(cancelButton){
+    const target=cancelTarget(cancelButton)
+    if(!target||target.phase!==cancelButton.dataset.phase&&!(cancelButton.dataset.phase==='confirm'&&target.phase==='agreed')){
+      modal.close()
+      notify(target?.phase==='picked'?'已确认取餐，无法直接取消。交接有问题可发起争议。':'订单已变化，请重新查看。')
+    }
+  }else if(modal.open && !mine() && !pendingInvite() && account!==s.candidate) modal.close()
   for(const card of pending) {
     $('#stage .decision[data-owner="'+card.dataset.owner+'"]')?.replaceWith(card)
   }
@@ -762,6 +780,7 @@ function eventLabel(e) {
     case 'campus': return 'addresses' in d?actor+(d.addresses?'导入 '+d.addresses+' 个地址':'清空导入地址'):actor+'更新模拟课表或时间 · '+d.time
     case 'match': return actor+'授权逐轮披露交接点 · '+d.text
     case 'auto': return actor+'的豚豚按授权代接，停止其他邀请'
+    case 'withdraw': return actor+'本人取消接单，交接确认已失效'
     case 'freeze': return '冻结跑腿费 '+d.fee+' 积分'
     case 'refund': return d.reason
     case 'dispute': return '提交争议 · '+d.reason
@@ -791,6 +810,36 @@ function popup(label,body) {
   if(!refresh) modal.showModal()
   else (modal.querySelector('.tools button')||modal.querySelector('[data-do="close"]')).focus({preventScroll:true})
   modal.scrollTop=0
+}
+function askToCancel(order) {
+  if(!order)return notify('订单已更新，请重新查看。')
+  const helper=order.candidate===account
+  const held=['invited','confirm','agreed'].includes(order.phase)
+  const item=order.draft?.item
+  const subject=helper?'你接下的订单':'你发布的订单'
+  const effect=held?`此次交接和已有确认将失效，${helper?'委托人':'你'}的 ${order.draft.fee} 积分跑腿费会自动解冻，不收取餐费。`:
+    order.phase==='unmatched'?'本单担保已解除，关闭后不能从原单重新发布。':'这份草稿将被移除。'
+  const policy=order.auto&&helper&&view.desk.auto.enabled?'豚豚仍会按你的授权接新单。':''
+  const action=order.phase==='unmatched'?'关闭本单':'取消订单'
+  popup(action,`<p>${held?subject:'本单'} · ${esc(order.task)}</p>${item?`<p><b>${esc(item)}</b></p>`:''}
+    <p class="cancel-note">${effect}其他订单不受影响。${policy}</p>
+    <div class="buttons"><button class="secondary" data-do="close">返回</button>
+    <button class="primary" data-do="cancel-ok" data-ref="${ref(order)}" data-phase="${order.phase}" data-helper="${helper}">确认${action}</button></div>`)
+}
+function cancelTarget(button){
+  const role=button.dataset.helper==='true'?'candidate':'requester'
+  return orders().find(o=>ref(o)===button.dataset.ref&&o[role]===account)
+}
+async function cancelOrder(button) {
+  const order=cancelTarget(button)
+  const helper=button.dataset.helper==='true'
+  modal.close()
+  if(!order)return notify('订单已变化，请重新查看。')
+  if(['picked','delivered','dispute','review','done','refunded'].includes(order.phase))
+    return notify('已确认取餐，无法直接取消。交接有问题可发起争议。')
+  const result=await send(account,helper?'withdraw':'cancel',{},crypto.randomUUID(),order)
+  if(result)notify(['confirm','agreed','invited'].includes(order.phase)?
+    '已取消订单，跑腿费已解冻。':order.phase==='unmatched'?'已关闭本单。':'已取消本单。')
 }
 async function replayReceipt() {
   const receipt=s.events.find(e=>e.type==='receive')
@@ -998,9 +1047,9 @@ document.addEventListener('click',event=>{
     case 'back': render(view,'compose');break
     case 'cloud-help':
       popup('启用云端解析',`<p>云端可把一句求助整理成任务卡，也能把接单偏好和请假时间整理成待确认的设置。匹配、代接、积分和信用复核都在本机执行。</p>
-        <p>如需试用，请在本机项目根目录通过统一入口另开云端服务。当前模拟订单会保留。</p>
-        <pre>python3 -B 演示中心/hub.py --cloud 11 --port 18711</pre>
-        <p>启动成功后打开 <a class="quiet-link" href="http://127.0.0.1:18711/${accountNumber(account)}" target="_blank" rel="noopener">云端账号 /${accountNumber(account)} ↗</a>。模拟和云端会话分开，参与同一订单的角色请使用相同端口。</p>
+        <p>在本项目目录打开终端，运行下方命令。按提示隐藏输入自己的接口密钥。Windows 可将 python3 换成 py -3。</p>
+        <pre>python3 -B launcher.py --cloud --port 18711</pre>
+        <p>以启动器打印的地址为准，各角色使用同一端口。仅点击云端解析时发送虚构需求，可能产生费用。请勿提交真实资料。</p>
         <p class="hint">仅在点击“云端生成任务卡”或“云端识别”时提交本次虚构原话，可能产生费用。网页无需填写密钥。</p>`)
       break
     case 'cloud-parse':
@@ -1020,7 +1069,7 @@ document.addEventListener('click',event=>{
     case 'accept': reply(true);break
     case 'skip':
     case 'expire':send(account,'timeout',{round:s.round,final:btn.dataset.do==='expire'});break
-    case 'withdraw':send(account,'withdraw');break
+    case 'withdraw':askToCancel(btn.dataset.task?orders().find(o=>o.task===btn.dataset.task):s);break
     case 'dispute':popup('发起争议','<p>提交后暂停收货，保持冻结，等待模拟人工裁定。</p><select id="dispute-reason"><option>未收到餐品</option><option>交接异常</option><option>餐品不符</option></select>'+primary('dispute-ok','提交争议',false));break
     case 'dispute-ok':{
       const reason=$('#dispute-reason').value
@@ -1055,11 +1104,8 @@ document.addEventListener('click',event=>{
     case 'wire': showWire(btn.dataset.receipt);break
     case 'history': showHistory();break
     case 'next': send(account,'next');break
-    case 'cancel':
-      popup('取消本单',`<p>只取消本单，其他订单、积分和历史记录会保留。</p>
-        <div class="buttons"><button class="secondary" data-do="close">返回</button>${primary('cancel-ok','确认取消本单',false)}</div>`)
-      break
-    case 'cancel-ok': modal.close();send(account,'cancel');break
+    case 'cancel':askToCancel(s);break
+    case 'cancel-ok':cancelOrder(btn);break
     case 'log': logs();break
     case 'replay': replayReceipt();break
     case 'json': logs(true);break

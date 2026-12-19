@@ -116,6 +116,95 @@ test('多人代接按排序抢到一单立即停发，且双方都不能跳过�
   verify()
 })
 
+async function agreedOrder(delegated=true){
+  const ctx=setup()
+  const {act,get,publish,auto}=ctx
+  if(delegated)await auto('C')
+  await publish()
+  if(!delegated)await act('C','reply',{accept:true})
+  await act('A','confirm',{meet:true,pay:17})
+  await act('C','confirm',{meet:true,receive:17})
+  assert.equal(get().phase,'agreed')
+  return ctx
+}
+
+test('手动、豚豚代接均可在双确认后取餐前由任一方取消，解除一次担保并保留本人授权',async()=>{
+  for(const delegated of [true,false])for(const actor of ['A','C']){
+    const {act,get,desk,verify}=await agreedOrder(delegated)
+    const o=get()
+    assert.equal(desk().wallet.frozen,5)
+    await assert.rejects(act('B','cancel'))
+    await act(actor,'cancel',{},o,'stop')
+    if(actor==='C'){
+      await act('C','cancel',{},o,'stop')
+      assert.equal(get().phase,'unmatched')
+      assert.equal(get().candidate,null)
+      assert.deepEqual(get().confirmed,[])
+      assert.equal(get().events.filter(e=>e.type==='withdraw').length,1)
+      const entry=desk('C').diaries.find(d=>d.task===o.task)
+      assert.ok(entry.entries.includes(voice(entry.style,'ownWithdrawal')))
+      assert.ok(entry.entries.includes(voice(entry.style,'agree')))
+      assert.deepEqual(desk('B').diaries,[])
+    }else assert.equal(get(o.task),undefined)
+    await assert.rejects(act('C','pickup',{},o))
+    await assert.rejects(act(actor,'cancel',{},o))
+    assert.equal(desk('C').auto.enabled,delegated)
+    assert.equal(desk().wallet.frozen,0)
+    assert.equal(desk().wallet.reserved,0)
+    assert.equal(desk().wallet.available,100)
+    assert.equal(desk('C').wallet.balance,100)
+    assert.deepEqual(desk().wallet.rows.map(r=>r.type),['refund','freeze'])
+    verify()
+  }
+})
+
+test('取消和取餐只能生效一个，取餐后双方均不可取消，争议仍能提交',async()=>{
+  for(const first of ['pickup','withdraw']){
+    const {act,get,desk,verify}=await agreedOrder()
+    const o=get()
+    const [winner,loser]=await Promise.allSettled([act('C',first,{},o),act('C',first==='pickup'?'withdraw':'pickup',{},o)])
+    assert.equal(winner.status,'fulfilled')
+    assert.equal(loser.status,'rejected')
+    if(first==='pickup'){
+      assert.equal(get().phase,'picked')
+      for(const actor of ['A','C'])await assert.rejects(act(actor,'cancel'),/取餐/)
+      await assert.rejects(act('C','withdraw'),/取餐/)
+      await act('C','dispute',{reason:'交接异常'})
+      assert.equal(get().phase,'dispute')
+      assert.equal(desk().wallet.frozen,5)
+      assert.equal(desk().wallet.reserved,17)
+    }else{
+      assert.equal(get().phase,'unmatched')
+      assert.equal(desk().wallet.frozen,0)
+    }
+    verify()
+  }
+})
+
+test('顺路合接一单已取，另一单仍可单独取消，不影响配送中的担保与结算',async()=>{
+  const {act,get,desk,publish,verify}=setup()
+  const a=await publish()
+  const copy=(await act('Q','start',{copy:true},a)).order
+  const b=(await act('Q','match',approved('match',{...fields,place:'1栋南门'}),copy)).order
+  await act('I','reply',{accept:true,combine:'along',group:[a,b].map(({task,rev})=>({task,rev}))},a)
+  for(const o of [a,b]){
+    await act(o.requester,'confirm',{meet:true,pay:17},o)
+    await act('I','confirm',{meet:true,receive:17},o)
+  }
+  await act('I','pickup',{},b)
+  await act('I','withdraw',{},a)
+  assert.equal(get(a.task).phase,'unmatched')
+  assert.equal(get(b.task).phase,'picked')
+  assert.equal(desk('A').wallet.frozen,0)
+  assert.equal(desk('Q').wallet.frozen,5)
+  await act('I','deliver',{},b)
+  await act('Q','receive',{},b)
+  assert.equal(desk('Q').wallet.balance,83)
+  assert.equal(desk('I').wallet.balance,117)
+  assert.equal(desk('A').wallet.balance,100)
+  verify()
+})
+
 test('代接时段、费用、全程、意愿、隐私不符退回本人，调整即时生效，关闭后保持手动',async()=>{
   for(const [patch,reason] of [[{start:'11:31'},/时段/],[{end:'11:55'},/时段/],[{minFee:6},/底线/],
     [{maxDistance:712},/路程/],[{preferred:true},/偏好/],[{publicOnly:true},/公共/]]){

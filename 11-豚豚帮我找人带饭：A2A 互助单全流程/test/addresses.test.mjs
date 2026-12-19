@@ -29,7 +29,7 @@ test('JSON、带引号的 CSV 与中文表头均可导入，定位、测距和�
   assert.equal(resolvePlace('图书馆'),null)
 })
 test('分发模板与网页示例相同，导入数量和格式有明确上限',async()=>{
-  const file=await readFile(new URL('../虚拟地址模板.csv',import.meta.url),'utf8')
+  const file=await readFile(new URL('../address-template.csv',import.meta.url),'utf8')
   assert.deepEqual(parseAddresses(file),parseAddresses(exampleCSV))
   assert.deepEqual(parseAddresses('name,x,y\n图书馆,60,180'),[library])
   assert.deepEqual(parseAddresses(JSON.stringify({addresses:[library]})),[library])

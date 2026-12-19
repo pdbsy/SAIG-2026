@@ -211,7 +211,15 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const cloud=process.argv.slice(2).includes('--cloud')
   const model=cloud ? createModel({cloud,key:process.env.SAIG_API_KEY,name:process.env.SAIG_MODEL}) : createModel()
   const port=Number(process.env.PORT || 8711)
-  makeServer(model).listen(port,'127.0.0.1',()=>{
-    console.log('豚豚互助 · '+(cloud?'云端模式，将消耗额度':'模拟响应，不调用云端')+'  http://127.0.0.1:'+port+'/')
+  const launched=process.argv.includes('--launcher')
+  const server=makeServer(model)
+  server.once('error',err=>{
+    if(launched&&port&&err.code==='EADDRINUSE')server.listen(0,'127.0.0.1')
+    else {console.error('服务未能启动，请检查端口或使用 launcher.py 自动选择空闲端口。');process.exitCode=1}
   })
+  server.once('listening',()=>{
+    const actual=server.address().port
+    console.log(launched?'READY '+actual:'豚豚互助 · '+(cloud?'已启用可选云端解析':'本地规则，不调用云端')+'  http://127.0.0.1:'+actual+'/')
+  })
+  server.listen(port,'127.0.0.1')
 }
