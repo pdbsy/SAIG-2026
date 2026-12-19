@@ -158,17 +158,6 @@ function finishGesture(e){
 sceneCanvas.onpointerup=sceneCanvas.onpointercancel=sceneCanvas.onlostpointercapture=finishGesture;
 window.addEventListener('stage-context',()=>{if(!document.body.hidden)paint();});
 
-function conceptInputs(project){
-  const side=id=>{
-    const p=by(project,id);
-    return !p?'none':(p.x+p.w/2<project.w/2?'left':'right');
-  };
-  const stage=by(project,'S');
-  return {scene:project.key,theme:project.theme,arrangement:project.standing?'standing':'seated',
-    scale:project.people<=60?'small':project.people<=150?'medium':'large',
-    aisle:project.aisle>=30?'wide':'normal',desk:side('D'),wall:side('P'),sign:side('G'),
-    backdrop:stage.w/stage.h>3.4?'wide':'regular'};
-}
 function conceptArt(img,generated){
   const cv=$('lookbook');
   const w=img.naturalWidth,h=img.naturalHeight;cv.width=w;cv.height=h;
@@ -178,20 +167,19 @@ function conceptArt(img,generated){
   c.font='500 '+Math.round(w*.0135)+'px "PingFang SC",sans-serif';c.fillStyle='white';
   c.fillText('场记    /    AI 生成 · '+(generated?'概念示意':'预设概念样张')+'    ·    不作为点位或报价依据',w*.02,h*.977,w*.95);
   cv.hidden=false;
-  $('conceptSave').disabled=false;
-  $('conceptSave').onclick=()=>cv.toBlob(file=>{if(file)saveBlob(file,generated?'AI-概念示意.png':'AI-预设概念样张.png');});
+  $('conceptSave').disabled=!generated;
+  $('conceptSave').onclick=()=>cv.toBlob(file=>{if(file&&generated)saveBlob(file,'AI-概念示意.png');});
 }
 let conceptBusy=false;
 $('concept').onclick=async()=>{
-  const scene=s.key,values=conceptInputs(s),canGenerate=config.image&&localMode;
+  const scene=s.key,values=conceptInputs(s),canGenerate=localMode;
   const title=scene==='a'?'潮起新境 · 室内':'花开在野 · 户外';
-  show('AI 概念图','<p id="conceptStatus">'+title+'预设样张，仅供选风格。不会随点位和文字改变。</p>'+
+  show('比赛模型概念图','<p id="conceptStatus">'+title+'固定风格参考样张。点击生成新概念图后才获得模型成品。</p>'+
     '<canvas hidden id="lookbook" aria-label="AI 生成概念图"></canvas>'+
     '<p class="mini">AI 可能改变座位、灯具数量或文字。交付包只使用项目的三维或照片效果图。</p>'+
     '<div class="twins"><button disabled id="conceptSave">下载带标识图片</button>'+
     '<button id="createConcept" class="primary" '+(!canGenerate||conceptBusy||unsaved()||issues(s).length?'disabled':'')+'>生成新概念图</button></div>'+
-    '<p id="cloudPolicy" class="mini">'+(!canGenerate?'本地预览不调用云端。云端出图仅限本机授权模式。':
-      '确认后向比赛服务发送预置风格及概括后的布局标签。不会发送图片、文案、精确尺寸和价格。单次出图可能计费。')+'</p>',true);
+    '<p id="cloudPolicy" class="mini">'+(!localMode?'仅限本机授权服务。':(!config.image?'图片模型未配置，请设置服务端 SAIG26_IMAGE_API_KEY 或 SAIG_IMAGE_API_KEY（或通用比赛授权）后重启。':'')+'确认后向比赛服务发送预置风格及概括后的布局标签。不会发送图片、文案、精确尺寸和价格。单次出图可能计费。')+'</p>',true);
   const cv=$('lookbook'),status=$('conceptStatus'),button=$('createConcept');
   let generated=false;
   button.onclick=async()=>{
@@ -200,11 +188,12 @@ $('concept').onclick=async()=>{
     conceptBusy=true;button.disabled=true;status.textContent='正在生成概念示意，请稍候…';
     try{
       const res=await fetch('/api/concept',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(values),signal:AbortSignal.timeout(95000)});
-      if(!res.ok)throw Error();
-      const img=await loadImage((await res.json()).image);
+      const reply=await res.json();
+      if(!res.ok)throw Error(reply.error||'模型未返回概念图。');
+      const img=await loadImage(reply.image);
       if(!cv.isConnected||!dialog.open)return;
       generated=true;conceptArt(img,true);status.textContent='AI 生成 · 依据选定风格和布局标签，仅作氛围参考。';
-    }catch{status.textContent='生成失败，已保留原图。请核实授权，稍后手动重试。';}
+    }catch(error){status.textContent=error.message+' 已保留当前画面，请手动重试。';}
     finally{conceptBusy=false;button.disabled=false;}
   };
   const img=await StageGraphics.load(scene);

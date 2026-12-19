@@ -3,9 +3,10 @@ import argparse
 import concept
 import json
 import os
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parent / "static"
 FILES = {
@@ -32,22 +33,34 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def api_key():
+    key = (os.getenv("SAIG26_API_KEY", "").strip() or os.getenv("SAIG_API_KEY", "").strip())
+
+    return key if re.fullmatch(r"[!-~]{1,512}",key) and not key.lower().startswith(("sk-proj-","sk-svcacct-","sk-admin-")) else ""
+
+
 def enabled():
-    return os.getenv("SAIG_ENABLE_CLOUD") == "1" and bool(os.getenv("SAIG_API_KEY"))
+    return bool(api_key())
 
 
-def inspiration(key):
-    prompt = BRIEFS[key] + "只写一条适用于这个活动的开场创意建议，中文80字以内，不用标题和格式，不提价格、尺寸或数字。"
+def inspiration(labels):
+    # Reuse the exact enumerated concept-label contract. No project text, images,
+    # coordinates, counts, measurements, prices, or user-provided labels enter the prompt.
+    concept.prompt(labels)
+    context = {key: choices[labels[key]] for key, choices in concept.FIELDS.items()}
+    prompt = ("为以下虚构活动布局写一段不超过八十个汉字的布置说明。结合风格、观礼方式与入场动线，"
+              "严格遵守已有布局，不改点位、设备、数量、价格、通道或尺寸，不作安全承诺。"
+              "只输出中文说明，不写标题、格式或数字。固定标签：" + json.dumps(context, ensure_ascii=False))
     payload = {"model": MODEL, "messages": [{"role": "user", "content": prompt}],
                "max_tokens": 350, "temperature": .7}
     request = Request(URL, json.dumps(payload).encode(),
-                      {"Content-Type": "application/json",
-                       "Authorization": "Bearer " + os.environ["SAIG_API_KEY"]})
-    with build_opener(NoRedirect()).open(request, timeout=25) as response:
-        answer = json.loads(response.read(128000))["choices"][0]["message"]["content"].strip()
-        if not answer or os.environ["SAIG_API_KEY"] in answer:
-            raise ValueError
-        return answer[:240]
+                      {"Content-Type": "application/json", "Authorization": "Bearer " + api_key()})
+    with build_opener(ProxyHandler({}), NoRedirect()).open(request, timeout=25) as response:
+        answer = json.loads(response.read(128000))["choices"][0]["message"]["content"]
+    if (not isinstance(answer, str) or not answer.strip() or len(answer.strip()) > 100
+            or api_key() in answer or re.search(r"[0-9０-９¥￥<>]|https?://", answer)):
+        raise ValueError
+    return answer.strip()
 
 
 class LocalServer(ThreadingHTTPServer):
@@ -94,10 +107,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403, {"error": "仅限本机网页操作"})
         image = self.path == "/api/concept"
         if not (concept.enabled() if image else enabled()):
-            return self.reply(403, {"error": "本地模式未启用云端"})
+            return self.reply(403, {"error": ("图片模型未配置。请设置 SAIG26_IMAGE_API_KEY 或 SAIG_IMAGE_API_KEY（也可使用比赛通用授权），重启后重试。" if image else "文本模型未配置。请设置 SAIG26_API_KEY 或 SAIG_API_KEY，重启后重试。")})
         try:
             length = int(self.headers["Content-Length"])
-            if not 0 < length <= (512 if image else 32):
+            if not 0 < length <= 512:
                 raise ValueError
             body = json.loads(self.rfile.read(length))
             if image:
@@ -105,14 +118,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(200, concept.render(body))
                 except concept.CloudError as exc:
                     return self.reply(exc.status, {"error": "未生成概念图，请稍后手动重试。"})
-            if body not in ({"scene": "a"}, {"scene": "b"}):
-                raise ValueError
+            concept.prompt(body)
         except (ValueError, TypeError):
             return self.reply(400, {"error": "仅接受预设场景和布局标签"})
         try:
-            self.reply(200, {"idea": inspiration(body["scene"]), "model": MODEL})
+            self.reply(200, {"idea": inspiration(body), "model": MODEL, "source": "cloud"})
         except Exception:
-            self.reply(502, {"error": "暂未获得云端建议，本地方案已保留。"})
+            self.reply(502, {"error": "比赛模型未生成合规布置说明，已保留上次方案和当前草稿。"})
 
 
 if __name__ == "__main__":

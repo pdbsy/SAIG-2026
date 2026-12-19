@@ -5,6 +5,7 @@ import binascii
 from http.client import HTTPException
 import json
 import os
+import re
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 ENDPOINT = "https://llm.markyin.com/v1/images/generations"
@@ -127,10 +128,15 @@ FIELDS = {
 gate = threading.BoundedSemaphore(1)
 
 
+def api_key():
+    key = (os.getenv("SAIG26_IMAGE_API_KEY", "").strip() or os.getenv("SAIG_IMAGE_API_KEY", "").strip()
+            or os.getenv("SAIG26_API_KEY", "").strip() or os.getenv("SAIG_API_KEY", "").strip())
+
+    return key if re.fullmatch(r"[!-~]{1,512}",key) and not key.lower().startswith(("sk-proj-","sk-svcacct-","sk-admin-")) else ""
+
+
 def enabled():
-    # 启动器在服务进程内提供授权。
-    return os.getenv("SAIG_ENABLE_CLOUD") == "1" and bool(
-        os.getenv("SAIG_IMAGE_API_KEY") or os.getenv("SAIG_API_KEY"))
+    return bool(api_key())
 
 
 def prompt(body):
@@ -155,7 +161,7 @@ def render(body):
     try:
         data = json.dumps({"model": MODEL, "n": 1, "size": "1536x1024",
                            "response_format": "b64_json", "prompt": description}).encode()
-        key = os.getenv("SAIG_IMAGE_API_KEY") or os.environ["SAIG_API_KEY"]
+        key = api_key()
         req = Request(ENDPOINT, data, {"Content-Type": "application/json",
                                         "Authorization": "Bearer " + key})
         raw = upstream_transport(req, TIMEOUT)

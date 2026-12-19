@@ -63,8 +63,8 @@
           <label>中央通道（米）<input type="number" name="aisle" min="1.5" max="5" step=".1" required></label>
         </div>
         <fieldset><legend>增选点位</legend><div id="options" class="four"></div></fieldset>
-        <button class="primary wide" id="generate"><i data-icon="spark"></i>生成布置方案</button>
-        <p class="mini">只改文案或预算会保留位置。改人数、尺寸或增选项将重新排位。</p>
+        <button class="primary wide" id="generate"><i data-icon="spark"></i>模型生成布置方案</button>
+        <p class="mini">点击后仅发送预置风格和布局类别标签给比赛模型，可能计费。正文、图片、尺寸和金额留在本机。</p>
       </form>
     </section>
   </aside>
@@ -77,6 +77,7 @@
         <button class="link" id="tryBudget" hidden>试算缩台节费</button>
       </div>
     </div>
+    <p id="modelOutput" role="status" hidden></p>
     <div id="warning" role="alert" hidden></div>
     <div class="card">
       <nav aria-label="方案内容">

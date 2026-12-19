@@ -20,7 +20,7 @@ const projects={a:arrange(defaults('a')),b:arrange(defaults('b'))};
 const media={a:{},b:{}}, historyBy={a:[],b:[]};
 const backedUp=new WeakMap();
 function projectRecord(project){
-  const {photo,plan,idea,planReviewed,...details}=project;
+  const {photo,plan,planReviewed,...details}=project;
   return {photo,plan,content:JSON.stringify(details)};
 }
 function markSaved(project){backedUp.set(project,projectRecord(project));}
@@ -47,6 +47,19 @@ const changes=()=>historyBy[s.key];
 const fingerprint=()=>JSON.stringify([...new FormData(main).entries()]);
 const unsaved=()=>saved!==fingerprint();
 const filename=()=>s.title.replace(/[\\/:*?"<>|]/g,'_');
+function conceptInputs(project){
+  const side=id=>{
+    const p=by(project,id);
+    return !p?'none':(p.x+p.w/2<project.w/2?'left':'right');
+  };
+  const stage=by(project,'S');
+  return {scene:project.key,theme:project.theme,arrangement:project.standing?'standing':'seated',
+    scale:project.people<=60?'small':project.people<=150?'medium':'large',
+    aisle:project.aisle>=30?'wide':'normal',desk:side('D'),wall:side('P'),sign:side('G'),
+    backdrop:stage.w/stage.h>3.4?'wide':'regular'};
+}
+function modelContext(project){return JSON.stringify(conceptInputs(project));}
+function modelCurrent(project){return Boolean(project.idea && project.ideaContext===modelContext(project));}
 function notify(message) {
   clearTimeout(timer);$('toast').hidden=false;$('toast').textContent=message;
   timer=setTimeout(()=>$('toast').hidden=true,3600);
@@ -69,7 +82,7 @@ function setForm(){
   field('standing').value=s.standing?'yes':'no';
   optionKeys.forEach(k=>field(k).checked=s.options[k]);saved=fingerprint();reviewedText=s.note;
 }
-function readForm(){
+function readForm(target){
   for(const k of ['title','subtitle']){
     const el=field(k);
     el.setCustomValidity(el.value.trim()?'':'请填写有效文字');
@@ -77,10 +90,10 @@ function readForm(){
   if(!main.reportValidity())return false;
   for(const k of fields){
     const el=field(k);
-    s[k]=el.type!=='number'?el.value.trim():k==='budget'?Number(el.value):Math.round(Number(el.value)*(lengths.includes(k)?10:1));
+    target[k]=el.type!=='number'?el.value.trim():k==='budget'?Number(el.value):Math.round(Number(el.value)*(lengths.includes(k)?10:1));
   }
-  s.standing=field('standing').value==='yes';
-  optionKeys.forEach(k=>s.options[k]=field(k).checked);
+  target.standing=field('standing').value==='yes';
+  optionKeys.forEach(k=>target.options[k]=field(k).checked);
   return true;
 }
 function refreshHeader() {
@@ -113,7 +126,9 @@ function refreshHeader() {
   if(!current().photo)problems.push('正在读取照片。如未显示，请点「场地照片」更换。');
   $('warning').hidden=problems.length===0;
   $('warning').textContent=problems.join('　·　');
-  $('mode').textContent=config.cloud?'本地计算 · 云端可选':'本地计算 · 虚构样例';
+  $('modelOutput').hidden=!modelCurrent(s)||unsaved();
+  $('modelOutput').textContent=$('modelOutput').hidden?'':'Qwen3.8-Flash 布置建议 · '+s.idea;
+  $('mode').textContent=modelCurrent(s)?'比赛模型方案 · 本地精确排布':config.cloud?'几何预览 · 待模型生成':'几何预览 · 模型待配置';
   $('undo').disabled=!changes().length;
 }
 function paint() {
@@ -206,19 +221,44 @@ $('parse').onclick=()=>{
     reviewedText=raw;dialog.close();refreshHeader();notify('需求已填入，请核对后生成');
   };
 };
-main.onsubmit=e=>{
+main.onsubmit=async e=>{
   e.preventDefault();
+  if(cloudBusy)return;
   if(needsReview()||Layout.unsupported(field('note').value).length){$('parse').click();return;}
-  const signature=()=>JSON.stringify([s.people,s.standing,s.w,s.d,s.h,s.aisle,s.options]);
-  const before=signature();
-  if(!readForm())return;
-  if(signature()!==before){
-    arrange(s);s.planReviewed=false;changes().length=0;selection='S';
+  const project=s, candidate=structuredClone(s);
+  const signature=p=>JSON.stringify([p.people,p.standing,p.w,p.d,p.h,p.aisle,p.options]);
+  if(!readForm(candidate))return;
+  const changed=signature(candidate)!==signature(project);
+  if(changed){arrange(candidate);candidate.planReviewed=false;}
+  const commit=()=>{
+    Object.assign(project,candidate);
+    if(changed){changes().length=0;selection='S';}
+    setForm();tab=issues(s).length?'plan':'effect';stopCompare();render();
+    if($('mobileToggle').getAttribute('aria-expanded')==='true')$('mobileToggle').click();
+    document.querySelector('.workspace').scrollIntoView({block:'start'});
+  };
+  if(issues(candidate).length){
+    candidate.ideaContext='';commit();
+    notify('几何草稿存在点位冲突。请在平面图调整后重新请求模型方案。');return;
   }
-  setForm();tab=issues(s).length?'plan':'effect';stopCompare();render();
-  if($('mobileToggle').getAttribute('aria-expanded')==='true')$('mobileToggle').click();
-  document.querySelector('.workspace').scrollIntoView({block:'start'});
-  notify(issues(s).length?'有点位冲突，请在平面图调整':'已生成效果图、平面图、物料清单和报价');
+  const pendingForm=fingerprint(), prior=JSON.stringify(projectRecord(project));
+  const labels=conceptInputs(candidate);
+  cloudBusy=true;
+  const button=$('generate'),originalLabel=button.innerHTML;
+  button.disabled=true;button.textContent='比赛模型生成中…';
+  try{
+    const result=await fetch('/api/inspire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(labels)});
+    const response=await result.json();
+    if(!result.ok)throw new Error(response.error||'比赛模型请求失败。');
+    if(response.source!=='cloud'||response.model!=='qwen3.8-flash'||typeof response.idea!=='string'||!response.idea.trim())
+      throw new Error('比赛模型未返回合规布置说明。');
+    if(s!==project||fingerprint()!==pendingForm||JSON.stringify(projectRecord(project))!==prior){
+      notify('生成期间需求或项目已变化，请核对后重新生成。');return;
+    }
+    candidate.idea=response.idea;candidate.ideaContext=JSON.stringify(labels);
+    commit();notify('比赛模型说明已生成，效果图、平面图、物料清单和报价已同步。');
+  }catch(error){notify((error.message||'比赛模型请求失败。')+' 保留上次方案和当前草稿，可重试。');}
+  finally{cloudBusy=false;button.disabled=false;button.innerHTML=originalLabel;}
 };
 function loadImage(url){
   return new Promise((resolve,reject)=>{
@@ -449,20 +489,14 @@ function priceTable(){
   }
 }
 function summary(){
+  const currentModel=modelCurrent(s);
   const items=[['最终确认',Layout.confirmed(s)],['原话备查',s.note||'无额外要求'],...proposal(s)];
-  $('summary').innerHTML='<div class="cap"><h2>布置方案</h2><span class="mini">本地规则生成</span></div>'+
-    items.map(([title,value])=>'<div class="item"><b>'+title+'</b><p>'+esc(value)+'</p></div>').join('')+
-    '<div class="cloud"><h3>可选云端创意</h3><p class="mini">'+(config.cloud?'仅发送下方固定虚构命题，可能消耗额度。建议仅供参考，不计入报价或导出方案。':'当前为本地模式。创意建议只处理预设命题，不传客户输入。')+'</p><p>'+esc(config.briefs?.[s.key]||'')+'</p><button class="primary" id="inspire" '+(!config.cloud||cloudBusy?'disabled':'')+'>'+(cloudBusy?'正在请求…':config.cloud?'获取云端建议':'云端未开启')+'</button><p id="cloudResult">'+esc(s.idea)+'</p></div>';
-  $('inspire').onclick=async()=>{
-    const project=s;cloudBusy=true;summary();
-    try{
-      const result=await fetch('/api/inspire',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scene:project.key})});
-      const response=await result.json();
-      project.idea=result.ok?'AI 生成 · 云端 '+response.model+'　'+response.idea:response.error;
-    }catch{project.idea='请求失败，未获得云端建议。';}
-    finally{cloudBusy=false;if(tab==='summary')summary();}
-  };
+  $('summary').innerHTML='<div class="cap"><h2>布置方案</h2><span class="mini">'+(currentModel?'比赛模型说明 · 精确排布':'固定样例或几何草稿')+'</span></div>'+
+    '<div class="item"><b>模型布置说明 · Qwen3.8-Flash</b><p>'+esc(currentModel?s.idea:'尚未生成与当前布局匹配的模型说明。请回到场地与需求，点击模型生成布置方案。')+'</p></div>'+
+    (s.idea&&!currentModel?'<p class="mini">上次模型说明已保留，仅供回看：'+esc(s.idea)+'</p>':'')+
+    items.map(([title,value])=>'<div class="item"><b>'+title+'</b><p>'+esc(value)+'</p></div>').join('');
 }
+
 function pick(accept,callback){
   const input=$('file');input.value='';input.accept=accept;
   input.onchange=async()=>{
@@ -538,6 +572,7 @@ $('cameraOpen').onclick=()=>asset('photo',true);
 function canExport(kind) {
   if(unsaved())return '需求有改动，请先生成布置方案。';
   if(kind==='project')return '';
+  if(['report','zip'].includes(kind)&&!modelCurrent(s))return '当前是固定样例或几何草稿，请先请求比赛模型生成布置方案。';
   if(issues(s).length)return '请先在平面点位图中解决标出的冲突。';
   if(s.plan&&!s.planReviewed)return '请先在平面点位中确认已核对上传底图和障碍。';
   if(Layout.unsupported(s.note).length)return '当前模板不支持此需求。';
@@ -627,6 +662,10 @@ function parseProject(raw){
   requireOk(Array.isArray(p.camera)&&p.camera.length===6&&cameraLimits.every(([lo,hi],i)=>integer(p.camera[i],lo,hi))&&p.camera[3]>=p.camera[2]);
   requireOk(Array.isArray(p.planBox)&&p.planBox.length===4&&p.planBox.every((n,i)=>integer(n,i<2?0:10,100))&&p.planBox[0]+p.planBox[2]<=100&&p.planBox[1]+p.planBox[3]<=100);
   project.camera=p.camera;project.planBox=p.planBox;
+  // Imported files may carry an earlier narration, but only a fresh validated
+  // server model response can authorize a newly issued intelligent report.
+  if(typeof p.idea==='string'&&p.idea.length<=240)project.idea=p.idea;
+  project.ideaContext='';
   return project;
 }
 async function restoreProject(project,currentRequest=()=>true,fromDisk=true){

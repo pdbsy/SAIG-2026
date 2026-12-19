@@ -217,6 +217,7 @@ td input{margin-left:auto;width:98px}
   html[data-saig-tone] .total {font-size:14px; line-height:20px; font-variant-numeric:tabular-nums}
   html[data-saig-tone] .total strong {color:var(--fg); margin-left:8px}
   html[data-saig-tone] .total small {font-size:14px; margin-top:4px}
+  html[data-saig-tone] #modelOutput {margin:0 0 14px; padding:10px 14px; border-inline-start:3px solid var(--af-primary); background:var(--af-surface-subtle); color:var(--af-text); font-size:16px; line-height:24px; overflow-wrap:anywhere}
   html[data-saig-tone] #warning, html[data-saig-tone] #review {border:0; border-left:3px solid var(--af-primary); border-radius:0; background:var(--faint); padding:12px 16px; margin:0 0 16px; color:var(--fg); overflow-wrap:anywhere}
   html[data-saig-tone] nav {padding:0; border-bottom:0; gap:24px; background:var(--rule)}
   html[data-saig-tone] nav button {min-height:48px; padding:8px 4px 12px; border-radius:3px}
