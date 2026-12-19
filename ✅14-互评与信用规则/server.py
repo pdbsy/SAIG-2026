@@ -12,7 +12,15 @@ import random
 import secrets
 import threading
 from urllib.error import URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+urlopen = build_opener(ProxyHandler({}), NoRedirect()).open
 
 ROOT = Path(__file__).resolve().parent
 VERSION = "v1.1"
@@ -322,7 +330,7 @@ def explain_cloud(question_id):
         with urlopen(req, timeout=20) as response:
             data = json.loads(response.read(128_000))
         answer = data["choices"][0]["message"]["content"]
-        if not isinstance(answer, str) or not answer.strip():
+        if not isinstance(answer, str) or not answer.strip() or os.environ["SAIG_API_KEY"] in answer:
             raise ValueError("empty")
     except (OSError, URLError, ValueError, KeyError, IndexError, TypeError):
         raise DemoError("云端说明暂不可用，请阅读本地规则") from None

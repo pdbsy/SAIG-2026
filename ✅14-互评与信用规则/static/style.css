@@ -586,7 +586,7 @@ footer .icon { width:14px }
     html[data-saig-tone] .actions>* { padding-inline:4px }
     html[data-saig-tone] .eyebrow { gap:3px }
     html[data-saig-tone] .eyebrow span { margin-left:2px; padding-left:5px }
-    html[data-saig-tone] #metrics { grid-template-columns:repeat(6,1fr); row-gap:6px }
+    html[data-saig-tone] #metrics { grid-template-columns:repeat(6,1fr); row-gap:4px; padding-block:3px; margin-bottom:6px }
     html[data-saig-tone] .metric { grid-column:span 2; min-height:44px }
     html[data-saig-tone] .metric:nth-child(3) { border:0 }
     html[data-saig-tone] .metric:nth-child(n+4) { grid-column:span 3; flex-direction:row; gap:8px }
@@ -596,7 +596,8 @@ footer .icon { width:14px }
     html[data-saig-tone] .person { gap:0 4px }
     html[data-saig-tone] .participants { margin:4px 0 8px }
     html[data-saig-tone] .detail-card { padding-top:12px }
-    html[data-saig-tone] .intro { margin:10px 0 }
+    html[data-saig-tone] .intro { margin:6px 0; gap:6px }
+    html[data-saig-tone] .actions { gap:6px }
     html[data-saig-tone] .score-values .missing { font-size:20px }
     html[data-saig-tone] .rating-form .visibility { text-wrap:balance }
     html[data-saig-tone] .rating { margin-top:3px }
