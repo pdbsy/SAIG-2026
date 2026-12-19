@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>印迹 · 一页使用说明</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eaf0ee;font:15px/1.65 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:#193634}
+main{max-width:800px;background:#fff;margin:20px auto;padding:44px 54px}
+header,footer{display:flex;align-items:center;justify-content:space-between;color:#146358;gap:12px;font-size:13px}
+b,strong{font-weight:650}
+h1{font-size:31px;line-height:1.35;letter-spacing:-.04em;margin:18px 0 8px}
+h2{margin:19px 0 5px;font-size:18px;line-height:1.4}
+p{margin:0 0 6px}
+.intro{color:#506761}
+section{background:#edf6f1;padding:14px 18px;margin:18px 0;border-radius:10px}
+section p:last-child{margin:0}
+table{width:100%;border-collapse:collapse;text-align:left;margin:13px 0;font-size:14px}
+th,td{border:1px solid #d7e5de;padding:8px 12px}
+th{background:#f2f6f5}
+th:first-child{width:23%}
+td:first-child{color:#146358;font-weight:600}
+footer{margin-top:20px;border-top:1px solid #d7e5de;padding-top:12px}
+button{cursor:pointer;font:inherit;color:inherit;background:white;border:1px solid #cbded7;border-radius:7px;padding:6px 12px}
+code{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:620px){main{margin:0;padding:22px 17px}h1{font-size:24px}td,th{padding:6px}}
+@page{size:A4;margin:14mm}
+@media print{main{max-width:none;margin:0;padding:0}body{background:#fff;font-size:14px}button{display:none}*{print-color-adjust:exact}}
+</style>
+<script src="./static/appearance.js"></script><link rel="stylesheet" href="./static/appearance.css">
+</head>
+<body><main><div class="saig-guide-switch" data-journal-guide="g25-0"><saig-appearance data-saig-switch></saig-appearance></div>
+<header><strong>印迹　/　SAIG #25</strong><button onclick="window.print()">打印此页</button></header>
+<h1>AIGC 作品标识和版权自查工具</h1>
+<p class="intro">先核对画面与文件里的两种标识，再登记作品所用素材。导出补标副本和来源表，原件留存备查。</p>
+<section>
+<p><b>首次打开</b>　在本题目录运行 <code>python3 -B server.py --port 8725</code>，访问 <code>http://127.0.0.1:8725/</code>。默认无需密钥。也可导入有权处理的自有图片。</p>
+<p><b>输入范围</b>　选静态 PNG，解码组件可用时也支持 JPEG。可多选，每张不超过 16 MB、1600 万像素。导入图片在本机处理。</p>
+</section>
+<h2>1　导入作品，看清画面上的字</h2>
+<p>点「载入 3 张演示样例」或「导入图片」。在清单选中作品，点「放大」查看原图。点击 ＋ 放大，滚动或触摸平移。手机上用「清单」返回。</p>
+<table>
+<thead><tr><th>判定</th><th>如何核对</th></tr></thead>
+<tbody>
+<tr><td>显式标识</td><td>看画面上的文字和方框。展开「识别证据与文件字段」核对原文。</td></tr>
+<tr><td>隐式标识</td><td>读 PNG、JPEG 声明。PNG 的 C2PA 需要本机 ExifTool，仅读取声明，未验证签名。</td></tr>
+<tr><td>未检出 / 待复核</td><td>前者表示规则没有找到匹配，后者需查证。画面含问号、小字、否定、图标或低对比文字时，放大后选择人工复核意见。</td></tr>
+</tbody></table>
+<h2>2　为有权处理的自有作品补写隐式声明</h2>
+<p>示例选「晨窗」→「补写隐式标识」→ 勾选自制测试声明 →「补标并回读」。核对新增字段、作品编号和文件指纹，下载副本。可再次回读，或重新导入下载文件。已有或不明确的隐式声明会锁定补写。禁止移除他人标识。</p>
+<h2>3　逐项登记，导出留存</h2>
+<p>进入「素材来源」，填写来源、作者、授权依据和复核备注。多份素材可逐条添加。点「保存来源登记」后「导出来源 CSV」。每份素材一行，含原件判定、人工复核及副本状态。刷新或重置前请下载副本并导出登记表。</p>
+<section>
+<p><b>判读边界</b>　自动结果只反映当前识别范围。公开演示样例仅用于讲解判读，画面和隐式声明均为构造示意。版权归属、许可范围和发布条件需凭原始材料核实。补写字段为演示约定。</p>
+<p><b>云端辅助</b>　公开演示使用本机模拟。可调用的固定云端画面没有随此版本提供，演示样例、导入图片和来源信息不发送至云端。</p>
+</section>
+<footer><span>印迹 · 作品发布前自查</span><span>使用说明　1 / 1</span></footer>
+</main></body></html>

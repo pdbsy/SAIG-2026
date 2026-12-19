@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light"><link rel="icon" href="data:,">
+  <title>印迹 · AIGC 作品标识和版权自查工具</title>
+  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+    <symbol id="icon-up" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="icon-down" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="icon-book" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/></symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 4v3"/></symbol>
+    <symbol id="icon-zoom" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></symbol>
+    <symbol id="icon-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="icon-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="icon-eye" viewBox="0 0 24 24"><path d="M2 12Q12-4 22 12 12 28 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="icon-file" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h4"/></symbol>
+    <symbol id="icon-image" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="4"/><path d="m3 17 5-5 4 4 5-6 5 6"/><circle cx="8" cy="8" r="1"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  </defs></svg>
+  <header><div class="wrap brandbar">
+    <div class="brand"><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#0a564e"/><g stroke="white" stroke-width="2.6" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M9 16V9h7m8 0h7v7M9 24v7h7m8 0h7v-7"/><path stroke="#a6f4bb" d="m14 20 4 4 8-9"/></g></svg>
+      印迹<span class="brand-desc">AIGC 作品标识和版权自查工具</span>
+    </div>
+    <div class="nav"><span><svg><use href="#icon-lock"/></svg><b id="mode-label">本机检查</b></span><a href="/guide" target="_blank" rel="noopener"><svg><use href="#icon-book"/></svg>使用说明</a><saig-appearance data-saig-switch></saig-appearance></div>
+  </div></header>
+  <main class="wrap">
+    <input id="upload" type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" multiple hidden>
+    <section id="welcome">
+      <div class="hero">
+        <div class="intro">
+          <h1>作品标识自查</h1>
+          <p>核对画面中的 AI 标识和文件里的生成声明，登记每件作品的素材来源。</p>
+          <div id="drop-zone">
+            <button id="start-upload" class="primary" disabled aria-describedby="format-tip"><svg aria-hidden="true"><use href="#icon-up"/></svg>导入图片</button>
+            <span id="drop-tip">或将图片拖到这里</span>
+            <p id="format-tip" class="help" role="status">正在准备本机识别引擎…</p>
+          </div>
+          <button id="retry-init" type="button" hidden>重新连接本机识别服务</button>
+          <div class="row sample-action" hidden><span class="help">没有现成图片？</span><button id="sample-load" class="plain" disabled>载入 3 张演示样例<svg aria-hidden="true"><use href="#icon-right"/></svg></button></div>
+        </div>
+        <figure class="example" hidden>
+          <div class="row plate-heading"><span>画面标识示例</span><span class="help" id="example-source">程序绘制演示图</span></div>
+          <div class="artwork"><img id="example-image" alt="晨窗演示图，右下角有 AI GENERATED"></div>
+          <figcaption class="row"><span id="example-caption">右下角 · AI GENERATED</span>
+            <button id="trial-load" class="plain" hidden disabled>试用《江上轮渡》<svg aria-hidden="true"><use href="#icon-right"/></svg></button>
+          </figcaption>
+        </figure>
+      </div>
+      <div class="explainer">
+        <article><span aria-hidden="true">01</span><div><h2>画面标识</h2><p>放大原图，核对框选的文字。</p></div></article>
+        <article><span aria-hidden="true">02</span><div><h2>文件声明</h2><p>为自有作品补标，回读新副本。</p></div></article>
+        <article><span aria-hidden="true">03</span><div><h2>素材来源</h2><p>记录作者和授权，导出来源表。</p></div></article>
+      </div>
+    </section>
+    <section id="workspace" hidden>
+      <div class="toolbar">
+        <div><h1 tabindex="-1" id="work-title">作品检查</h1><div id="engine" class="help"></div></div>
+        <div class="actions">
+          <button id="reset" class="plain">重置</button>
+          <button id="upload-btn"><svg><use href="#icon-up"/></svg>导入图片</button>
+          <button id="csv" class="primary" disabled><svg><use href="#icon-down"/></svg>导出来源 CSV</button>
+        </div>
+      </div>
+      <section class="stats" aria-label="原件自动判定">
+        <div><span>本批原件</span><strong id="stat-total">0</strong><small id="stat-progress"></small></div>
+        <div><span>有显式标识</span><strong id="stat-exp">0</strong></div>
+        <div><span>有隐式标识</span><strong id="stat-imp">0</strong></div>
+        <div><span>待人工复核</span><strong id="stat-risk">0</strong></div>
+      </section>
+      <div id="progress" hidden><div></div></div>
+      <div class="workbench">
+        <section class="panel list-panel">
+          <div class="row list-header"><h2>检查清单</h2><select id="filter" aria-label="筛选作品">
+            <option value="all">全部作品</option><option value="review">待人工复核</option>
+            <option value="missing">隐式未检出</option><option value="risk">有提醒</option>
+            <option value="complete">双标齐全</option><option value="patched">已有副本</option>
+          </select></div>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="作品检测清单">
+            <table><thead><tr><th>作品</th><th>显式</th><th>隐式</th><th>来源</th></tr></thead><tbody id="rows"></tbody></table>
+          </div>
+          <div id="empty-list" hidden>
+            <p>没有符合条件的作品</p><button class="plain" id="clear-filter">查看全部作品</button>
+          </div>
+          <div id="truth-summary" class="help"></div>
+        </section>
+        <section id="inspector" class="panel detail-panel">
+          <div class="row detail-head">
+            <button id="back" class="plain"><svg><use href="#icon-left"/></svg>清单</button>
+            <div class="name"><h2 id="detail-name" tabindex="-1"></h2><p id="detail-kind" class="help"></p></div>
+            <div class="actions controls"><button id="zoom" aria-label="放大"><svg aria-hidden="true"><use href="#icon-zoom"/></svg><span>放大</span></button><button id="previous" aria-label="上一张"><svg><use href="#icon-left"/></svg></button><span id="position"></span><button id="next" aria-label="下一张"><svg><use href="#icon-right"/></svg></button></div>
+          </div>
+          <nav class="tabs" aria-label="作品操作"><button data-tab="inspect" aria-pressed="true">检测与复核</button><button data-tab="mark">补写隐式标识</button><button data-tab="register">素材来源</button></nav>
+          <div id="inspect-panel" class="tab">
+            <div class="stage">
+              <button class="image" id="preview" aria-label="放大查看原图"><img id="preview-image" alt="选中作品原图"><span id="boxes"></span></button>
+            </div>
+            <div class="finding" role="status">
+              <div><h3 id="finding-title">正在检查</h3><p class="help" id="finding-note"></p></div>
+              <button id="finding-action" hidden></button>
+            </div>
+            <div class="pair">
+              <article><h3>显式标识</h3><p id="exp-basis"></p><div id="exp-result"></div></article>
+              <article><h3>隐式标识</h3><p id="imp-basis"></p><div id="imp-result"></div></article>
+              <article><h3>素材来源</h3><p id="source-basis"></p><div id="source-result"></div></article>
+            </div>
+            <details id="optional">
+              <summary id="cloud-title">可选云端读标 · 默认本机模拟</summary>
+              <p id="cloud-message" class="help"></p>
+              <div class="actions"><select id="cloud-mode" aria-label="读标模式"><option value="simulation">模拟 · 本机</option><option value="live" disabled>真实云端 · 消耗额度</option></select><button id="cloud" disabled>运行云端模拟</button></div>
+              <p id="cloud-result" class="help" role="status"></p>
+            </details>
+            <div class="row review"><label for="review-status">人工复核显式标识</label><select id="review-status"><option value="">未复核</option><option value="yes">确认有标识</option><option value="no">确认未见标识</option><option value="review">仍不确定</option></select></div>
+            <p class="help" id="review-help">复核意见随 CSV 单列导出，原件自动判定始终保留。</p>
+            <details id="evidence"><summary>识别证据与文件字段</summary><h4>画面文字与匹配分数</h4><pre id="ocr-lines"></pre>
+              <h4>原件元数据</h4><pre id="metadata"></pre><p id="hash" class="help hash"></p><p id="sample-truth" class="help"></p>
+            </details>
+          </div>
+          <div id="mark-panel" class="tab" hidden>
+            <div class="file-summary"><img class="mini" alt=""><div><h3>原件的隐式标识 <span id="original-status"></span></h3><p id="mark-hint"></p></div></div>
+            <div id="write-form">
+              <h3>在新副本中写入 AIGC 声明</h3>
+              <p class="help" id="declaration"></p>
+              <label class="check"><input id="confirm" type="checkbox"><span id="confirm-text"></span></label>
+              <button id="patch" class="primary" disabled>补标并回读</button>
+            </div>
+            <div id="patch-detail" hidden>
+              <div class="success"><svg><use href="#icon-check"/></svg><div><strong id="patch-result"></strong><p id="integrity"></p></div></div>
+              <h4>副本新增字段</h4><pre id="new-fields"></pre>
+              <div class="actions"><button id="download" class="primary"><svg><use href="#icon-down"/></svg><span>下载补标 PNG</span></button><button id="reread">再次回读副本</button></div>
+              <p id="reread-result" class="help"></p>
+            </div>
+            <details><summary>原件字段与文件指纹</summary><pre id="before-fields"></pre><pre id="fingerprints"></pre></details>
+            <button id="to-source" class="plain">登记素材来源<svg><use href="#icon-right"/></svg></button>
+          </div>
+          <div id="register-panel" class="tab" hidden>
+            <div class="row"><h3>逐件登记</h3><div class="help" id="source-state"></div></div>
+            <div id="fields"></div>
+            <button id="add-source" class="plain">＋ 添加另一份素材</button>
+            <label>复核备注<input id="note" maxlength="400" placeholder="例如许可范围、署名要求或复核依据"></label>
+            <div class="actions"><button id="save-source" class="primary">保存来源登记</button><button id="source-csv">导出来源 CSV</button></div>
+            <div class="risk"><h3>核对提醒</h3><ul id="risk-list"></ul></div>
+            <p class="help">修改会暂存在本页，刷新或重置前请导出 CSV。授权及版权归属需结合原始凭证核实。</p>
+          </div>
+        </section>
+      </div>
+    </section>
+    <footer>未检出只表示当前识别范围内没有发现标识。作品的创作方式、版权归属和发布条件需另行核实。</footer>
+  </main>
+  <div id="notification" role="status" hidden></div>
+  <dialog id="viewer" aria-labelledby="view-title"><div class="row"><strong id="view-title"></strong><div class="actions"><button id="scale-down" aria-label="缩小">−</button><button id="fit">适应</button><button id="scale-up" aria-label="放大">＋</button><button id="close">关闭</button></div></div><div id="view-area" tabindex="0" role="region" aria-label="原图，可用方向键滚动"><img id="view-image" alt="原图放大查看"></div></dialog>
+  <dialog id="clear" aria-labelledby="clear-title"><h2 id="clear-title">清空本批作品？</h2><p>图片、补标副本与来源记录都在本页暂存。请先下载需要的文件。</p><div class="actions"><button id="cancel-clear">取消</button><button id="do-clear" class="primary">清空并重置</button></div></dialog>
+</body>
+</html>

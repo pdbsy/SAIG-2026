@@ -1,0 +1,35 @@
+[
+  {
+    "id": "21",
+    "title": "晨窗",
+    "visible_text": "AI GENERATED",
+    "expected_explicit": "yes",
+    "expected_implicit": "no",
+    "source": "本项目新绘制公开演示图（程序绘图）",
+    "author": "SAIG #25 公开演示",
+    "license": "本项目自制，可用于演示",
+    "synthetic_fixture": true
+  },
+  {
+    "id": "22",
+    "title": "风帆",
+    "visible_text": "ORIGINAL ARTWORK",
+    "expected_explicit": "no",
+    "expected_implicit": "yes",
+    "source": "本项目新绘制公开演示图（程序绘图）",
+    "author": "SAIG #25 公开演示",
+    "license": "本项目自制，可用于演示",
+    "synthetic_fixture": true
+  },
+  {
+    "id": "23",
+    "title": "灯语",
+    "visible_text": "AI?",
+    "expected_explicit": "review",
+    "expected_implicit": "review",
+    "source": "本项目新绘制公开演示图（程序绘图）",
+    "author": "SAIG #25 公开演示",
+    "license": "本项目自制，可用于演示",
+    "synthetic_fixture": true
+  }
+]
