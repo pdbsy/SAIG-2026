@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>豚豚互助 · 校园派单台</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/map.js" defer></script>
+  <script src="/app.js" defer></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+  <header>
+    <div class="bar">
+      <a class="brand" href="/" aria-label="豚豚互助首页"><canvas id="dolphin" width="128" height="128"></canvas>豚豚互助</a>
+      <nav aria-label="主导航">
+        <button data-view="dispatch" class="nav active" aria-pressed="true">派单台</button>
+        <button data-view="history" class="nav" aria-pressed="false">本场记录 <span id="count">0</span></button>
+        <button data-view="replay" class="nav" aria-pressed="false">10 单回放</button>
+        <button data-view="pool" class="nav" aria-pressed="false">候选池</button>
+      </nav>
+      <a class="guide" href="/guide" target="_blank" rel="noopener">使用说明 ↗</a>
+    <saig-appearance data-saig-switch></saig-appearance></div>
+  </header>
+  <main>
+    <div id="alert" role="alert" class="alert hidden"></div>
+    <section id="dispatch-view" class="view">
+      <div class="title"><h1>校园派单台</h1><div class="demo">虚构校园 · 模拟应答</div></div>
+      <div class="workspace">
+        <section class="panel compose">
+          <div class="heading"><h2 id="compose-title">发布求助</h2><button class="text" id="reset">重置</button></div>
+          <fieldset id="draft" disabled>
+            <label class="sr" for="text">求助内容</label>
+            <p class="time-scope" id="time-scope">仅限虚拟当天 · 可演示任意时段，与现实钟点无关。</p>
+            <textarea id="text" aria-describedby="time-scope parse-feedback" maxlength="500" rows="3" placeholder="输入虚构求助，如下午三点前帮我到食堂取餐，约二十分钟"></textarea>
+            <div class="samples" role="group" aria-label="载入虚构样例"><span>样例</span><button id="sample">取书</button><button id="move">搬桌子</button><button id="incomplete">缺条件</button><button id="empty">无人空闲</button></div>
+            <div class="mode"><select id="mode" aria-label="解析模式"><option value="local">本地规则解析</option><option value="cloud">云端解析</option></select><button id="parse" class="outline">提取求助条件</button></div>
+            <label id="cloud-confirm-wrap" class="check hidden"><input type="checkbox" id="cloud-confirm"> 仅含虚构求助，同意发送文本至比赛云端</label>
+            <div id="parse-feedback" class="feedback" role="status"></div>
+            <a id="to-preview" class="rank-jump hidden" href="#board-title">查看首轮名单 ↓</a>
+            <form id="request-form">
+              <div class="fields">
+                <label>求助类别<select id="category" required></select></label>
+                <label>校园地点<select id="zone" required></select></label>
+                <label>开始时间<input id="start" type="time" required></label>
+                <label>结束时间<input id="end" type="time" required></label>
+                <label>距离上限 · 米<input id="radius" min="0" max="100000" step="1" type="number" placeholder="不限"></label>
+                <label>预算上限 · 积分<input id="budget" min="0" max="100000" step="0.01" type="number" inputmode="decimal" placeholder="不限"></label>
+                <label>最晚完成<input id="deadline" type="time"></label>
+                <label>接单意愿<select id="priority"><option value="any">一般或高意愿</option><option value="high">只找高意愿</option></select></label>
+              </div>
+              <p class="footnote">仅限虚拟积分。输入“元”时按相同数字计积分。</p>
+            </form>
+          </fieldset>
+          <div id="locked-note" class="hidden"></div>
+        </section>
+        <section class="panel board" id="board">
+          <div class="heading"><h2 id="board-title" tabindex="-1">匹配预览</h2><span id="status" class="pill">尚未邀请</span></div>
+          <div id="before">
+            <div id="preview" aria-live="polite"></div>
+            <div class="confirm-row">
+              <span>每轮最多 3 人，接单即止</span>
+              <button class="primary full" id="publish" form="request-form" type="submit" disabled>确认并派单 <span>→</span></button>
+            </div>
+            <div id="map-slot">
+              <canvas id="campus" width="1360" height="550" role="img" aria-label="虚构校园的八处地点示意图，深色标签标记当前任务地点"></canvas>
+            </div>
+          </div>
+          <div id="after" class="hidden">
+            <div id="summary" aria-live="polite"></div>
+            <div id="active-actions" class="actions">
+              <button id="simulate" class="primary">模拟剩余应答</button>
+              <button id="reject-all" class="outline">全部拒绝</button>
+              <button id="timeout-all" class="outline">全部超时</button>
+            </div>
+            <div id="rounds"></div>
+            <div class="next"><button id="next" class="primary hidden">发布下一单 →</button><button id="review" class="text">查看本场记录 ↗</button></div>
+          </div>
+        </section>
+      </div>
+      <section id="ranking-panel" class="panel hidden">
+        <div class="heading"><h2 id="ranking-title" tabindex="-1">匹配排序</h2><span id="rank-count"></span></div>
+        <div class="rank-links"><details class="formula"><summary>如何计算匹配分？</summary>
+          <p>先筛选空闲覆盖全程、愿意接此类任务、符合距离与预算的人。按四项总分排序，同分先选距离近的，再按编号。</p>
+          <p>距离最高 30 分，每米减 0.03 分，最低 0 分。时间最高 25 分，按结束后可空闲分钟数除以 30 计比例，30 分钟封顶。高意愿 30 分，一般 15 分。信用分乘 0.15，暂无记录计 7.5 分。</p>
+        </details>
+          <a class="rank-jump" id="back-to-board" href="#publish">回到派单确认 ↑</a>
+        </div>
+        <div id="ranking"></div>
+        <details><summary id="exclude-title">查看未入选原因</summary><div id="excluded"></div></details>
+      </section>
+    </section>
+    <section class="view hidden" id="history-view">
+      <div class="title"><h1>本场记录</h1><button class="outline" id="clear">清空已结束记录</button></div>
+      <div class="panel"><p class="lead">每次确认派单都会记下轮次与应答。记录仅保留在当前页面，刷新后清空。</p><div id="history"></div></div>
+    </section>
+    <section class="view hidden" id="replay-view">
+      <div class="title"><h1>10 单回放</h1><button id="run-replay" class="primary">运行 10 单回放</button></div>
+      <div class="panel"><p class="lead">固定虚构求助 · 重新解析和排序。模拟应答依据各自的步行上限、空闲余量与意愿计算。</p>
+        <div id="replay-empty">点击运行，查看每轮名单和接单情况。</div>
+        <div id="replay-content" class="hidden"><div id="replay-metrics"></div><div id="replay-list"></div></div>
+      </div>
+    </section>
+    <section class="view hidden" id="pool-view">
+      <div class="title"><h1>20 位虚构豚豚</h1><span class="demo">固定模拟资料</span></div>
+      <p class="lead">个人步行上限和预留时间用于模拟本人应答。派单时只按求助范围、空闲、意愿和信用筛选排序。</p>
+      <div id="pool"></div>
+    </section>
+  </main>
+  <footer>武汉市青年卡 · 豚豚　 /　SAIG 15　 ·　仅使用虚构样本</footer>
+</body>
+</html>
