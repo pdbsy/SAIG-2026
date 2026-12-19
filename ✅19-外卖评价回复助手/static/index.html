@@ -28,19 +28,20 @@
   <div class="bar shell">
     <a class="logo" href="/" aria-label="回声首页"><span><svg><use href="#bubble"/></svg></span>回声</a>
     <nav aria-label="主要页面"><button id="nav-work" class="on">评价工作台</button><button id="nav-stats">质量报告</button></nav>
-    <div class="account"><span class="env" id="mode">本地模拟</span><span class="avatar" id="role">店主</span><saig-appearance data-saig-switch></saig-appearance></div>
+    <div class="account"><span class="env" id="mode"></span><span class="avatar" id="role"></span><saig-appearance data-saig-switch></saig-appearance></div>
   </div>
 </header>
 <main class="shell" id="main">
   <div class="toolbar">
-    <div class="switch" id="switch" role="group" aria-label="评价来源">
+    <div class="switch" id="switch" role="group" aria-label="评价来源" hidden>
       <button data-scope="demo" class="on">内置样例</button><button data-scope="local">匿名演练</button>
     </div>
     <span id="scope-note"></span>
     <div class="tools">
-      <a class="plain" id="preview" href="/viewer" target="_blank" rel="noopener noreferrer"><svg><use href="#eye"/></svg>访客预览</a>
-      <button id="reset" class="plain">重置本区</button>
-      <button id="add-open" class="btn"><svg><use href="#up"/></svg>导入匿名文本</button>
+      <button id="refresh" class="plain" hidden>刷新队列</button>
+      <a class="plain" id="preview" href="/viewer" target="_blank" rel="noopener noreferrer" hidden><svg><use href="#eye"/></svg>访客预览</a>
+      <button id="reset" class="plain" hidden>重置本区</button>
+      <button id="add-open" class="btn" hidden><svg><use href="#up"/></svg>导入匿名文本</button>
     </div>
   </div>
   <div id="message" role="status" aria-live="polite" hidden></div>
@@ -73,7 +74,7 @@
         </g>
       </svg>
     </div>
-    <div class="notes"><span>网页内差评提醒</span><span>店主逐条确认</span><span>仅生成模拟回执</span></div>
+    <div class="notes" id="steps"><span>网页内差评提醒</span><span>店主逐条确认</span><span>仅生成模拟回执</span></div>
   </section>
   <section id="work" hidden>
     <h1 class="sr">评价工作台</h1>
@@ -81,7 +82,17 @@
     <div class="workspace">
       <aside class="panel inbox" aria-labelledby="inbox-title">
         <div class="inbox-head"><h2 id="inbox-title" tabindex="-1">评价收件箱</h2><span id="list-count" aria-live="polite"></span></div>
-        <div class="search"><svg><use href="#search-icon"/></svg><input type="search" id="search" placeholder="搜索评价、事由或编号" aria-label="搜索评价、事由或编号"></div>
+        <div class="search"><svg><use href="#search-icon"/></svg><input type="search" id="search" autocomplete="off" maxlength="100" placeholder="评价、事由、编号或草稿" aria-label="搜索评价、事由、编号或草稿"></div>
+        <div class="queue-tools">
+          <select id="queue" aria-label="按复核状态筛选">
+            <option value="all">所有状态</option>
+            <option value="risk">风险待核实</option>
+            <option value="fail">需改进</option>
+            <option value="pending">待确认</option>
+            <option value="confirmed">已确认未处理</option>
+          </select>
+          <button class="plain" data-clear>清除筛选</button>
+        </div>
         <div id="filters" class="filters" role="group" aria-label="按评价分类筛选"></div>
         <div id="review-list" role="group" aria-label="评价列表"></div>
       </aside>
@@ -92,17 +103,17 @@
     </div>
   </section>
   <section id="stats" hidden></section>
-  <footer><span>回声 · 外卖评价回复助手</span><span>仅供本地演练，模拟回执不会触达顾客</span></footer>
+  <footer><span>回声 · 外卖评价回复助手</span><span id="footer-copy"></span></footer>
 </main>
 <dialog id="importer" aria-labelledby="import-title">
-  <form id="add-form">
+  <form id="add-form" autocomplete="off">
     <div class="line"><h2 id="import-title">批量导入匿名文本</h2><button class="close" type="button" data-close aria-label="关闭">×</button></div>
-    <p>每行一条，单条 2–600 字，每批最多 100 条。仅在本机处理，与 50 条内置样例分开统计。</p>
+    <p>每行一条，单条 2–600 字，每批最多 100 条。同批和未处理队列按脱敏正文去重。不同订单若同文，请在前一条处理完后再导入。<span id="import-note">仅在本机处理，与内置样例分开统计。</span></p>
     <div class="line">
       <button type="button" class="btn" id="practice">填入 3 条练习文本</button>
       <label class="plain file">选择 UTF-8 文本<input type="file" id="file" accept=".txt,text/plain"></label>
     </div>
-    <textarea id="new-text" rows="6" maxlength="65000" required placeholder="粘贴匿名评价，每行一条" aria-label="模拟评价" aria-describedby="line-count import-error"></textarea>
+    <textarea id="new-text" rows="6" maxlength="65000" required spellcheck="false" placeholder="粘贴匿名评价，每行一条" aria-label="匿名评价" aria-describedby="line-count import-error"></textarea>
     <small id="line-count"></small>
     <label class="check"><input type="checkbox" id="sim-check" required>已移除姓名、联系方式、地址等个人信息</label>
     <p id="import-error" role="alert" hidden></p>

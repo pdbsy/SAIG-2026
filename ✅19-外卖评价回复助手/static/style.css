@@ -594,3 +594,40 @@ dialog .end { justify-content:flex-end }
     html[data-saig-tone] #check-copy { overflow:visible }
   }
 }
+
+@media screen {
+  html[data-saig-tone] .queue-tools {
+    margin:8px var(--inset) 0; display:flex; align-items:center; justify-content:space-between;
+    gap:8px; flex-wrap:wrap;
+  }
+  html[data-saig-tone] .queue-tools select { max-width:100%; min-width:0; padding-inline:8px }
+  html[data-saig-tone] .next { margin:12px 0 0 auto; color:var(--af-text) }
+  html[data-saig-tone] :is(.risk-note,#conflict) {
+    padding:12px; background:var(--af-surface-subtle); color:var(--af-text); margin:8px 0;
+    border-left:3px solid var(--af-text); overflow-wrap:anywhere; font-size:14px; line-height:20px;
+  }
+  html[data-saig-tone] :is(.risk-note,#conflict) p { margin:6px 0 }
+  html[data-saig-tone] #conflict .btn { white-space:normal; margin:4px 0 }
+  html[data-saig-tone] .status-info .btn { margin-left:auto }
+  html[data-saig-tone] :is(#scope-note,.source,.jump .copy) { overflow-wrap:anywhere; min-width:0 }
+  html[data-saig-tone] .review-top { flex-wrap:wrap }
+  html[data-saig-tone] #review-title { white-space:nowrap }
+  html[data-saig-tone] .detail-title { flex-wrap:wrap; gap:4px }
+  @media (max-width:380px) {
+    html[data-saig-tone] .filters { flex-wrap:wrap }
+    html[data-saig-tone] .filters button { min-width:max-content }
+    html[data-saig-tone] .stat { flex-wrap:wrap }
+    html[data-saig-tone] .audit { flex-wrap:wrap }
+  }
+}
+@media print {
+  @page { margin:14mm }
+  html, body, .shell, .report-grid, .report-grid .panel { color:#111; background:#fff; width:auto; margin:0 }
+  header, .toolbar, #welcome, #work, #message, #announce, dialog, .report-head .end,
+  .report-grid .discrepancies, footer, .symbols { display:none !important }
+  .report-grid { display:block }
+  .report-grid .panel { border:0; padding:8pt 0; break-inside:avoid }
+  .report-grid .stat { display:flex; justify-content:space-between }
+  .report-grid .pill, .report-grid .muted { color:#222; background:none }
+  main:has(#stats[hidden])::before { content:"请切换到质量报告打印汇总。为保护隐私，评价与草稿不参与打印。" }
+}

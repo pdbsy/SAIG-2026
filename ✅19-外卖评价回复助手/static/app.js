@@ -3,10 +3,11 @@ const $ = id => document.getElementById(id);
 const labels = ["好评", "中评", "差评"];
 const mobile = window.matchMedia("(max-width: 700px)");
 const viewing = location.pathname === "/viewer";
+const hosted = document.documentElement.hasAttribute("data-hosted");
 const storageKey = viewing ? "echo-viewer" : "echo-owner";
-let token = sessionStorage.getItem(storageKey);
+let token = hosted ? null : sessionStorage.getItem(storageKey);
 let state, selected, noticeTimer, dirty = false, pending = false;
-let scope = "demo", page = "work", filter = "全部", lastScroll = 0;
+let scope = hosted ? "tenant" : "demo", page = "work", filter = "全部", lastScroll = 0, conflict;
 const cloudJobs = new Set();
 
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, ch =>
@@ -15,10 +16,13 @@ const icon = name => `<svg aria-hidden="true"><use href="#${name}"/></svg>`;
 const pill = label => `<span class="pill ${({"好评":"good","中评":"mid","差评":"bad"})[label]}">${label}</span>`;
 const current = () => state.rows.find(r => r.id === selected);
 const confirmed = r => r.confirmed_version === r.version;
-const negative = r => r.category === "差评" && !r.sent;
-const statusOf = r => r.sent ? "已模拟发送" : confirmed(r) ? "已确认" : r.quality === "需改进" ? "需改进" : "待审核";
+const complete = r => Boolean(r.sent || r.handled);
+const risk = r => r.risk && !r.verified;
+const negative = r => r.category === "差评" && !complete(r);
+const draftVersion = r => r.draft_version || r.version;
+const statusOf = r => r.handled ? "已登记" : r.sent ? "已模拟发送" : risk(r) ? "风险待核实" : confirmed(r) ? "已确认" : r.quality === "需改进" ? "需改进" : "待审核";
 const ref = r => ({id:r.id, version:r.version, epoch:state.epoch});
-const byArea = area => ({"X-Session":token, "X-Area":area, "Content-Type":"application/json"});
+const byArea = area => ({"Content-Type":"application/json", ...hosted ? {} : {"X-Session":token, "X-Area":area}});
 
 function notice(message, error = false) {
   clearTimeout(noticeTimer);
@@ -37,7 +41,7 @@ function ask(question, description, action="确认", review=null) {
   if (review) {
     $("check-id").textContent = review.id + " · " + review.category;
     $("check-source").textContent = review.text;
-    $("check-version").textContent = "草稿 V" + review.version;
+    $("check-version").textContent = "草稿 V" + draftVersion(review);
     $("check-reply").textContent = review.draft;
   }
   $("question").textContent = question;
@@ -59,15 +63,63 @@ function ask(question, description, action="确认", review=null) {
 const discard = () => !dirty || ask("放弃未保存的修改？", "当前草稿将恢复到上次保存的版本。", "放弃修改");
 
 async function request(path, body, area = scope) {
-  const response = await fetch("/api/" + path, {
-    method:body ? "POST" : "GET", headers:byArea(area), body:body && JSON.stringify(body)
-  });
-  const result = await response.json();
-  if (!response.ok) throw Object.assign(new Error(result.error), {status:response.status});
+  let response, result;
+  try {
+    response = await fetch("/api/" + path, {
+      method:body ? "POST" : "GET", headers:byArea(area), body:body && JSON.stringify(body),
+      signal:AbortSignal.timeout(90000)
+    });
+    result = await response.json();
+  } catch {
+    throw new Error("连接中断或响应异常，请刷新队列核对结果。");
+  }
+  if (!response.ok) throw Object.assign(new Error(result.error || "未完成操作，请刷新核对。"), {status:response.status});
   return result;
+}
+// Only the read-only demonstration capability crosses a tab boundary.
+let pair = null;
+async function pairTabs() {
+  const name = location.hash.match(/^#pair-([a-f0-9]{32})$/);
+  if (!name || hosted) return;
+  history.replaceState(null, "", location.pathname);
+  if (!("BroadcastChannel" in window)) return;
+  pair = new BroadcastChannel("review-" + name[1]);
+  if (!viewing) {
+    pair.onmessage = e => {
+      if (e.data === "ready" && state?.viewer) pair.postMessage({viewer:state.viewer});
+    };
+    return;
+  }
+  await new Promise(resolve => {
+    const timer = setTimeout(resolve, 5000);
+    pair.onmessage = e => {
+      if (typeof e.data?.viewer !== "string") return;
+      clearTimeout(timer);
+      token = e.data.viewer;
+      sessionStorage.setItem(storageKey, token);
+      resolve();
+    };
+    pair.postMessage("ready");
+  });
+  pair.onmessage = async e => {
+    if (!state || typeof e.data?.viewer !== "string") return;
+    if (e.data.viewer !== token) return;
+    try { state = await request("state"); render(); }
+    catch { notice("请从店主页面重新打开访客预览。",true); }
+  };
 }
 async function start() {
   try {
+    if (hosted) {
+      $("steps").innerHTML = "<span>导入脱敏评价</span><span>人工核实并确认</span><span>登记处理结果</span>";
+      $("practice").hidden = true;
+      $("import-note").textContent = "本商户员工共享并持久保存。请只提交有权处理的匿名内容。";
+      $("footer-copy").textContent = "只做人工复核与登记，不会向顾客发送消息";
+      state = await request("state");
+      return render();
+    }
+    $("footer-copy").textContent = "仅供本地演练，模拟回执不会触达顾客";
+    await pairTabs();
     if (viewing && location.hash) {
       token = location.hash.slice(1);
       sessionStorage.setItem(storageKey, token);
@@ -93,7 +145,7 @@ async function start() {
   }
 }
 window.addEventListener("hashchange", async () => {
-  if (location.hash !== "#reviews" || !state || viewing || pending || !await discard()) return;
+  if (hosted || location.hash !== "#reviews" || !state || viewing || pending || !await discard()) return;
   if (await update("state", undefined, "", "demo")) {
     if (!state.rows.length) await update("load", {});
     else {
@@ -109,6 +161,7 @@ function setAreaView(area) {
   filter = "全部";
   selected = null;
   $("search").value = "";
+  $("queue").value = "all";
   $("main").classList.remove("focused");
 }
 async function update(action, data, message, area = scope) {
@@ -116,31 +169,44 @@ async function update(action, data, message, area = scope) {
   pending = true;
   const lastCount = state.scope === area ? state.stats.total : 0;
   const source = document.activeElement;
+  const editor = $("draft");
+  if (editor) editor.readOnly = true;
+  $("search").disabled = true;
+  $("queue").disabled = true;
   try {
     const next = await request(action, data, area);
-    const newRows = next.rows.slice(lastCount);
+    const newRows = next.rows.slice(action==="import" ? next.rows.length - next.imported : lastCount);
     const alerts = newRows.filter(negative);
-    if (area !== scope || ["import","reset","load"].includes(action)) setAreaView(area);
+    if (area !== scope || (action==="import" && (next.imported || next.upgraded.length)) || ["reset","load"].includes(action)) setAreaView(area);
     if (location.hash === "#reviews" && (area !== "demo" || action === "reset")) {
       history.replaceState(null, "", "/");
     }
     state = next;
-    if (action === "import" || action === "load") selected = (alerts[0] || newRows[0])?.id;
-    if (["send","correct","confirm","edit","adopt"].includes(action) && current() && !matches(current())) {
+    if (action === "import" && next.upgraded.length) selected = next.upgraded[0];
+    else if ((action === "import" && next.imported) || action === "load") selected = (newRows.find(risk) || alerts[0] || newRows[0])?.id;
+    if (!hosted && ["send","correct","confirm","edit","adopt"].includes(action) && current() && !matches(current())) {
       filter = "全部";
       $("search").value = "";
+      $("queue").value = "all";
     }
+    if (hosted && action === "resolve") selected = nextReview()?.id || selected;
     render();
+    if (hosted && !current()) {
+      $("main").classList.remove("focused");
+      $("inbox-title").focus();
+    }
     // 重绘会替换原来的控件，让键盘焦点留在本条评价。
     if (source !== document.body && !source.isConnected && document.activeElement === document.body) {
-      const focusId = {read:"correct", correct:"draft", edit:"confirm-draft", confirm:"send-draft",
-        send:"receipt", restore:"draft", adopt:"draft"}[action];
+      const focusId = {read:"correct", correct:"draft", edit:"draft", confirm:hosted?"copy-draft":"send-draft",
+        verify:"draft", resolve:"review-title", send:"receipt", restore:"draft", adopt:"draft"}[action];
       if (action === "quality") document.querySelector('[data-action="'+source.dataset.action+'"]')?.focus();
       else if (focusId) $(focusId)?.focus();
     }
     if (action === "load") $("inbox-title").focus({preventScroll:true});
     if (action === "reset") $("load").focus();
-    if (alerts.length) announce(`已读入 ${newRows.length} 条，收到 ${alerts.length} 条差评提醒。`);
+    if (action === "import") announce(`新增 ${next.imported} 条，跳过重复 ${next.skipped} 条。差评 ${alerts.length} 条，风险待核实 ${next.stats.unverified} 条。`+
+      (next.upgraded.length ? `另有 ${next.upgraded.length} 条旧记录发现风险，须重新核实。` : ""));
+    else if (alerts.length) announce(`已读入 ${newRows.length} 条，收到 ${alerts.length} 条差评提醒。`);
     else if (message) notice(message);
     if (action === "import" || action === "load") scrollTo(0,0);
     return true;
@@ -154,35 +220,60 @@ async function update(action, data, message, area = scope) {
       $("draft").setAttribute("aria-invalid", "true");
       $("draft").focus();
     } else notice(error.message, true);
-    if (error.status === 401 && !viewing) {
+    if (error.status === 401 && !viewing && !hosted) {
       sessionStorage.removeItem(storageKey);
       notice("本次演练已过期，请刷新页面重新进入。", true);
     }
-    if (error.status === 409 && !dirty) {
-      state = await request("state");
-      render();
+    if (error.status === 409) {
+      try {
+        const latest = await request("state");
+        if (dirty && action === "edit") showConflict(latest);
+        else if (!dirty) {
+          state = latest;
+          render();
+          if (!current()) $("main").classList.remove("focused");
+        }
+      } catch (refreshError) { notice(refreshError.message,true); }
     }
     return false;
-  } finally { pending = false; }
+  } finally {
+    pending = false;
+    if (editor?.isConnected) editor.readOnly = viewing || !current() || complete(current());
+    $("search").disabled = dirty;
+    $("queue").disabled = dirty;
+  }
+}
+
+function showConflict(latest) {
+  const row = latest.rows.find(r=>r.id===selected);
+  if (!row || latest.epoch !== state.epoch) return;
+  conflict = latest;
+  $("conflict").hidden = false;
+  $("latest-draft").textContent = "最新草稿 V" + draftVersion(row) + " · " + statusOf(row) + " · " + row.draft;
+  $("rebase").hidden = complete(row);
+  $("save-draft").disabled = true;
+  $("conflict").focus();
 }
 
 function render() {
+  if (pair && !viewing && scope==="demo" && state?.viewer) pair.postMessage({viewer:state.viewer});
   const demo = scope === "demo";
   const empty = !state.rows.length;
   const report = page === "stats";
-  $("role").textContent = viewing ? "访客" : "店主";
-  $("mode").textContent = viewing ? "只读预览" : state.cloud_enabled ? "云端可选" : "本地模拟";
-  $("switch").hidden = viewing;
-  $("scope-note").textContent = viewing ? "只读 · 仅展示内置评价和初始草稿" :
+  $("role").textContent = hosted ? "员工" : viewing ? "访客" : "店主";
+  $("mode").textContent = hosted ? "商户工作台" : viewing ? "只读预览" : state.cloud_enabled ? "云端可选" : "本地模拟";
+  $("switch").hidden = viewing || hosted;
+  $("refresh").hidden = !hosted;
+  $("scope-note").textContent = hosted ? state.actor+" · 本店共享 "+state.stats.total+"/500 · 规则初稿需人工复核" : viewing ? "只读 · 仅展示内置评价和初始草稿" :
     demo ? "50 条模拟评价 · 本地规则" : "文本仅保存在本机本次演练中";
   document.querySelectorAll("[data-scope]").forEach(b=>{
     b.classList.toggle("on", b.dataset.scope === scope);
     b.setAttribute("aria-pressed", String(b.dataset.scope === scope));
   });
   $("add-open").hidden = viewing || (!demo && empty);
-  $("reset").hidden = viewing || empty;
+  $("reset").hidden = hosted || viewing || empty;
   $("preview").hidden = viewing || !demo || empty;
-  if (!viewing) $("preview").href = "/viewer#" + state.viewer;
+  if (!viewing && !hosted) $("preview").href = "/viewer#" + state.viewer;
   $("nav-work").classList.toggle("on", !report);
   $("nav-stats").classList.toggle("on", report);
   $("nav-work").setAttribute("aria-current", report ? "false" : "page");
@@ -190,12 +281,18 @@ function render() {
   $("welcome").hidden = !empty || report;
   $("work").hidden = empty || report;
   $("stats").hidden = !report;
-  $("hero-copy").textContent = viewing ? "等待店主载入样例，刷新即可查看。" : demo ?
+  $("hero-copy").textContent = hosted ? "导入匿名评价，优先核实餐品风险，再确认回复并登记处理结果。" : viewing ? "等待店主载入样例，刷新即可查看。" : demo ?
     "一次导入 50 条模拟评价，查看分类提醒，逐条审核回复。" : "粘贴或导入匿名短评，再试试分类校正与草稿审核。";
   $("load").hidden = viewing;
   $("load").innerHTML = (demo ? "导入 50 条样例 " : "导入匿名文本 ") + icon("arrow");
   if (report) { dirty = false; return renderStats(); }
-  if (empty) { dirty = false; return; }
+  if (empty) {
+    dirty = false;
+    $("detail").replaceChildren();
+    $("review-list").replaceChildren();
+    $("stats").replaceChildren();
+    return;
+  }
   renderMetrics();
   renderList();
   renderDetail();
@@ -203,11 +300,17 @@ function render() {
 
 const metricFilters = {
   "全部": () => true, "待处理差评": negative,
+  "风险待核实": risk, "已登记": r => r.handled,
   "待店主确认": r => !r.sent && !confirmed(r), "已模拟发送": r => Boolean(r.sent)
+};
+const queueFilters = {
+  all: () => true, risk, fail: r => r.quality === "需改进",
+  pending: r => !complete(r) && !confirmed(r), confirmed: r => !complete(r) && confirmed(r)
 };
 function renderMetrics() {
   const tiles = [["总评价","全部","bubble",""],["待处理差评","待处理差评","bell","danger"],
-    ["待店主确认","待店主确认","pen","wait"],["已模拟发送","已模拟发送","tick","done"]];
+    ...hosted ? [["风险待核实","风险待核实","pen","wait"],["已登记","已登记","tick","done"]]
+              : [["待店主确认","待店主确认","pen","wait"],["已模拟发送","已模拟发送","tick","done"]]];
   $("metrics").innerHTML = tiles.map(([label,f,symbol,kind]) =>
     `<button class="metric ${kind} ${filter === f ? "chosen":""}" data-metric="${f}" aria-pressed="${filter === f}">
        <span class="tile-icon">${icon(symbol)}</span><span>${label}</span><strong>${state.rows.filter(metricFilters[f]).length}</strong>
@@ -216,26 +319,40 @@ function renderMetrics() {
 function matches(row) {
   const q = $("search").value.trim().toLowerCase();
   const includes = metricFilters[filter] || (r => r.category === filter);
-  return includes(row) && (!q || (row.text + row.topic + row.id).toLowerCase().includes(q));
+  return includes(row) && queueFilters[$("queue").value](row) &&
+    (!q || [row.text,row.topic,row.id,row.draft].some(v=>v.toLowerCase().includes(q)));
 }
+function nextReview() {
+  const at = state.rows.findIndex(r=>r.id===selected);
+  const rest = [...state.rows.slice(at+1), ...state.rows.slice(0,Math.max(0,at))]
+    .filter(r=>!complete(r) && matches(r));
+  return rest.find(risk) || rest.find(r=>negative(r) && !r.alert_read) || rest[0];
+}
+const createdAt = row => hosted ? new Date(row.created).toLocaleString("zh-CN", {
+  month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false
+}) : row.created;
+let pageSize = 50;
 function renderList() {
   const rows = state.rows.filter(matches);
-  if (!rows.some(r=>r.id === selected)) selected = (rows.find(r=>negative(r) && !r.alert_read) || rows[0])?.id;
+  if (!rows.some(r=>r.id === selected)) selected = (rows.find(risk) || rows.find(r=>negative(r) && !r.alert_read) || rows[0])?.id;
+  pageSize = Math.max(pageSize,rows.findIndex(r=>r.id===selected)+1);
   $("list-count").textContent = rows.length + " 条" + (state.stats.unread ? " · " + state.stats.unread + " 条未读提醒" : "");
   const tabs = ["全部", "差评", "中评", "好评"];
   $("filters").innerHTML = tabs.map(f=>{
     const count = f === "全部" ? state.stats.total : state.stats.counts[f];
     return `<button data-filter="${f}" aria-pressed="${filter === f}" class="${filter === f?"on":""}">${f}<span>${count}</span></button>`;
   }).join("");
-  $("review-list").innerHTML = rows.map(r=>`
+  $("review-list").innerHTML = rows.slice(0,pageSize).map(r=>`
     <button class="review ${r.id === selected?"selected":""}" data-review="${r.id}" aria-pressed="${r.id===selected}">
       <div class="review-top">${pill(r.category)} ${r.id}
         ${negative(r) && !r.alert_read ? '<span class="unread">未读</span>':""}
-        <time>${r.created}</time>
+        <time>${createdAt(r)}</time>
       </div>
       <p>${escapeHTML(r.text)}</p>
       <div class="review-meta"><span class="issue">${escapeHTML(r.topic)}</span><span>${statusOf(r)}</span></div>
-    </button>`).join("") || '<div class="empty">没有匹配的评价<button class="btn" data-filter="全部">清除筛选</button></div>';
+    </button>`).join("") || '<div class="empty">没有匹配的评价<button class="btn" data-clear>清除筛选</button></div>';
+  if (rows.length > pageSize) $("review-list").insertAdjacentHTML("beforeend",
+    `<button class="btn full" data-more>再看 ${Math.min(50,rows.length-pageSize)} 条</button>`);
   if (!mobile.matches) {
     const list = $("review-list"), chosen = list.querySelector(".selected");
     if (chosen) {
@@ -247,13 +364,14 @@ function renderList() {
 function renderDetail() {
   const r = current();
   dirty = false;
-  $("search").disabled = false;
+  conflict = null;
+  $("queue").disabled = $("search").disabled = false;
   if (!r) {
     $("main").classList.remove("focused");
     $("detail").innerHTML = '<p class="empty">选择收件箱里的评价，查看草稿。</p>';
     return;
   }
-  const locked = viewing || Boolean(r.sent);
+  const locked = viewing || complete(r);
   const signal = negative(r) ? `<div class="alert">
     <strong>${icon("bell")}差评提醒</strong><span>${escapeHTML(r.topic)}</span>
     ${viewing ? "" : r.alert_read ? '<small>已读</small>' : '<button data-action="read">标记已读</button>'}
@@ -265,14 +383,18 @@ function renderDetail() {
   </div>`;
   const controls = locked ? "" : `<div class="actions">
     <button class="btn" id="save-draft" data-action="edit" disabled>保存修改</button>
-    <button class="btn" id="confirm-draft" data-action="confirm">店主确认</button>
-    <button class="btn" id="send-draft" data-action="send">模拟发送 ${icon("arrow")}</button>
+    <button class="btn" id="confirm-draft" data-action="confirm">${hosted?"确认草稿":"店主确认"}</button>
+    ${hosted ? '<button class="btn" id="copy-draft" data-action="copy">复制回复</button>' :
+      '<button class="btn" id="send-draft" data-action="send">模拟发送 '+icon("arrow")+'</button>'}
   </div>`;
   $("detail").innerHTML = `
     <div class="line detail-title"><div class="row"><h2 id="review-title" tabindex="-1">评价原文</h2><span class="code">${r.id}</span></div>
-      <time class="code">${r.created}</time></div>
+      <time class="code">${createdAt(r)}</time></div>
     ${signal}
     <p class="source">${escapeHTML(r.text)}</p>
+    ${r.risk ? `<div class="risk-note"><b>${risk(r)?"餐品风险待核实":"已人工核实"}</b>
+      <p>原文可能涉及卫生、异物或过敏等问题。请先查明情况，评分和分类不能代替核实。</p>
+      ${risk(r) && !locked ? '<button class="btn" data-action="verify">登记核实</button>' : ""}</div>` : ""}
     <div class="flags"><span>首次预测 <b>${r.initial}</b></span>
       <span>当前来源 <b>${r.mode}</b></span>
       ${locked?"":`<label>人工校正<select id="correct" aria-label="人工校正分类">
@@ -281,16 +403,25 @@ function renderDetail() {
     </div>
     <div class="editor">
       <div class="line"><h2>${viewing?"规则初稿":r.sent?"回执内容":"回复草稿"}</h2>
-        <small class="draft-title">V${viewing?1:r.version} · ${viewing?"只读":statusOf(r)}</small></div>
-      <textarea id="draft" rows="3" maxlength="500" aria-label="回复草稿" aria-describedby="editor-hint editor-error" ${locked?"readonly":""}>${escapeHTML(r.draft)}</textarea>
+        <small class="draft-title">V${viewing?1:draftVersion(r)} · ${viewing?"只读":statusOf(r)}</small></div>
+      <textarea id="draft" rows="3" maxlength="500" autocomplete="off" spellcheck="false" aria-label="回复草稿" aria-describedby="editor-hint editor-error" ${locked?"readonly":""}>${escapeHTML(r.draft)}</textarea>
       <div class="line"><small id="editor-hint">${viewing?"访客仅可查看初稿":r.sent?"此版本已锁定":"请核对具体事由、措辞和隐私。"}</small>
       <small id="draft-length"></small></div>
       <p id="editor-error" role="alert" hidden></p>
+      <div id="conflict" tabindex="-1" hidden>
+        <b>记录已变更，你的修改仍在编辑框中</b>
+        <p id="latest-draft"></p>
+        <button class="btn" data-action="latest">采用最新</button>
+        <button class="btn" id="rebase" data-action="rebase">保留我的修改继续核对</button>
+      </div>
     </div>
     ${quality}${controls}
     ${r.sent ? `<div class="status-info" id="receipt" tabindex="-1">${icon("tick")}<b>模拟回执</b> <span class="code">${r.sent.number}</span>
       <span>店主已确认 V${r.sent.version} · ${r.sent.time}</span></div>` :
-      confirmed(r) ? `<div class="status-info">${icon("tick")}店主已确认 V${r.version}，修改后须重新确认。</div>` : ""}
+      r.handled ? '<div class="status-info">已登记处理，未向平台发送。<button class="plain" data-action="archive">移出工作台</button></div>' :
+      confirmed(r) ? `<div class="status-info">${icon("tick")}已确认 V${draftVersion(r)}，修改后须重新确认。
+        ${hosted ? '<button class="btn" data-action="resolve">登记已处理</button>' : ""}</div>` : ""}
+    ${viewing ? "" : '<button class="plain next" data-action="next" '+(nextReview()?"":"disabled")+'>下一条待处理 '+icon("arrow")+'</button>'}
     <div id="cloud-slot"></div>`;
   draftChanged();
   renderCloud();
@@ -299,22 +430,22 @@ function draftChanged() {
   const r = current();
   const draft = $("draft").value;
   dirty = draft.trim() !== r.draft;
-  $("search").disabled = dirty;
+  $("queue").disabled = $("search").disabled = dirty;
   $("draft-length").textContent = draft.length + "/500";
   $("editor-error").hidden = true;
   $("draft").removeAttribute("aria-invalid");
   if (!$("save-draft")) return;
-  $("save-draft").disabled = !dirty;
-  $("confirm-draft").disabled = dirty || confirmed(r) || r.quality === "需改进";
-  $("send-draft").disabled = dirty || !confirmed(r);
+  $("save-draft").disabled = !dirty || Boolean(conflict);
+  $("confirm-draft").disabled = dirty || confirmed(r) || risk(r) || r.quality === "需改进" || Boolean(conflict);
+  $(hosted ? "copy-draft" : "send-draft").disabled = dirty || !confirmed(r) || Boolean(conflict);
   for (const b of document.querySelectorAll(".actions .btn")) b.classList.toggle("dark", !b.disabled);
   for (const b of document.querySelectorAll(".audit .btn")) b.disabled = dirty;
   document.querySelector('[data-action="restore"]').textContent = dirty ? "撤销修改" : "还原初稿";
-  document.querySelector(".draft-title").textContent = "V" + r.version + " · " + (dirty ? "未保存" : statusOf(r));
+  document.querySelector(".draft-title").textContent = "V" + draftVersion(r) + " · " + (dirty ? "未保存" : statusOf(r));
   const previous = document.querySelector("#detail .status-info");
   if (previous) previous.hidden = dirty;
   $("editor-hint").textContent = dirty ? "修改尚未保存，保存后需重新确认。" :
-      r.quality === "需改进" ? "请完善草稿或重新标记质量。" : "请核对具体事由、措辞和隐私。";
+      risk(r) ? "请先登记人工核实结果。" : r.quality === "需改进" ? "请完善草稿或重新标记质量。" : "请核对具体事由、措辞和隐私。";
 }
 function renderCloud() {
   const r = current();
@@ -367,16 +498,18 @@ async function batchReview() {
 
 function renderStats() {
   const s = state.stats, demo = state.scope === "demo";
-  const matrix = labels.map(a=>`<tr><th>${a}</th>${labels.map(p=>`<td class="${a===p?"diag":s.matrix[a][p]?"miss":""}">${s.matrix[a][p]}</td>`).join("")}</tr>`).join("");
+  const matrix = !demo ? "" : labels.map(a=>`<tr><th>${a}</th>${labels.map(p=>`<td class="${a===p?"diag":s.matrix[a][p]?"miss":""}">${s.matrix[a][p]}</td>`).join("")}</tr>`).join("");
   const rows = state.rows.filter(r=>r.corrections || (r.expected && r.expected!==r.initial));
   const lines = [
     ["有人工校正的评价",s.adjusted+" 条"],["不同的规则初稿",s.unique+" / "+s.total],
     ["草稿合格 / 需改进 / 未标记", [s.quality_pass,s.quality_fail,s.total-s.quality_pass-s.quality_fail].join(" / ")],
-    ["已确认待发送",s.confirmed+" 条"],["已生成模拟回执",s.sent+" 条"],
+    ["风险待核实",s.unverified+" 条"],
+    ...hosted ? [["已确认待登记",(s.confirmed-s.handled)+" 条"],["已登记处理",s.handled+" 条"]] :
+      [["已确认待发送",s.confirmed+" 条"],["已生成模拟回执",s.sent+" 条"]],
     ["首次差评提醒最长耗时",s.alert_max_ms===null?"—":s.alert_max_ms+" ms"]
   ];
   if (demo) lines.push(["逐条云端复核",s.cloud_count ? s.cloud_correct+" / "+s.cloud_count : "未运行"]);
-  $("stats").innerHTML = `<div class="line report-head"><h1><span>${demo?"内置样例":"匿名演练"}</span> 质量报告</h1>
+  $("stats").innerHTML = `<div class="line report-head"><h1><span>${hosted?"商户工作台":demo?"内置样例":"匿名演练"}</span> 质量报告</h1>
     ${viewing || !s.total ? "" : `<div class="end">
       ${demo?'<button class="btn" id="csv">导出初稿 CSV</button>':""}
       <button class="btn dark" id="report">${icon("down")}导出报告 JSON</button></div>`}</div>
@@ -393,9 +526,9 @@ function renderStats() {
     </section>
     <section class="panel"><h2>审核与处理</h2>
       ${lines.map(([label,n])=>`<div class="line stat"><span>${label}</span><b>${n}</b></div>`).join("")}
-      <p class="muted">质量标记由店主逐条填写。提醒耗时仅计本地服务端首次判定。</p></section>
+      <p class="muted">质量标记由${hosted?"员工":"店主"}逐条填写。提醒耗时仅计本地服务端首次判定。</p></section>
     ${batchReport(s)}
-    <section class="panel discrepancies"><h2>首次错分与人工校正</h2>
+    <section class="panel discrepancies"><h2>${demo?"首次错分与":""}人工校正</h2>
       ${rows.map(r=>`<button class="line jump" data-jump="${r.id}"><span class="code">${r.id}</span><span class="copy">${escapeHTML(r.text)}</span>
         ${r.expected?"预标 "+r.expected:""}　首次 ${pill(r.initial)} 当前 ${pill(r.category)} ${icon("arrow")}</button>`).join("") ||
         '<p class="muted">当前没有错分或校正记录。</p>'}</section></div>`;
@@ -406,18 +539,23 @@ async function switchArea(area) {
   await update("state", undefined, "", area);
 }
 async function navigate(target) {
-  if (pending || !await discard()) return;
+  if (!state || pending || !await discard()) return;
   page = target;
   $("main").classList.remove("focused");
   render();
   scrollTo(0,0);
 }
-async function chooseFilter(next) {
+async function chooseFilter(next,clear=false) {
   const group = document.activeElement.closest("[data-metric]") ? "metric" : "filter";
   if (pending || !await discard()) return;
   filter = next;
   selected = null;
-  $("search").value = "";
+  if (clear) {
+    $("search").value = "";
+    $("queue").value = "all";
+  }
+  pageSize = 50;
+  $("main").classList.remove("focused");
   $("review-list").scrollTop = 0;
   render();
   document.querySelector('[data-'+group+'="'+next+'"]')?.focus({preventScroll:true});
@@ -428,6 +566,7 @@ async function openReview(id, resetFilters=false) {
     page = "work";
     filter = "全部";
     $("search").value = "";
+    $("queue").value = "all";
   }
   lastScroll = resetFilters ? 0 : scrollY;
   selected = id;
@@ -467,7 +606,34 @@ async function fetchSuggestion(row) {
 async function act(action) {
   const r = current();
   if (!r || pending || viewing) return;
+  if (action === "next") {
+    const row = nextReview();
+    if (row) await openReview(row.id);
+    return;
+  }
+  if (conflict && ["latest","rebase"].includes(action)) {
+    const draft = $("draft").value;
+    if (action === "latest" && !await discard()) return;
+    state = conflict;
+    if (!matches(current())) {
+      filter = "全部";
+      $("search").value = "";
+      $("queue").value = "all";
+    }
+    render();
+    if (action === "rebase" && !complete(current())) {
+      $("draft").value = draft;
+      draftChanged();
+      notice("尚未保存。核对两个版本后，再决定是否保存。");
+    }
+    $("draft").focus();
+    return;
+  }
+  if (conflict) return $("conflict").focus();
   const data = ref(r);
+  if (hosted && action === "archive" && r.handled &&
+      await ask("移除 "+r.id+" 这条已登记评价？","本条正文、草稿和统计将从当前工作台移除，保留审计记录。无法在此恢复，请先导出所需报告。","确认移除",r))
+    return update("archive",data,"本条已移出工作台，其他记录保持不变。");
   if (action === "edit") return update("edit", {...data,draft:$("draft").value}, "修改已保存，请重新确认。");
   if (action === "restore" && dirty) {
     if (await discard()) {
@@ -478,13 +644,34 @@ async function act(action) {
     return;
   }
   if (dirty) return notice("请先保存或撤销草稿修改。", true);
+  if (action === "verify" && await ask("已人工核实这条评价？", "请核对原文与店内记录。改稿或改分类后需再次核实。","已核实",r))
+    return update("verify",data,"已登记人工核实，仍需逐条确认回复。");
   if (action === "read") return update("read",data,"提醒已读，仍可继续处理。");
   if (action === "pass" || action === "fail") {
     const value = action === "pass" ? "合格" : "需改进";
     return update("quality",{...data,value:r.quality===value?null:value}, "质量标记已更新。");
   }
-  if (action === "confirm" && await ask("确认当前回复 V"+r.version+"？", "请核对事由与隐私。确认后可生成一次模拟回执，不会联系顾客。", "确认此版本", r))
-    return update("confirm",data,"店主已确认当前版本。");
+  if (action === "confirm" && await ask("确认当前回复 V"+draftVersion(r)+"？", hosted ? "请核对事由与隐私。确认后可复制此版本，不会联系顾客。" : "请核对事由与隐私。确认后可生成一次模拟回执，不会联系顾客。", "确认此版本", r))
+    return update("confirm",data,"已确认当前版本。");
+  if (hosted && action === "resolve" && await ask("登记已处理？","请确认已完成线下或平台处理。登记后锁定本条记录，不会向平台发消息。","登记并锁定",r))
+    return update("resolve",data,"已登记处理。");
+  if (hosted && action === "copy" && confirmed(r)) {
+    pending = true;
+    $("draft").readOnly = true;
+    try {
+      const result = await request("copy",data);
+      if (selected !== r.id || result.draft !== $("draft").value) throw new Error("版本变化，请刷新队列。");
+      try {
+        await navigator.clipboard.writeText(result.draft);
+        notice("已复制确认稿。请在平台核对并完成处理。");
+      } catch { notice("浏览器未允许复制，请检查剪贴板权限。",true); }
+    } catch (error) { notice(error.message+" 请刷新队列。",true); }
+    finally {
+      pending = false;
+      if ($("draft") && current() === r) $("draft").readOnly = false;
+    }
+    return;
+  }
   if (action === "send")
     return update("send",{...data,ticket:state.tickets[r.id]},"已生成本地模拟回执。");
   if (action === "restore" && await ask("还原为初始分类和草稿？","将清除当前修改、质量标记及确认。","还原初稿"))
@@ -494,19 +681,30 @@ async function act(action) {
     return update("adopt",{...data,suggestion:r.suggestion.id},"已采纳为新版本，请审核。");
 }
 async function download(csv) {
+  try {
   const response = await fetch(csv?"/api/samples.csv":"/api/report",{headers:byArea(scope)});
-  if (!response.ok) return notice("导出失败，请刷新当前演练区。",true);
+  if (!response.ok || !response.headers.get("Content-Type")?.startsWith(csv?"text/csv":"application/json"))
+    throw new Error();
+  const report = csv ? null : await response.json();
+  if (!csv && (!Array.isArray(report["明细"]) || report["明细"].length !== report["统计"]?.total))
+    throw new Error();
   const blob = csv ? await response.blob() :
-    new Blob([JSON.stringify(await response.json(),null,2)],{type:"application/json"});
+    new Blob([JSON.stringify(report,null,2)],{type:"application/json"});
+  if (!blob.size) throw new Error();
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
-  link.download = csv?"模拟评价分类与草稿.csv":(scope==="demo"?"内置样例":"匿名演练")+"质量报告.json";
+  link.download = csv?"模拟评价分类与草稿.csv":(hosted?"商户工作台":scope==="demo"?"内置样例":"匿名演练")+"质量报告.json";
   link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),2000);
+  } catch { notice("导出失败，请刷新队列后重试。",true); }
 }
 
 $("nav-work").onclick = () => navigate("work");
 $("nav-stats").onclick = () => navigate("stats");
+$("refresh").onclick = async () => {
+  if (pending || !await discard()) return;
+  await update("state",undefined,"已刷新队列。");
+};
 $("switch").onclick = e => {
   const area = e.target.closest("[data-scope]")?.dataset.scope;
   if (area && area !== scope) switchArea(area);
@@ -518,6 +716,14 @@ $("metrics").onclick = e => {
 $("work").onclick = e => {
   const button = e.target.closest("button");
   if (!button) return;
+  if (button.hasAttribute("data-clear")) return chooseFilter("全部",true);
+  if (button.hasAttribute("data-more")) {
+    const nextIndex = pageSize;
+    pageSize += 50;
+    renderList();
+    $("review-list").children[nextIndex]?.focus();
+    return;
+  }
   if (button.dataset.filter) chooseFilter(button.dataset.filter);
   if (button.dataset.review) openReview(button.dataset.review);
   if (button.dataset.action) act(button.dataset.action);
@@ -530,7 +736,7 @@ $("stats").onclick = e => {
   if (["csv","report"].includes(button.id)) download(button.id==="csv");
 };
 $("back").onclick = async () => {
-  if (!await discard()) return;
+  if (pending || !await discard()) return;
   $("main").classList.remove("focused");
   renderDetail();
   scrollTo(0,lastScroll);
@@ -538,8 +744,9 @@ $("back").onclick = async () => {
   selectedRow?.focus({preventScroll:true});
   selectedRow?.scrollIntoView({block:"nearest"});
 };
-$("search").oninput = () => {
-  if (dirty) return notice("请先保存草稿。",true);
+$("queue").onchange = $("search").oninput = () => {
+  if (dirty || pending) return;
+  pageSize = 50;
   renderList();
   renderDetail();
 };
@@ -547,7 +754,7 @@ $("detail").oninput = e => {
   if (e.target.id==="draft") draftChanged();
 };
 $("detail").onchange = async e => {
-  if (e.target.id!=="correct") return;
+  if (e.target.id!=="correct" || pending) return;
   const r = current(), next = e.target.value;
   e.target.value = r.category;
   if (!await discard()) return;
@@ -566,7 +773,7 @@ function lineCount() {
   $("import-error").hidden = true;
 }
 async function openImport() {
-  if (!await discard()) return;
+  if (pending || !await discard()) return;
   lineCount();
   $("importer").showModal();
 }
@@ -595,7 +802,7 @@ $("file").onchange = async e => {
 $("add-form").onsubmit = async e => {
   e.preventDefault();
   const values = lines();
-  if (await update("import",{lines:values,anonymous:$("sim-check").checked},"已读入 "+values.length+" 条匿名评价。","local")) {
+  if (await update("import",{lines:values,anonymous:$("sim-check").checked},"",hosted?"tenant":"local")) {
     $("add-form").reset();
     $("importer").close();
     $("inbox-title").focus({preventScroll:true});
@@ -603,4 +810,19 @@ $("add-form").onsubmit = async e => {
 };
 $("importer").onclose = ()=>$("add-form").reset();
 window.addEventListener("beforeunload", e=>{ if (dirty) {e.preventDefault(); e.returnValue = true;} });
+window.addEventListener("keydown", e=>{
+  if (e.key !== "j" || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing ||
+      e.target.closest("input, textarea, select, dialog, saig-appearance") ||
+      page !== "work" || !state || dirty || pending || document.querySelector("dialog[open]")) return;
+  act("next");
+});
+if (hosted) {
+  window.addEventListener("pagehide",()=>{
+    $("add-form").reset();
+    $("search").value = "";
+    for (const id of ["detail","review-list","stats","check-source","check-reply"]) $(id).replaceChildren();
+    state = conflict = null;
+  });
+  window.addEventListener("pageshow",event=>{ if (event.persisted) location.reload(); });
+}
 start();
