@@ -248,6 +248,8 @@ class Store(Membership):
             hint=category_hint(dict(facts,name=name))
             group=proposed.get("category")
             if group not in CATEGORIES or (hint and group!=hint):
+                if complete is not None:
+                    raise StoreError(422,"模型未能确认分类，请手动填写后保存。")
                 group=hint
                 if source=='cloud':
                     source='fallback'

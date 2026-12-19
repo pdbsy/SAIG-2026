@@ -1,7 +1,7 @@
 import {en,setLanguage,t,categories,label,dishName,englishIntro,countLabel,message,answerText} from './language.js'
 import {banner,dish} from './art.js'
 import {qrSvg} from './qr.js'
-import {intro,detail,advice} from './advice.js'
+import {intro,detail} from './advice.js'
 
 const hosted=document.body.hasAttribute('data-hosted')
 const role=document.body.dataset.role
@@ -104,7 +104,8 @@ function staleView(){
 async function api(path,body,headers={}) {
   if(stale)throw new Error(t('请刷新页面。','Please refresh.'))
   const stop=new AbortController()
-  const timer=setTimeout(()=>stop.abort(),['/ask','/menu/add'].includes(path)?8500:6500)
+  const modelAction=['/ask','/menu/add'].includes(path)
+  const timer=setTimeout(()=>stop.abort(),modelAction?105000:6500)
   try {
     const opts=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{headers}
     if(hosted&&body)opts.headers['X-Saig-Epoch']=epoch
@@ -115,6 +116,7 @@ async function api(path,body,headers={}) {
     return data
   } catch(e) {
     if(e.status) throw e
+    if(modelAction&&stop.signal.aborted)throw new Error(t('模型响应超时，请保留输入并重试。','The model timed out. Keep your input and retry.'))
     throw new Error(t('连接中断，请检查门店服务后重试。','Connection lost. Check the shop server and try again.'))
   } finally {clearTimeout(timer)}
 }
@@ -503,7 +505,7 @@ function showAnswer(result){
   const reply=$('#reply')
   reply.hidden=false
   $('#toast').hidden=true
-  const source=result.source==='fallback'?t('云端未成功 · 本地结果','Cloud failed · Local'):result.localModel?t('本地小模型','Local assistant'):{mock:t('本地规则','Local rules'),cloud:t('大模型识别 · 已校验','AI · Checked'),menu:t('示例菜单','Menu')}[result.source]
+  const source=result.source==='cloud'?t('大模型识别 · 已校验','AI · Checked'):t('菜单与状态','Menu & status')
   const rows=result.items.map(line=>({...menu.find(i=>i.id===line.id),qty:line.qty}))
   const choices=rows.map(i=>`<button class="choice" data-action="detail" data-id="${i.id}">
     <span class="mini">${pictures[i.id]}</span>
@@ -519,7 +521,6 @@ function showAnswer(result){
       <button class="primary" data-action="apply">${t('放入餐单','Add to order')}</button></div>`:''}
     </div>`
   reply.querySelector('p').textContent=answerText(result,menu,price)
-  if(result.source==='fallback')reply.querySelector('p').append(t(' 云端未返回有效结果，可稍后重新发送。',' No valid cloud response. Send again to retry.'))
   if(result.transcript)showTranscript(result.transcript)
   $('#question').placeholder=rows.length?t('继续问，比如“这是什么菜？”','Ask what is in it'):t('问小陶，想吃点什么？','Ask Tao about the menu')
 }
@@ -528,6 +529,7 @@ async function ask(text,spoken=false,signal=null,autoOrder=false) {
   if(!text)return
   const request=++suggestion
   stopReading()
+  const priorDraft=draft
   const earlier=spoken&&draft?.items.length?draft:null
   draft=null
   const reply=$('#reply')
@@ -539,13 +541,12 @@ async function ask(text,spoken=false,signal=null,autoOrder=false) {
   try {
     const result=await api('/ask',{text,previous})
     if(request!==suggestion)return
-    const response=advice(text,menu,contextDish,result)
+    const response=result
     if(earlier&&response.intent==='clarify'&&!response.items.length){
       showAnswer(earlier)
       toast(answerText(response,menu,price))
       return
     }
-    if(result.source==='fallback')response.source='fallback'
     if(autoOrder&&response.intent==='order'&&response.items.length){
       dismiss()
       const items=response.items.map(({id,qty})=>({id,qty}))
@@ -555,7 +556,12 @@ async function ask(text,spoken=false,signal=null,autoOrder=false) {
     if(spoken)response.transcript=text
     showAnswer(response)
   } catch(e) {
-    if(request===suggestion)showAnswer({items:[],source:'menu',message:e.message+t(' 也可以直接点选菜单。',' You can also order from the menu.')})
+    if(request===suggestion){
+      $('#question').value=text
+      const message=e.message+t(' 也可以直接点选菜单。',' You can also order from the menu.')
+      if(priorDraft){showAnswer(priorDraft);toast(message)}
+      else showAnswer({items:[],source:'menu',message})
+    }
   }finally{signal?.removeEventListener('abort',abort)}
 }
 function showTranscript(text){
@@ -946,16 +952,16 @@ bill.onclose=()=>{
 function showConfig(c) {
   if(hosted){
     if(c.role!==role||!c.hosted||c.epoch!==epoch)return staleView()
-    if($('#provider'))$('#provider').textContent=t('店内菜单 · 本地规则','Menu · Local rules')
+    if($('#provider'))$('#provider').textContent=t('店内菜单 · 点选下单','Menu · Order directly')
     return
   }
   lastConfig=c
   if(route==='/'){
-    $('#provider').textContent=c.provider==='cloud'?(c.ready?t('大模型识别 · 仅用虚构信息','AI · Demo data only'):t('云端未配置 · 本地识别','Cloud unavailable · Local')):t('本地识别 · 演示','Offline demo')
+    $('#provider').textContent=c.provider==='cloud'?(c.ready?t('大模型识别 · 仅用虚构信息','AI · Demo data only'):t('模型未配置','Model unavailable')):t('模型未配置','Model unavailable')
     return
   }
   if(route!=='/owner')return
-  $('#importAssistant').hidden=c.provider==='cloud'||!!c.diagnostic
+  if($('#importAssistant'))$('#importAssistant').hidden=true
 }
 
 let stage='active',orderList=[]
@@ -1114,32 +1120,8 @@ function staffPage() {
     }
   }
   if(owner){
-    $('#importAssistant').innerHTML=`<h3>${t('已有助手设置文件？','Have an assistant profile?')}</h3>
-       <p>${t('选择服务方给你的店内助手或离线助手文件，无需填写密钥。仅本次运行生效。云端问答可能计费。','Choose the shop or offline profile supplied by your provider. Valid for this session. Cloud requests may incur charges.')}</p>
-       <input hidden id="assistantFile" type="file" accept=".json">
-       <button type="button" id="chooseAssistant" class="secondary">${t('导入助手设置','Import profile')}</button>
-       <p role="alert" id="importError"></p>`
     $('#addDish').innerHTML=ico('plus')+t('添加菜品','Add dish')
     $('#addDish').onclick=addDish
-    $('#chooseAssistant').onclick=()=>$('#assistantFile').click()
-    $('#assistantFile').onchange=async e=>{
-      const file=e.target.files[0]
-      e.target.value=''
-      if(!file)return
-      const error=$('#importError'), button=$('#chooseAssistant')
-      error.textContent=''
-      if(!file.size||file.size>1024){error.textContent=t('请选择服务方提供的助手文件。','Choose an assistant profile from your provider.');return}
-      button.disabled=true
-      try {
-        const data=JSON.parse(await file.text())
-        if(!data||Object.keys(data).length!==1||!['local','shop'].includes(data.assistant))throw new SyntaxError()
-        await api('/assistant/import',{assistant:data.assistant})
-        $('#importAssistant').hidden=true
-        toast(data.assistant==='local'?t('已锁定本地助手','Offline assistant selected'):t('已导入，首次提问时验证连接','Imported. The first question will test the connection.'))
-        refresh('sync')
-      }catch(err){error.textContent=err instanceof SyntaxError?t('请选择不含密钥的助手设置文件。','Choose a profile without credentials.'):err.message}
-      finally{button.disabled=false}
-    }
   }
 }
 function products(changes) {
@@ -1574,11 +1556,11 @@ function addDish(){
     }
     const note=!needsAI()?t('资料已填齐，无需调用 AI。','All details filled. No AI request.')
       :lastConfig?.ready?t('保存时由 AI 补全未填的资料，可能消耗额度。','AI fills missing details on save. Charges may apply.')
-      :t('离线演示，按菜名自动分类，空白介绍不生成。','Offline demo. Categories use offline rules. Descriptions stay blank.')
+      :t('模型未配置，需手动填写分类，空白介绍不生成。','Model unavailable. Enter category manually. Descriptions stay blank.')
     $('#completionHelp').textContent=t('初始库存 '+stock+' 份。','Initial stock '+stock+'. ')+note
     if(!select.hasAttribute('aria-invalid'))hint.textContent=select.value
       ?t('以手选分类为准。','Manual selection takes priority.')
-      :lastConfig?.ready?t('留空时由 AI 分类。','Leave blank for AI classification.'):t('使用本地规则分类。','Using offline rules.')
+      :lastConfig?.ready?t('留空时由 AI 分类。','Leave blank for AI classification.'):t('模型不可用，请手动填写分类。','Model unavailable. Enter category manually.')
   }
   form.oninput=describe
   select.onchange=()=>{select.removeAttribute('aria-invalid');warn.textContent='';describe()}
@@ -1610,7 +1592,7 @@ function addDish(){
       const source={
         cloud:t('云端分类','Cloud classification'),
         local:t('本地规则分类','Offline rules'),
-        fallback:t('云端未能确认，已用本地规则分类','Cloud result unavailable. Used offline rules')
+        fallback:t('模型未能完成补全，请人工核对','Model unavailable. Check manually')
       }[item.categorySource]
       const info=item.generatedFields?.length?t('已补全资料，请核对','Review AI details'):
         lastConfig?.ready&&needsAI()?t('未生成介绍，可手填','No description generated. Edit details manually.'):''

@@ -31,15 +31,23 @@ HOSTED_ASSETS = {'app.js', 'advice.js', 'art.js', 'language.js', 'qr.js', 'style
 LIMIT = 16 * 1024
 DIAGNOSTICS = {
     'validated': '模型回复已通过校验。',
-    'unauthorized': '云端授权失败，已回退到本地识别。',
-    'forbidden': '云端访问权限不足，已回退到本地识别。',
+    'unauthorized': '云端授权失败，请检查授权。',
+    'forbidden': '云端访问权限不足，请检查授权。',
     'limited': '接口限流或额度不足，请核对额度后稍候再试。',
     'timeout': '模型响应超时，请稍后再试。',
     'busy': '正在处理其他问答，请稍后再试。',
-    'invalid': '模型回复未通过点单校验，请稍后再试或更换模型。',
+    'invalid': '模型回复未通过点单校验，请稍后再试。',
+    'truncated': '模型回复长度不足或超出限制，请稍后再试。',
+    'request_rejected': '云端拒绝了模型请求，请核对服务端模型配置。',
     'unavailable': '无法连接所选接口，请检查网络和服务状态。',
     'unconfigured': '服务端未配置有效的模型或授权。'
 }
+
+
+class ModelRequestError(StoreError):
+    def __init__(self, reason):
+        self.reason = reason if reason in DIAGNOSTICS else 'unconfigured'
+        super().__init__(503, '模型请求失败。' + DIAGNOSTICS[self.reason] + '也可直接点选菜单。')
 
 
 class Shop(ThreadingHTTPServer):
@@ -84,34 +92,47 @@ class Shop(ThreadingHTTPServer):
 
     def import_assistant(self, data):
         with self._session_lock:
+            if data.get('assistant') == 'local':
+                raise StoreError(403,'模型助手需配置比赛 API。可直接点选菜单。')
             if self._session or agent.config()['provider']=='cloud':
                 raise StoreError(409,'点单助手已锁定，需要更换时请联系维护人员。')
             try:
                 profile = providers.bind(data)
             except providers.NotProvisioned:
-                raise StoreError(409,'这台电脑尚未开通该服务，可以继续用本地助手点单。') from None
+                raise StoreError(409,'未配置该模型服务，可以直接点选菜单下单。') from None
             except (ValueError, TypeError, RecursionError):
                 raise StoreError(400,'无法识别这个文件，请向服务方索取完整的助手设置文件。') from None
             self._session = profile
-            self._diagnostic = '已导入本地助手，本次运行只使用本地识别。' if profile.provider=='local' else ''
+            self._diagnostic = ''
         self.notify('config')
         return {'imported':True}
 
     def question(self, body):
         with self._session_lock:
             session = self._session
-        result = ask(self.store, body, session)
-        diagnostic = DIAGNOSTICS.get(result['reason'])
-        with self._session_lock:
-            if session is self._session and diagnostic and diagnostic != self._diagnostic:
-                self._diagnostic = diagnostic
-                self.notify('config')
-        return result
+        diagnostic = None
+        try:
+            result = ask(self.store, body, session)
+            diagnostic = DIAGNOSTICS.get(result['reason'])
+            return result
+        except ModelRequestError as error:
+            diagnostic = DIAGNOSTICS[error.reason]
+            raise
+        finally:
+            with self._session_lock:
+                if session is self._session and diagnostic and diagnostic != self._diagnostic:
+                    self._diagnostic = diagnostic
+                    self.notify('config')
 
     def add_dish(self,data):
         with self._session_lock:
             session=self._session
-        menu=self.store.add(data,lambda dish:agent.complete_dish(dish,session))
+        def complete(dish):
+            result, source = agent.complete_dish(dish, session)
+            if source != 'cloud' and 'category' not in dish:
+                raise StoreError(503, '模型分类未成功，请检查授权后重试或手动填写菜品分类。')
+            return result, source
+        menu=self.store.add(data,complete)
         self.notify('menu')
         return menu
 
@@ -190,7 +211,9 @@ def ask(store, body, session=None):
                 or type(item['qty']) is not int or not 1 <= item['qty'] <= 9999):
             raise StoreError(400, '请重新选择菜品。')
         ids.remove(item['id'])
-    result = agent.answer(text.strip(), menu, previous, session)
+    result = agent.answer(text.strip(), menu, previous, session, model_required=True)
+    if result['source'] in ('fallback', 'mock'):
+        raise ModelRequestError(result['reason'])
     if store.menu() != menu:
         raise StoreError(409, '菜单已更新，请再问一次。')
     return result
@@ -387,8 +410,9 @@ class Handler(BaseHTTPRequestHandler):
                 shop.notify('menu')
                 return self.respond(result)
             if path == '/api/ask' or (guest and path == '/api/ask/local'):
-                # The temporary bridge requests offline advice. Check quantities
-                # inside the shop without sending private inventory to the bridge.
+                # The legacy /api/ask/local bridge must never forward visitor questions
+                # to a model. ask rejects local suggestions; that route may only
+                # return deterministic public menu availability and safety messages.
                 result=(shop.question(data) if path == '/api/ask' else
                         ask(db,data,providers.bind({'assistant':'local'})))
                 return self.respond({k:result[k] for k in ANSWER_FIELDS if k in result})
@@ -479,6 +503,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             self.route(self.command == 'POST')
+        except ModelRequestError as err:
+            self.respond({'error':str(err),'model_error':err.reason}, err.status)
         except StoreError as err:
             self.respond({'error':str(err)}, err.status)
         except (BrokenPipeError, ConnectionResetError):

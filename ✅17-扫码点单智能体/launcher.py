@@ -1,4 +1,4 @@
-"""Local, standard-library web launcher. Only an explicit --cloud enables paid requests."""
+"""Local, standard-library web launcher. Model requests use server-side authorization and occur on user actions."""
 import argparse
 import errno
 import getpass
@@ -81,13 +81,13 @@ def check_files():
             raise SetupError("文件清单不完整，请重新下载。")
 
 
-def authorize(check):
+def authorize(check, prompt=False):
     name = f"SAIG{NUMBER}_API_KEY"
     key = (os.getenv(name) or os.getenv("SAIG_API_KEY") or "").strip()
     model = os.getenv(f"SAIG{NUMBER}_MODEL") or os.getenv("SAIG_CHAT_MODEL", "qwen3.8-flash")
     if model not in ("qwen3.8-flash", "qwen4-max"):
         raise SetupError("模型可选 qwen3.8-flash 或 qwen4-max。")
-    if not key and not check and sys.stdin.isatty():
+    if not key and prompt and not check and sys.stdin.isatty():
         print("仅输入比赛网关的个人授权，输入隐藏，仅本次运行有效。按 Ctrl+C 取消。")
         try:
             with warnings.catch_warnings():
@@ -96,12 +96,14 @@ def authorize(check):
         except (EOFError, getpass.GetPassWarning):
             raise SetupError("当前终端不能隐藏输入。请换用系统终端。") from None
     if not key:
-        raise SetupError(f"未配置 {name} 或 SAIG_API_KEY。请在交互终端用 --cloud 启动并隐藏输入，或去掉 --cloud。")
+        print("未配置比赛 API；页面仍可打开，模型操作会提示配置。")
+        return False
     if not re.fullmatch(r"[!-~]{1,512}", key) or key.lower().startswith(("sk-proj-", "sk-svcacct-", "sk-admin-")):
         raise SetupError("授权格式不适用于比赛网关，请检查后重试。")
     os.environ[name] = key
     os.environ[f"SAIG{NUMBER}_MODEL"] = model
     print(f"云端配置格式通过，模型 {model}。未联网验证授权。实际使用可能计费。")
+    return True
 
 
 def bind(port, cloud, database=None):
@@ -166,7 +168,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="临时启动、自检后退出，不访问云端")
     parser.add_argument("--no-browser", action="store_true", help="只打印网址")
     parser.add_argument("--port", type=int, default=8717, help="本机端口，0 表示自动分配")
-    parser.add_argument("--cloud", action="store_true", help="显式启用比赛网关，按使用量计费")
+    parser.add_argument("--cloud", action="store_true", help="在终端隐藏输入缺少的比赛授权，模型按使用量计费")
     parser.add_argument("--db", type=Path, default=ROOT / "demo.sqlite3", help="指定本店数据库路径")
     args = parser.parse_args()
     if sys.version_info < (3,10):
@@ -179,18 +181,15 @@ def main():
     check_files()
     import sqlite3
     import tempfile
-    os.environ["SAIG17_PROVIDER"] = "cloud" if args.cloud else ("presets" if os.getenv("SAIG17_PROVIDER") == "presets" else "local")
+    os.environ["SAIG17_PROVIDER"] = "cloud"
     import server
     optional = [file for file in server.DESKTOP_FILES if not (server.DICTATION / file).is_file()]
     print("未启用可选桌面离线语音，可用键盘或设备听写。" if optional else "已找到桌面离线语音资源。")
-    if args.cloud:
-        authorize(args.check)
-    else:
-        print("使用本地意图分类器和菜单规则，无需密钥。启用比赛云端可用 --cloud。")
+    authorized = authorize(args.check, args.cloud)
     try:
         with tempfile.TemporaryDirectory() as temp:
             db = Path(temp) / "check.sqlite3" if args.check else args.db
-            with bind(args.port, args.cloud, db) as http:
+            with bind(args.port, authorized, db) as http:
                 serve(http, args.check, not args.no_browser)
     except sqlite3.Error:
         raise SetupError("数据库不可用。请检查目录权限或以 --db 指向可写的新文件。") from None

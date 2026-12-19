@@ -61,10 +61,10 @@ WORDS = re.compile(r"请问|请|你好|帮我|给我|我想|我要|看看|看|�
                    r"堂食|打包|带走|外带|来|想吃|我|想|还要|吃|喝(?!的)|要|点|加|和|跟|再|可以|吗|呢|的|吧")
 PREVIOUS = re.compile(r"(?:就|我要|来)?(这两样|这些|这个|刚才的|刚才那两样)(?:各([一二两三1-3])份)?")
 HELP = "我还没听明白。可以说“来一碗面，打包”，也可以直接点选。"
-TIMEOUT = 6
+TIMEOUT = 90
 CONCURRENCY = 2
 _SLOTS = threading.BoundedSemaphore(CONCURRENCY)
-MODELS = ("qwen4-max", "qwen3.8-flash")
+MODELS = ("qwen3.8-flash", "qwen4-max")
 
 
 def compatible(model, token):
@@ -95,8 +95,9 @@ def config(session=None):
         local = session.provider == "local"
         return dict(provider="mock" if local else "cloud",model=session.model,ready=not local,
                     timeoutMs=round(TIMEOUT*1000),maxConcurrent=CONCURRENCY)
-    cloud = os.getenv("SAIG17_PROVIDER") == "cloud"
-    model = os.getenv("SAIG17_MODEL", MODELS[0])
+    cloud = os.getenv("SAIG17_PROVIDER", "cloud") == "cloud"
+    model = (os.getenv("SAIG17_MODEL") or os.getenv("SAIG_CHAT_MODEL")
+             or os.getenv("SAIG_TEXT_MODEL") or os.getenv("SAIG_MODEL") or MODELS[0])
     # Contest environment variables are scoped to the contest endpoint.
     valid = cloud and model in MODELS
     token = (os.getenv("SAIG17_API_KEY") or os.getenv("SAIG_API_KEY")) if valid else None
@@ -408,12 +409,16 @@ def _request_json(profile,prompt,question):
         conn.request("POST",path,body=body,headers=headers)
         response = conn.getresponse()
         if response.status != 200:
-            raise ProviderError({401:"unauthorized",403:"forbidden",429:"limited",
+            raise ProviderError({400:"request_rejected",401:"unauthorized",402:"limited",403:"forbidden",
+                                 404:"request_rejected",422:"request_rejected",429:"limited",
                                  408:"timeout",504:"timeout"}.get(response.status, "unavailable"))
-        raw = response.read(16385)
-        if len(raw) > 16384:
-            raise ValueError("response too large")
-        content = providers.content(profile.provider,json.loads(raw, object_pairs_hook=_unique_fields))
+        raw = response.read(262145)
+        if len(raw) > 262144:
+            raise ProviderError("truncated")
+        data = json.loads(raw, object_pairs_hook=_unique_fields)
+        if profile.provider == "saig" and data["choices"][0].get("finish_reason") == "length":
+            raise ProviderError("truncated")
+        content = providers.content(profile.provider,data)
         if not isinstance(content,str):
             raise ValueError()
         fenced=re.fullmatch(r"\s*```(?:json)?\s*(\{.*\})\s*```\s*",content,re.I|re.S)
@@ -718,7 +723,7 @@ def _availability(text, menu, previous):
                 availability=True,listed=[row["id"] for row in rows],message="、".join(statuses)+"。")
 
 
-def answer(text, menu, previous=None, session=None):
+def answer(text, menu, previous=None, session=None, *, model_required=False):
     menu = {item["id"]: item for item in menu}
     source = "mock"
     local=False
@@ -758,6 +763,8 @@ def answer(text, menu, previous=None, session=None):
             source = "cloud"
         else:
             source = "mock" if reason == "rules" else "fallback"
+            if model_required:
+                raise Clarify("模型未配置或结果未通过校验，请重试或直接点选菜单。")
             try:
                 intent, mode, options = _plan(text, previous, menu)
                 choice = options[0]

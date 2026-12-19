@@ -78,6 +78,8 @@ def request(profile,prompt,question):
         payload=dict(model=model,messages=[dict(role='system',content=prompt),dict(role='user',content=question)])
         if profile.provider=='openai':
             payload.update(max_completion_tokens=800,store=False)
+        elif profile.provider=='saig':
+            payload.update(max_tokens=4096,temperature=0)
         else:
             payload.update(max_tokens=350,temperature=0)
     return url.netloc,url.path+suffix,headers,payload
