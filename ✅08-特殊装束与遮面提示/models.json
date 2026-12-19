@@ -1,0 +1,54 @@
+[
+  {
+    "path": "street-notes/files/chinese-clip-vit-base-patch16/model_quantized.onnx",
+    "kind": "research",
+    "sha256": "a2c2849329eafb24100acec5a9421a39f8cb445296444c5c98855b69e5e7a751",
+    "bytes": 190842404,
+    "url": "https://huggingface.co/Xenova/chinese-clip-vit-base-patch16/resolve/f26904860903e70e050b8f48255e5f48401816e9/onnx/model_quantized.onnx"
+  },
+  {
+    "path": "street-notes/files/chinese-clip-vit-base-patch16/vocab.txt",
+    "kind": "research",
+    "sha256": "45bbac6b341c319adc98a532532882e91a9cefc0329aa57bac9ae761c27b291c",
+    "bytes": 109540,
+    "url": "https://huggingface.co/Xenova/chinese-clip-vit-base-patch16/resolve/f26904860903e70e050b8f48255e5f48401816e9/vocab.txt"
+  },
+  {
+    "path": "street-notes/files/detector/yolox_s.onnx",
+    "kind": "upstream",
+    "sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+    "bytes": 35858002,
+    "url": "https://huggingface.co/opencv/object_detection_yolox/resolve/78c368f74ce73ee28fc7a1be418a598c71b58b52/object_detection_yolox_2022nov.onnx"
+  },
+  {
+    "path": "street-notes/files/dino/model-fixedmask.onnx",
+    "kind": "upstream",
+    "sha256": "ae9a0026953c6d5ce5a97b421af84c065d7f07173971cb105edb0071868fc180",
+    "bytes": 694767730,
+    "url": "https://huggingface.co/mtbui2010/grounding-dino-tiny-fixedmask-ONNX/resolve/982ee3f092cf35b0ed4c1251e1e0f4121909edf4/model-fixedmask.onnx"
+  },
+  {
+    "path": "street-notes/files/dino/vocab.txt",
+    "kind": "upstream",
+    "sha256": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3",
+    "bytes": 231508,
+    "url": "https://huggingface.co/mtbui2010/grounding-dino-tiny-fixedmask-ONNX/resolve/982ee3f092cf35b0ed4c1251e1e0f4121909edf4/vocab.txt"
+  },
+  {
+    "path": "street-notes/files/siglip2/vision_model_quantized.onnx",
+    "kind": "upstream",
+    "sha256": "5f2b401c1a4fc095702a5d45348e17ad46c4f87064085365b43c6e8eaa5c0070",
+    "bytes": 94553333,
+    "url": "https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX/resolve/dedd1e35000301332db9d8d769b3c0f9d5af72ad/onnx/vision_model_quantized.onnx"
+  },
+  {
+    "path": "saig-03-04-06-08-local/files/cover.npz",
+    "kind": "generated"
+  },
+  {
+    "path": "street-cover-real-v2/files/context.npz",
+    "kind": "research",
+    "sha256": "0fe001a3d92ed5df28b2372310e7b63215aa54915f4761907d4f997c73120dd3",
+    "bytes": 225594
+  }
+]
