@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f7f7f7">
+  <title>企业 AI 转型快速诊断 · 棱镜</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23242424' d='M20 1 39 36H1Z'/%3E%3Cpath fill='%23bdbdbd' d='M20 1 25 36 10 24Z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+
+  <script src="/static/appearance.js"></script>
+  <link rel="stylesheet" href="/static/appearance.css">
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <defs>
+      <symbol id="prism" viewBox="0 0 40 40">
+        <path d="M20 1 39 36H1Z" fill="currentColor"/>
+        <path d="M20 1 25 36 10 24Z" fill="var(--af-border,#d4d4d4)"/>
+        <path d="M10 24 25 36H1Z" fill="var(--af-border-control,#858585)"/>
+      </symbol>
+      <symbol id="architecture" viewBox="0 0 360 156">
+        <defs>
+          <pattern id="grid" width="40" height="20" patternUnits="userSpaceOnUse">
+            <path d="m0 0 40 20m0-20L0 20" stroke="#92dbff" stroke-width=".6" opacity=".32"/>
+          </pattern>
+          <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset="1" stop-color="white"/></linearGradient>
+          <mask id="fading"><rect width="360" height="156" fill="url(#fade)"/></mask>
+          <linearGradient id="slab" x2=".95" y2=".6">
+            <stop stop-color="#7fdbff"/><stop offset="1" stop-color="#3371fa"/>
+          </linearGradient>
+          <linearGradient id="glass" x2=".18" y2="1">
+            <stop stop-color="#ddffff"/><stop offset=".65" stop-color="#7cf0ff" stop-opacity=".64"/><stop offset="1" stop-color="#348aff" stop-opacity=".5"/>
+          </linearGradient>
+          <g id="platform" stroke="#b8edff" stroke-width=".85" stroke-linejoin="round">
+            <path d="M-82 0 0 41 82 0V7L0 48-82 7Z" fill="#3054e3"/>
+            <path d="M-82 0 0 41V48L-82 7Z" fill="#659ffa"/>
+            <path d="M0-41 82 0 0 41-82 0Z" fill="url(#slab)" fill-opacity=".74"/>
+            <path d="M0-41 82 0 0 41-82 0Z" fill="url(#grid)"/>
+          </g>
+          <g id="tower" fill="none" stroke="#d8ffff" stroke-width=".8" stroke-linejoin="round">
+            <path d="M-20-64 0-54V10L-20 0Z" fill="url(#glass)"/>
+            <path d="M20-64 0-54V10L20 0Z" fill="#498bff" fill-opacity=".68"/>
+            <path d="M-20-64 0-74 20-64 0-54Z" fill="#c9ffff"/>
+            <path d="M-15-61V2M-10-59V5M-5-57V7M5-56V7M10-59V5M15-61V2" opacity=".46"/>
+            <path d="m-20-52 20 10 20-10m-40 13 20 10 20-10m-40 13 20 10 20-10m-40 13 20 10 20-10" opacity=".55"/>
+          </g>
+        </defs>
+        <rect x="60" width="300" height="156" mask="url(#fading)" fill="url(#grid)"/>
+        <g transform="translate(250 84)">
+          <path d="M-119 28 0 87 119 28 0-32Z M-94 5V-66M94 5V-66M-50-52v-35M52-40v-41" fill="none" stroke="#92e1ff" stroke-dasharray="3 4"/>
+          <use href="#platform" y="18" opacity=".6"/>
+          <use href="#platform" y="8" opacity=".78"/>
+          <use href="#platform" y="-2"/>
+          <use href="#tower" y="-6"/>
+          <use href="#tower" transform="translate(-35 4) scale(1 .59)"/>
+          <use href="#tower" transform="translate(35 4) scale(1 .76)"/>
+          <use href="#tower" transform="translate(0 20) scale(1 .44)"/>
+          <path d="M-148 23 -94-4 -94-40M94 -27V-5L135 15M-122 42l36 18 28-14" fill="none" stroke="#99ebff"/>
+          <g fill="#ccffff"><circle cx="-94" cy="-40" r="3"/><circle cx="94" cy="-27" r="3"/><circle cx="-86" cy="60" r="3"/><circle cx="-148" cy="23" r="2"/></g>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+  <header class="mast">
+    <div class="wrap bar">
+      <div class="brand"><svg class="logo" aria-hidden="true"><use href="#prism"/></svg><strong>棱镜</strong></div>
+      <h1>企业 AI 转型快速诊断</h1>
+      <div class="utility">
+        <button id="examples" type="button" hidden>载入样例</button>
+        <button id="reset" type="button" hidden>重新开始</button>
+      <saig-appearance data-saig-switch></saig-appearance></div>
+    </div>
+  </header>
+  <main class="wrap" id="app">
+    <p role="status" class="loading">正在准备访谈…</p>
+    <noscript>请开启 JavaScript 后刷新页面。</noscript>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+  <div role="status" id="toast"></div>
+</body>
+</html>

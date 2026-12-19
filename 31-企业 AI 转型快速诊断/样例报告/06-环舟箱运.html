@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>环舟箱运 · 虚构样例 · 报表与对账 · 企业 AI 转型快速诊断</title>
+<style>
+* { box-sizing:border-box }
+body {
+  margin:0; padding:24px 0; background:#e9eef6; color:#23314b;
+  font:15px/1.68 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+}
+section {
+  max-width:210mm; margin:auto; padding:12mm; background:white;
+  box-shadow:0 6px 30px #162f5812;
+}
+section + section { margin-top:24px }
+header, .agent-title {
+  display:flex; justify-content:space-between; gap:.5em 1em; align-items:baseline;
+}
+header {
+  border-top:4px solid #284adc; padding-top:12px; color:#495f7d;
+  font-size:.86em;
+}
+header b { color:#284adc; flex:none; letter-spacing:.09em }
+header b::before {
+  content:""; display:inline-block; width:1.2em; height:1.1em; margin-right:.5em;
+  vertical-align:-.12em; clip-path:polygon(50% 0,100% 100%,0 100%);
+  background:linear-gradient(110deg,#284fff 43%,#83eeff 44% 60%,#2042ce 61%);
+}
+header span { text-align:right }
+h1, h2, h3, p, dl, ol, dd, ul { margin:0 }
+h1, h2, h3 { color:#102652; line-height:1.35 }
+h1, .plan-title {
+  font:700 2.15em/1.35 "Songti SC","STSong","SimSun",serif;
+  margin:.5em 0 .15em;
+}
+.company { color:#455e83; font-weight:600; font-size:1.13em }
+.priority {
+  margin:1.25em 0 .75em; padding:.75em 1em;
+  border-left:3px solid #284fff; background:#f0f5ff;
+}
+.priority b { margin-right:1em; color:#2444c8 }
+h2 { margin:1.45em 0 .55em; font-size:1.2em }
+table { border-collapse:collapse; width:100%; table-layout:fixed; font-size:.94em }
+.deliverable {display:block;font-size:.85em;color:#53678b;font-weight:400}
+th, td { text-align:left; padding:.55em .45em; border-bottom:1px solid #ced8e8 }
+thead th { color:#234283; background:#eaf1ff; font-weight:600 }
+thead th:first-child { width:36% }
+thead th:last-child { width:24% }
+td:last-child, thead th:last-child { text-align:right }
+td:last-child { color:#193baf; font-weight:650 }
+.number { color:#284adc; margin-right:.65em; font-family:Georgia,serif }
+.budget { margin-top:.65em; font-size:.93em }
+.inputs { display:grid; grid-template-columns:1fr 1fr; column-gap:1.7em }
+dl { font-size:.94em }
+dl div { display:grid; grid-template-columns:6em 1fr; gap:.5em; padding:.26em 0 }
+.inputs div { border-bottom:1px solid #e1e7f1 }
+dt { color:#475d82 }
+ul { padding-left:1.25em; font-size:.94em }
+li::marker { color:#284adc }
+footer {
+  padding-top:.75em; margin-top:1.35em; border-top:1px solid #97add4;
+  font-size:.85em; color:#43587b;
+}
+article { border-top:1px solid #97add4; margin-top:1.25em; padding-top:1em }
+h3 { font-size:1.25em }
+h3 .number { font-size:1.23em }
+.agent-title p { color:#2346a5; font-size:.9em; text-align:right }
+.reason { margin:.45em 0 .65em }
+ol {
+  list-style:none; padding:0; display:grid; grid-template-columns:repeat(3,1fr);
+  gap:1em; margin-bottom:.5em; font-size:.9em;
+}
+ol li {
+  position:relative; padding:.65em .75em; background:#eff5ff;
+  border-top:1px solid #b4cdfd; color:#193777;
+}
+ol li + li::before {
+  content:"›"; position:absolute; right:100%; top:50%; transform:translateY(-50%);
+  width:.71em; text-align:center; font-size:1.4em; color:#4071d3;
+}
+article dl div { grid-template-columns:5em 1fr; padding:.14em 0 }
+article dt { font-weight:600 }
+@media screen and (max-width:720px) {
+  body { padding:0; background:white; font-size:14px }
+  section { padding:22px 5vw; box-shadow:none }
+  section + section { margin:0 }
+  h1, .plan-title { font-size:clamp(21px,5.7vw,28px) }
+  .inputs, ol { grid-template-columns:1fr }
+  ol { list-style:decimal inside; gap:.3em }
+  ol li + li::before { content:none }
+  .agent-title { display:block }
+  .agent-title p { text-align:left; margin-top:.2em }
+  table, tbody { display:block }
+  table { border-top:1px solid #ced8e8 }
+  thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  tr {
+    display:grid; grid-template-columns:1fr 1fr; gap:.15em .6em;
+    padding:.6em 0; border-bottom:1px solid #ced8e8;
+  }
+  th, td { padding:0; border:0 }
+  td:nth-child(2) { text-align:right; color:#475d82 }
+}
+@page { size:A4; margin:12mm 14mm }
+@media print {
+  body {
+    background:white; padding:0; font-size:10.6pt; line-height:1.55;
+    font-family:Arial,"STHeiti","Microsoft YaHei",sans-serif;
+    print-color-adjust:exact; -webkit-print-color-adjust:exact;
+  }
+  section { margin:0; padding:0; box-shadow:none }
+  section + section { break-before:page; margin-top:0 }
+  article, tr, dl div, li, footer, .priority { break-inside:avoid }
+  header, h1, h2, h3, .agent-title { break-after:avoid }
+}
+.signals,.score-grid,.road,.compare {display:grid;gap:9px;margin:.7em 0}
+.signals,.score-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+.signals {font-size:.85em;margin:1.3em 0}
+.signal {padding:.75em;background:#f3f6fd;border-radius:6px}
+.signal strong,.metric b,.road b,.compare b {display:block;color:#1d3faf}
+.track {display:flex;gap:3px;margin:6px 0}
+.track i {height:5px;flex:1;background:#d6e1f6;border-radius:2px}
+.track i.on {background:#3056de}
+.compare,.road {grid-template-columns:repeat(3,minmax(0,1fr));font-size:.91em}
+.road>div,.compare>div {padding:.85em;background:#eef3ff;border-top:2px solid #4065ee}
+.road span,.compare small {display:block;margin:.26em 0;color:#485c7e}
+.score {padding:.68em 0;border-bottom:1px solid #d7e1f3;break-inside:avoid}
+.score strong {display:flex;justify-content:space-between;gap:1em}
+.score strong span {color:#2346b3}
+.score-grid {font-size:.85em;margin-bottom:0}
+.metric b {padding:.2em .4em;margin-bottom:.25em;background:#eef2fe}
+.metric b.p4,.metric b.p5 {background:#d6f3ef;color:#10665f}
+.metric b.p1,.metric b.p2 {background:#fff1d9;color:#865212}
+.caption,.before,.condition {color:#4e6383;font-size:.9em}
+.before {background:#f5f7fa;padding:.4em .65em;margin-bottom:.45em}
+.condition {margin-top:.3em;color:#26449e}
+ol li:nth-child(2) {background:#e6f7f4;color:#0a5e58;border-color:#60b9ac}
+.alert {color:#a03a17}
+@media screen and (max-width:720px) {
+  .signals,.score-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .road,.compare {grid-template-columns:1fr}
+}
+@media print {
+  body {font-size:10pt;line-height:1.43}
+  th,td {padding:.33em .42em}
+  .signals {margin:.8em 0}
+  .priority {margin-block:.9em .55em}
+  .inputs div {padding:.17em 0}
+  h2 {margin-top:1.1em}
+  article {margin-top:.82em;padding-top:.65em}
+  article dl {font-size:.90em}
+  .agent-title h3 {font-size:1.15em}
+  .reason {margin:.35em 0}
+  ol li {padding:.45em .55em}
+  .signals,.score-grid,.road,.compare {break-inside:avoid}
+  .compare .offer {padding:.7em;font-size:.94em}
+  .compare .charge {font-size:.93em}
+}
+.offer {display:flex;flex-direction:column}
+.offer p {margin:.5em 0;color:#475d82}
+.charge {display:flex;justify-content:space-between;gap:.3em;border-top:1px solid #d4dfef;padding:.45em 0;font-size:.93em}
+.charge :last-child {text-align:right}
+.charge.sum {margin-top:auto;border-top:1px solid #7290c5}
+.charge strong {color:#183f92}
+.evidence {border-top:1px solid #ced8e8;padding:.8em 0;font-size:.95em;break-inside:avoid}
+.evidence h3 {font-size:1.06em;margin-bottom:.35em}
+.evidence a {display:inline-block;font-size:.94em;color:#2149ae;margin:.4em 0;text-underline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+<section>
+<header><b>棱镜　/　01 决策摘要</b><span>云端 AI 生成 · qwen4-max</span></header>
+<h1>企业 AI 转型快速诊断</h1>
+<p class="company">环舟箱运 · 虚构样例 · 报表与对账</p>
+<p class="priority"><b>优先方向</b>建议先试「经营复盘助手」，只改交接双方的一张确认单。</p>
+<p>初步推断，具体岗位、材料和异常情况待核实。周转箱出租业务中，跨仓归还的破损箱在报表里被重复计数，仓库与调度重算。若状态明细与统计口径未统一，重叠归属可能仍难判定。三案同属报表与对账环节的替代选择，先按首选试一张交接确认单。</p>
+<h2>三个独立 Agent 方案 · 任选其一</h2>
+<table aria-label="各智能体试点周期及费用">
+<thead><tr><th scope="col">智能体</th><th scope="col">建议</th>
+<th scope="col">预计周期</th><th scope="col">一次性开发费</th></tr></thead>
+<tbody><tr>
+<th scope="row"><span class="number">01</span>经营复盘助手<small class="deliverable">可追溯的汇总表 · 业务主管复核</small></th>
+<td>首选</td><td>5–7 个工作日</td>
+<td>¥1,000–8,400</td>
+</tr><tr>
+<th scope="row"><span class="number">02</span>异常追溯助手<small class="deliverable">异常追溯卡 · 业务负责人复核</small></th>
+<td>独立备选</td><td>5–7 个工作日</td>
+<td>¥1,000–7,700</td>
+</tr><tr>
+<th scope="row"><span class="number">03</span>跨表对账助手<small class="deliverable">逐笔差异清单 · 双方经办人复核</small></th>
+<td>独立备选</td><td>5–7 个工作日</td>
+<td>¥1,000–9,100</td>
+</tr></tbody>
+</table>
+<p class="budget">三项独立估价，费用不相加。首选开发费上限 ¥8,400，在首期预算 ¥80,000 以内。</p>
+<h2>企业画像与实施偏好</h2>
+<div class="signals"><div class="signal"><strong>近 30 天复发</strong><div class="track" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div>6–20 次</div><div class="signal"><strong>证据来源</strong><div class="track" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i></div>可复核 2 类</div><div class="signal"><strong>试点协作</strong><div class="track" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></div>交接双方共用一份确认单</div><div class="signal"><strong>执行权限</strong><div class="track" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></div>可做内部标记，必须能撤销并查日志</div></div>
+<dl class="inputs"><div><dt>业务现场</dt><dd>我们出租周转箱,跨仓归还的破损箱被重复计数,仓库和调度重算了报表。</dd></div><div><dt>只改一处</dt><dd>报表与对账</dd></div><div><dt>具体断点</dt><dd>同一批记录算了两遍，汇总数不可信</dd></div><div><dt>实际后果</dt><dd>内部返工或反复确认</dd></div><div><dt>复发次数</dt><dd>6–20 次</dd></div><div><dt>复盘证据</dt><dd>表格台账、订单或库存明细</dd></div><div><dt>验收底线</dt><dd>出过事的样本，助手仍没发现</dd></div><div><dt>革新力度</dt><dd>交接双方共用一份确认单</dd></div><div><dt>授权边界</dt><dd>可做内部标记，必须能撤销并查日志</dd></div><div><dt>单项预算</dt><dd>最多 8 万元</dd></div></dl>
+<h2>实施提醒</h2><ul><li>经办人混入已知异常和正常样本。重现了问题却没有提示，就停止试用。</li><li>只允许可撤回的内部标记，须记录日志并测试撤销。</li><li>各方案都可单独试用，先查资料来源和授权。原始记录与其他环节保持不变。</li><li>只比较一次性开发费。维护和模型用量另列，订阅、硬件、生产系统对接及等待授权另计。</li></ul>
+<footer>周期和开发费按项目设定计算，模型用量为演示假设。实际报价需核实数据质量、系统接口和交付范围。本报告不承诺收益。</footer>
+</section>
+<section>
+<header><b>棱镜　/　02 选择依据</b><span>环舟箱运 · 虚构样例</span></header>
+<h2 class="plan-title">三个方案，如何选一个</h2>
+<p class="caption">四项各 1–5 分，等权合计。先看是否命中这次问题，再看证据和试点条件。总分不代表收益。</p>
+<div class="score"><strong>经营复盘助手<span>13 / 20</span></strong><div class="score-grid"><div class="metric"><b class="p5">业务价值　5</b>命中断点，内部返工或反复确认</div><div class="metric"><b class="p2">AI 适配度　2</b>规则计算，AI 解释</div><div class="metric"><b class="p4">数据可用性　4</b>可查台账、订单或库存</div><div class="metric"><b class="p2">实施可行性　2</b>确认双方交接，须测撤销</div></div></div><div class="score"><strong>异常追溯助手<span>12 / 20</span></strong><div class="score-grid"><div class="metric"><b class="p2">业务价值　2</b>仅在此类问题存在时选用</div><div class="metric"><b class="p4">AI 适配度　4</b>提取、分类与比对</div><div class="metric"><b class="p4">数据可用性　4</b>可查订单或库存、台账</div><div class="metric"><b class="p2">实施可行性　2</b>确认双方交接，须测撤销</div></div></div><div class="score"><strong>跨表对账助手<span>10 / 20</span></strong><div class="score-grid"><div class="metric"><b class="p2">业务价值　2</b>仅在此类问题存在时选用</div><div class="metric"><b class="p2">AI 适配度　2</b>规则计算，AI 解释</div><div class="metric"><b class="p4">数据可用性　4</b>可查台账、订单或库存</div><div class="metric"><b class="p2">实施可行性　2</b>确认双方交接，须测撤销</div></div></div>
+<h2>单项试跑计划</h2>
+<div class="road"><div><b>01　核实</b><span>业务主管</span>请业务主管核实状态明细与已约定的统计口径。</div><div><b>02　回放</b><span>经办人与复核人</span>经办人混入已知异常和正常样本。重现了问题却没有提示，就停止试用。</div><div><b>03　去留</b><span>企业主</span>用未参与调试的记录复验。触碰验收底线或越权就停用，保留原流程。</div></div>
+<p class="caption">只选一项试跑。若复盘证据指向另一种原因，可直接换选对应方案，无需先实施其他方案。</p>
+<footer>评分与报价来自本地规则。样本质量、接口授权和责任分工需在启动前复核。维护和模型费用见后文。</footer>
+</section>
+<section>
+<header><b>棱镜　/　03 实施建议</b><span>环舟箱运 · 虚构样例 · 报表与对账</span></header>
+<h2 class="plan-title">三个独立方案的实施说明</h2>
+<p class="caption">每个方案单独交付。原流程待核实，试点由人准备，助手处理，最终由人确认。</p>
+<article>
+<div class="agent-title">
+<h3><span class="number">01</span>经营复盘助手</h3>
+<p>5–7 个工作日 · ¥1,000–8,400</p>
+</div>
+<p class="reason">破损箱跨仓归还重复计数，先以已知异常样本检验汇总能否标出重叠。</p>
+<p class="before">原流程推定　汇集业务记录 → 人工核对 → 负责人签认</p><ol aria-label="试点流程"><li>业务主管提供表格台账与业务明细，核实统计口径</li><li>助手依规则去重结果解释重叠，附原单索引与可撤回标记</li><li>业务主管复核汇总表，测试标记撤销并查日志</li></ol>
+<dl>
+<div><dt>异常接管</dt><dd>统计口径未定时列出争议项，业务主管裁定。</dd></div><div><dt>风险控制</dt><dd>只允许可撤回的内部标记，须记录日志并测试撤销。金额与对外承诺须人工确认。</dd></div>
+<div><dt>验收方法</dt><dd>已知重复样本须标重叠附原单索引，正常样本通过；未提示或撤销失败即停试用。</dd></div>
+<div><dt>估算依据</dt><dd>1 人负责 5–7 天。第 2 人按需并行最多 5 天（规则1天、交接2天、权限1天、例外测试1天）。共 5–12 人日，每人每天 ¥200–700。</dd></div>
+</dl><p class="condition">交付可追溯的汇总表 · 业务主管复核。请业务主管核实状态明细与已约定的统计口径。</p>
+</article><article>
+<div class="agent-title">
+<h3><span class="number">02</span>异常追溯助手</h3>
+<p>5–7 个工作日 · ¥1,000–7,700</p>
+</div>
+<p class="reason">若汇总异常说不清源头与经办岗位，可选此项按批次追索来源线索。</p>
+<p class="before">原流程推定　汇集业务记录 → 人工核对 → 负责人签认</p><ol aria-label="试点流程"><li>业务负责人提供台账异常行，批次变更记录待补登记</li><li>助手按批次关联明细，摘出来源与建议新增的经办岗位</li><li>业务负责人复核追溯卡，核对原单并试撤销标记查日志</li></ol>
+<dl>
+<div><dt>异常接管</dt><dd>无法匹配原单时由负责人回查，禁止猜测责任。</dd></div><div><dt>风险控制</dt><dd>只允许可撤回的内部标记，须记录日志并测试撤销。金额与对外承诺须人工确认。</dd></div>
+<div><dt>验收方法</dt><dd>批次齐全样本须溯源到原单；变更记录缺失只标待补，不指认岗位。</dd></div>
+<div><dt>估算依据</dt><dd>1 人负责 5–7 天。第 2 人按需并行最多 4 天（交接2天、权限1天、例外测试1天）。共 5–11 人日，每人每天 ¥200–700。</dd></div>
+</dl><p class="condition">交付异常追溯卡 · 业务负责人复核。请业务负责人核实汇总异常行与对应原始记录。</p>
+</article><article>
+<div class="agent-title">
+<h3><span class="number">03</span>跨表对账助手</h3>
+<p>5–7 个工作日 · ¥1,000–9,100</p>
+</div>
+<p class="reason">若仓库与调度两份台账数量对不上，可选此项按单号逐笔定位差异。</p>
+<p class="before">原流程推定　汇集业务记录 → 人工核对 → 负责人签认</p><ol aria-label="试点流程"><li>双方经办人提供同期间两份脱敏明细，确认单号口径</li><li>助手依规则逐笔比对结果，按单号归类缺单与跨期差异</li><li>双方经办人复核差异清单，试撤销标记并查日志</li></ol>
+<dl>
+<div><dt>异常接管</dt><dd>缺单号或跨期时交双方查单，不修改原账。</dd></div><div><dt>风险控制</dt><dd>只允许可撤回的内部标记，须记录日志并测试撤销。金额与对外承诺须人工确认。</dd></div>
+<div><dt>验收方法</dt><dd>数量一致的单号通过；不符只逐笔列差异，缺单或跨期标待补追问。</dd></div>
+<div><dt>估算依据</dt><dd>1 人负责 5–7 天。第 2 人按需并行最多 6 天（规则2天、交接2天、权限1天、例外测试1天）。共 5–13 人日，每人每天 ¥200–700。</dd></div>
+</dl><p class="condition">交付逐笔差异清单 · 双方经办人复核。请双方经办人核实同一期间的两份脱敏明细。</p>
+</article>
+<footer>云端 AI 生成 · qwen4-max　·　开发费、维护费和模型费分开估算。请由业务负责人复核方案和验收条件。</footer>
+</section>
+<section>
+<header><b>棱镜　/　04 费用依据</b><span>环舟箱运 · 虚构样例</span></header>
+<h2 class="plan-title">单项实施明细</h2>
+<p>三选一。每项开发周期为 5–7 个工作日，维护按质保期满后首年预留，模型按每月 1,000 次调用举例。</p>
+<div class="compare"><div class="offer">
+<b>经营复盘助手</b>
+<p>1 人负责 5–7 天。第 2 人按需并行最多 5 天（规则1天、交接2天、权限1天、例外测试1天）。共 5–12 人日，每人每天 ¥200–700。</p>
+<div class="charge"><span>样本整理</span><span>1 人日</span><span>¥200–700</span></div><div class="charge"><span>流程与样表</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>测试交付</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>并行协作</span><span>0–5 人日</span><span>¥0–3,500</span></div>
+<div class="charge sum"><strong>一次性开发费</strong><strong>¥1,000–8,400</strong></div>
+<div class="charge"><strong>维护上限</strong><strong>≤ ¥537.60 / 年</strong></div>
+<div class="charge"><strong>模型示例</strong><strong>¥35.00 / 月</strong></div>
+<p>每次假设输入 2,000、输出 500 Token。</p></div><div class="offer">
+<b>异常追溯助手</b>
+<p>1 人负责 5–7 天。第 2 人按需并行最多 4 天（交接2天、权限1天、例外测试1天）。共 5–11 人日，每人每天 ¥200–700。</p>
+<div class="charge"><span>样本整理</span><span>1 人日</span><span>¥200–700</span></div><div class="charge"><span>流程与样表</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>测试交付</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>并行协作</span><span>0–4 人日</span><span>¥0–2,800</span></div>
+<div class="charge sum"><strong>一次性开发费</strong><strong>¥1,000–7,700</strong></div>
+<div class="charge"><strong>维护上限</strong><strong>≤ ¥492.80 / 年</strong></div>
+<div class="charge"><strong>模型示例</strong><strong>¥19.00 / 月</strong></div>
+<p>每次假设输入 1,000、输出 300 Token。</p></div><div class="offer">
+<b>跨表对账助手</b>
+<p>1 人负责 5–7 天。第 2 人按需并行最多 6 天（规则2天、交接2天、权限1天、例外测试1天）。共 5–13 人日，每人每天 ¥200–700。</p>
+<div class="charge"><span>样本整理</span><span>1 人日</span><span>¥200–700</span></div><div class="charge"><span>流程与样表</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>测试交付</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>并行协作</span><span>0–6 人日</span><span>¥0–4,200</span></div>
+<div class="charge sum"><strong>一次性开发费</strong><strong>¥1,000–9,100</strong></div>
+<div class="charge"><strong>维护上限</strong><strong>≤ ¥582.40 / 年</strong></div>
+<div class="charge"><strong>模型示例</strong><strong>¥70.00 / 月</strong></div>
+<p>每次假设输入 4,000、输出 1,000 Token。</p></div></div>
+<h2>报价依据与来源</h2>
+<div class="evidence"><h3>开发费 · 一次性</h3><p>项目设定为 1–2 人、5–7 个工作日，每人每天 ¥200–700。按实际参与人日计费，单项边界 ¥1,000–9,800。工资参照为 2025 年城镇私营单位信息传输、软件和信息技术服务业年均 ¥128,166，÷ 12 ÷ 21.75 ≈ ¥491/天，仅供对照。</p><a href="https://www.stats.gov.cn/sj/zxfb/202605/t20260515_1963707.html" target="_blank" rel="noopener noreferrer">国家统计局 · 2025 年工资表 5 ↗</a>　<a href="https://app.www.gov.cn/govdata/gov/202501/02/523227/article.html" target="_blank" rel="noopener noreferrer">人社部 · 计薪天数 ↗</a></div>
+<div class="evidence"><h3>维护费 · 按年</h3><p>参照湖南省政府投资项目预算指南，假设采用一级维护，每季度巡检、处理故障。质保期满后首年按开发费上限 × 8% × 0.8 预留。质保、最低服务费及新增功能另议。</p><a href="https://czt.hunan.gov.cn/xxgk/zcfg/zcwj/202404/33289657/files/2cf2f790dc97450b8fb256e785e0412f.pdf" target="_blank" rel="noopener noreferrer">湖南省财政厅 · 运维表 9、10 ↗</a></div>
+<div class="evidence"><h3>模型费 · 按量</h3><p>本地价格库 · 2026-12-19。Qwen4-Max 北京区标准价，每百万 Token 输入 ¥10、输出 ¥30（含思考）。月费示例按 1,000 次 ×（单次输入量 × 输入价 + 单次输出量 × 输出价）÷ 100 万。实际用量及网关账单为准。</p><a href="https://help.aliyun.com/zh/model-studio/qwen4-max" target="_blank" rel="noopener noreferrer">阿里云 · Qwen4-Max 价格 ↗</a></div>
+<footer>工资及运维资料核对于 2026-12-19。点击来源可查看原文。实际采购前请核对范围、质保和网关费率。</footer>
+</section>
+</main>
+</body>
+</html>

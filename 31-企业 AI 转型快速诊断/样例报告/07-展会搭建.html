@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>企业主访谈 · 5 问 · 撤展押金资料编号配齐 · 企业 AI 转型快速诊断</title>
+<style>
+* { box-sizing:border-box }
+body {
+  margin:0; padding:24px 0; background:#e9eef6; color:#23314b;
+  font:15px/1.68 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+  overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+}
+section {
+  max-width:210mm; margin:auto; padding:12mm; background:white;
+  box-shadow:0 6px 30px #162f5812;
+}
+section + section { margin-top:24px }
+header, .agent-title {
+  display:flex; justify-content:space-between; gap:.5em 1em; align-items:baseline;
+}
+header {
+  border-top:4px solid #284adc; padding-top:12px; color:#495f7d;
+  font-size:.86em;
+}
+header b { color:#284adc; flex:none; letter-spacing:.09em }
+header b::before {
+  content:""; display:inline-block; width:1.2em; height:1.1em; margin-right:.5em;
+  vertical-align:-.12em; clip-path:polygon(50% 0,100% 100%,0 100%);
+  background:linear-gradient(110deg,#284fff 43%,#83eeff 44% 60%,#2042ce 61%);
+}
+header span { text-align:right }
+h1, h2, h3, p, dl, ol, dd, ul { margin:0 }
+h1, h2, h3 { color:#102652; line-height:1.35 }
+h1, .plan-title {
+  font:700 2.15em/1.35 "Songti SC","STSong","SimSun",serif;
+  margin:.5em 0 .15em;
+}
+.company { color:#455e83; font-weight:600; font-size:1.13em }
+.priority {
+  margin:1.25em 0 .75em; padding:.75em 1em;
+  border-left:3px solid #284fff; background:#f0f5ff;
+}
+.priority b { margin-right:1em; color:#2444c8 }
+h2 { margin:1.45em 0 .55em; font-size:1.2em }
+table { border-collapse:collapse; width:100%; table-layout:fixed; font-size:.94em }
+.deliverable {display:block;font-size:.85em;color:#53678b;font-weight:400}
+th, td { text-align:left; padding:.55em .45em; border-bottom:1px solid #ced8e8 }
+thead th { color:#234283; background:#eaf1ff; font-weight:600 }
+thead th:first-child { width:36% }
+thead th:last-child { width:24% }
+td:last-child, thead th:last-child { text-align:right }
+td:last-child { color:#193baf; font-weight:650 }
+.number { color:#284adc; margin-right:.65em; font-family:Georgia,serif }
+.budget { margin-top:.65em; font-size:.93em }
+.inputs { display:grid; grid-template-columns:1fr 1fr; column-gap:1.7em }
+dl { font-size:.94em }
+dl div { display:grid; grid-template-columns:6em 1fr; gap:.5em; padding:.26em 0 }
+.inputs div { border-bottom:1px solid #e1e7f1 }
+dt { color:#475d82 }
+ul { padding-left:1.25em; font-size:.94em }
+li::marker { color:#284adc }
+footer {
+  padding-top:.75em; margin-top:1.35em; border-top:1px solid #97add4;
+  font-size:.85em; color:#43587b;
+}
+article { border-top:1px solid #97add4; margin-top:1.25em; padding-top:1em }
+h3 { font-size:1.25em }
+h3 .number { font-size:1.23em }
+.agent-title p { color:#2346a5; font-size:.9em; text-align:right }
+.reason { margin:.45em 0 .65em }
+ol {
+  list-style:none; padding:0; display:grid; grid-template-columns:repeat(3,1fr);
+  gap:1em; margin-bottom:.5em; font-size:.9em;
+}
+ol li {
+  position:relative; padding:.65em .75em; background:#eff5ff;
+  border-top:1px solid #b4cdfd; color:#193777;
+}
+ol li + li::before {
+  content:"›"; position:absolute; right:100%; top:50%; transform:translateY(-50%);
+  width:.71em; text-align:center; font-size:1.4em; color:#4071d3;
+}
+article dl div { grid-template-columns:5em 1fr; padding:.14em 0 }
+article dt { font-weight:600 }
+@media screen and (max-width:720px) {
+  body { padding:0; background:white; font-size:14px }
+  section { padding:22px 5vw; box-shadow:none }
+  section + section { margin:0 }
+  h1, .plan-title { font-size:clamp(21px,5.7vw,28px) }
+  .inputs, ol { grid-template-columns:1fr }
+  ol { list-style:decimal inside; gap:.3em }
+  ol li + li::before { content:none }
+  .agent-title { display:block }
+  .agent-title p { text-align:left; margin-top:.2em }
+  table, tbody { display:block }
+  table { border-top:1px solid #ced8e8 }
+  thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+  tr {
+    display:grid; grid-template-columns:1fr 1fr; gap:.15em .6em;
+    padding:.6em 0; border-bottom:1px solid #ced8e8;
+  }
+  th, td { padding:0; border:0 }
+  td:nth-child(2) { text-align:right; color:#475d82 }
+}
+@page { size:A4; margin:12mm 14mm }
+@media print {
+  body {
+    background:white; padding:0; font-size:10.6pt; line-height:1.55;
+    font-family:Arial,"STHeiti","Microsoft YaHei",sans-serif;
+    print-color-adjust:exact; -webkit-print-color-adjust:exact;
+  }
+  section { margin:0; padding:0; box-shadow:none }
+  section + section { break-before:page; margin-top:0 }
+  article, tr, dl div, li, footer, .priority { break-inside:avoid }
+  header, h1, h2, h3, .agent-title { break-after:avoid }
+}
+.signals,.score-grid,.road,.compare {display:grid;gap:9px;margin:.7em 0}
+.signals,.score-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+.signals {font-size:.85em;margin:1.3em 0}
+.signal {padding:.75em;background:#f3f6fd;border-radius:6px}
+.signal strong,.metric b,.road b,.compare b {display:block;color:#1d3faf}
+.track {display:flex;gap:3px;margin:6px 0}
+.track i {height:5px;flex:1;background:#d6e1f6;border-radius:2px}
+.track i.on {background:#3056de}
+.compare,.road {grid-template-columns:repeat(3,minmax(0,1fr));font-size:.91em}
+.road>div,.compare>div {padding:.85em;background:#eef3ff;border-top:2px solid #4065ee}
+.road span,.compare small {display:block;margin:.26em 0;color:#485c7e}
+.score {padding:.68em 0;border-bottom:1px solid #d7e1f3;break-inside:avoid}
+.score strong {display:flex;justify-content:space-between;gap:1em}
+.score strong span {color:#2346b3}
+.score-grid {font-size:.85em;margin-bottom:0}
+.metric b {padding:.2em .4em;margin-bottom:.25em;background:#eef2fe}
+.metric b.p4,.metric b.p5 {background:#d6f3ef;color:#10665f}
+.metric b.p1,.metric b.p2 {background:#fff1d9;color:#865212}
+.caption,.before,.condition {color:#4e6383;font-size:.9em}
+.before {background:#f5f7fa;padding:.4em .65em;margin-bottom:.45em}
+.condition {margin-top:.3em;color:#26449e}
+ol li:nth-child(2) {background:#e6f7f4;color:#0a5e58;border-color:#60b9ac}
+.alert {color:#a03a17}
+@media screen and (max-width:720px) {
+  .signals,.score-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .road,.compare {grid-template-columns:1fr}
+}
+@media print {
+  body {font-size:10pt;line-height:1.43}
+  th,td {padding:.33em .42em}
+  .signals {margin:.8em 0}
+  .priority {margin-block:.9em .55em}
+  .inputs div {padding:.17em 0}
+  h2 {margin-top:1.1em}
+  article {margin-top:.82em;padding-top:.65em}
+  article dl {font-size:.90em}
+  .agent-title h3 {font-size:1.15em}
+  .reason {margin:.35em 0}
+  ol li {padding:.45em .55em}
+  .signals,.score-grid,.road,.compare {break-inside:avoid}
+  .compare .offer {padding:.7em;font-size:.94em}
+  .compare .charge {font-size:.93em}
+}
+.offer {display:flex;flex-direction:column}
+.offer p {margin:.5em 0;color:#475d82}
+.charge {display:flex;justify-content:space-between;gap:.3em;border-top:1px solid #d4dfef;padding:.45em 0;font-size:.93em}
+.charge :last-child {text-align:right}
+.charge.sum {margin-top:auto;border-top:1px solid #7290c5}
+.charge strong {color:#183f92}
+.evidence {border-top:1px solid #ced8e8;padding:.8em 0;font-size:.95em;break-inside:avoid}
+.evidence h3 {font-size:1.06em;margin-bottom:.35em}
+.evidence a {display:inline-block;font-size:.94em;color:#2149ae;margin:.4em 0;text-underline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+<section>
+<header><b>棱镜　/　01 决策摘要</b><span>云端 AI 生成 · qwen4-max</span></header>
+<h1>企业 AI 转型快速诊断</h1>
+<p class="company">企业主访谈 · 5 问 · 撤展押金资料编号配齐</p>
+<p class="priority"><b>优先方向</b>建议先验证「换展位对应确认单草稿」。断点在销售收到变更邮件后未更新对应表；邮件撤场前两天已到，早于工长发照片和财务审批。</p>
+<p>已知财务不到半天办完；上月八笔换展位因销售未更新对应表，项目经理周四才配齐，客户催退押金。其余笔次及照片情况未核实，属推测。</p>
+<h2>三个独立 Agent 方案 · 任选其一</h2>
+<table aria-label="各智能体试点周期及费用">
+<thead><tr><th scope="col">智能体</th><th scope="col">建议</th>
+<th scope="col">预计周期</th><th scope="col">一次性开发费</th></tr></thead>
+<tbody><tr>
+<th scope="row"><span class="number">01</span>换展位对应确认单草稿<small class="deliverable">逐笔新旧展位对应确认单草稿（待核准） · 项目经理复核</small></th>
+<td>首选</td><td>5–7 个工作日</td>
+<td>¥1,000–7,000</td>
+</tr><tr>
+<th scope="row"><span class="number">02</span>押金资料齐备核对表<small class="deliverable">撤场前逐笔齐备或缺项核对表 · 项目经理复核</small></th>
+<td>独立备选</td><td>5–7 个工作日</td>
+<td>¥1,000–7,700</td>
+</tr><tr>
+<th scope="row"><span class="number">03</span>换展位交接断点核查<small class="deliverable">八笔换展位交接时间线断点核查表 · 销售主管复核</small></th>
+<td>独立备选 · 小样</td><td>5–7 个工作日</td>
+<td>¥1,000–4,900</td>
+</tr></tbody>
+</table>
+<p class="budget">三项独立估价，费用不相加。首选开发费上限 ¥7,000，在首期预算 ¥30,000 以内。标注小样的方案沿用原访谈的单步验证范围。</p>
+<h2>企业画像与实施偏好</h2>
+
+<dl class="inputs"><div><dt>聚焦环节</dt><dd>撤展押金资料编号配齐</dd></div><div><dt>原因判断</dt><dd>断点在销售收到变更邮件后未更新对应表；邮件撤场前两天已到，早于工长发照片和财务审批。</dd></div><div><dt>第 4 答</dt><dd>对,都有旧展位号、新展位号和生效时间,我逐封核对过,八笔邮件都写得清楚。确定是换展位后销售漏更新映射表,…</dd></div><div><dt>第 5 答</dt><dd>八笔都是撤场前两天收到,发件时间已查证。没换展位的对照单没出现拖延。其余情况不清楚,就按现有信息结束访谈…</dd></div><div><dt>复盘材料</dt><dd>上月八笔主办方变更邮件、旧对应表、脱敏退押金清单，可回放；照片暂不提供</dd></div><div><dt>待核实</dt><dd>旧表是否唯一覆盖内部编号，有无多次或口头换展位</dd></div><div><dt>试点范围</dt><dd>跨部门</dd></div><div><dt>授权边界</dt><dd>草稿经人工批准后才能使用。</dd></div><div><dt>预算上限</dt><dd>¥30,000</dd></div><div><dt>验收底线</dt><dd>另取本月未参与回放的换展位笔次盲测，草稿错配新旧号或该转人却自行匹配即判失败</dd></div></dl>
+<h2>实施提醒</h2><ul><li>先核实：旧表是否唯一覆盖内部编号，有无多次或口头换展位</li><li>范围和权限仅为试点建议，未明确时按保留流程、人工操作评估。未经批准不执行。</li><li>只比较一次性开发费。维护和模型用量另列，订阅、硬件、生产系统对接及等待授权另计。</li></ul>
+<footer>周期和开发费按项目设定计算，模型用量为演示假设。实际报价需核实数据质量、系统接口和交付范围。本报告不承诺收益。</footer>
+</section>
+<section>
+<header><b>棱镜　/　02 选择依据</b><span>企业主访谈 · 5 问</span></header>
+<h2 class="plan-title">三个方案，如何选一个</h2>
+<p class="caption">各维度由模型根据访谈初评，每项 1–5 分。对照回答核实选择理由，分数不代表收益。</p>
+<div class="score"><strong>换展位对应确认单草稿<span>17 / 20</span></strong><div class="score-grid"><div class="metric"><b class="p5">业务价值　5</b>撤场前补齐新旧映射</div><div class="metric"><b class="p4">AI 适配度　4</b>邮件三要素表述清晰</div><div class="metric"><b class="p4">数据可用性　4</b>八封邮件已逐封核对</div><div class="metric"><b class="p4">实施可行性　4</b>只出草稿不碰退款审批</div></div></div><div class="score"><strong>押金资料齐备核对表<span>15 / 20</span></strong><div class="score-grid"><div class="metric"><b class="p4">业务价值　4</b>撤场前先暴露配不齐笔</div><div class="metric"><b class="p4">AI 适配度　4</b>多字段逐笔核对适合</div><div class="metric"><b class="p3">数据可用性　3</b>脱敏清单字段待核实</div><div class="metric"><b class="p4">实施可行性　4</b>只出核对表不改流程</div></div></div><div class="score"><strong>换展位交接断点核查<span>14 / 20</span></strong><div class="score-grid"><div class="metric"><b class="p3">业务价值　3</b>定位断点在哪一环</div><div class="metric"><b class="p4">AI 适配度　4</b>跨邮件与表时间关联</div><div class="metric"><b class="p4">数据可用性　4</b>发件时间已查证可回放</div><div class="metric"><b class="p3">实施可行性　3</b>需销售配合确认口径</div></div></div>
+<h2>单项试跑计划</h2>
+<div class="road"><div><b>01　核实</b><span>项目经理</span>销售同意把变更邮件转入共用确认单，项目经理承诺核准后使用</div><div><b>02　回放</b><span>经办人与复核人</span>另取本月未参与回放的换展位笔次盲测，草稿错配新旧号或该转人却自行匹配即判失败</div><div><b>03　去留</b><span>企业主</span>用未参与调试的样本复验，漏掉关键异常或越权就停用。</div></div>
+<p class="caption">三个方案可独立选择。只验证其中一个，其他流程保持不变。</p>
+<footer>评分为模型初评，报价按本地规则估算。样本质量、接口授权和责任分工需在启动前复核。维护和模型费用见后文。</footer>
+</section>
+<section>
+<header><b>棱镜　/　03 实施建议</b><span>企业主访谈 · 5 问 · 撤展押金资料编号配齐</span></header>
+<h2 class="plan-title">三个独立方案的实施说明</h2>
+<p class="caption">每个方案单独交付。原流程待核实，试点由人准备，助手处理，最终由人确认。</p>
+<article>
+<div class="agent-title">
+<h3><span class="number">01</span>换展位对应确认单草稿</h3>
+<p>5–7 个工作日 · ¥1,000–7,000</p>
+</div>
+<p class="reason">邮件三要素已逐封核实，销售漏更新是唯一断点，先补映射最直接，项目经理也愿核准。</p>
+<p class="before">原流程推定　主办方把换展位邮件发给销售 → 工长撤场当天发内部编号照片 → 项目经理用旧表配齐后交财务</p><ol aria-label="试点流程"><li>销售转变更邮件，项目经理给旧表</li><li>抽旧号、新号、生效时间，比旧表内部编号</li><li>项目经理逐笔核准，人工登记共用确认单</li></ol>
+<dl>
+<div><dt>异常接管</dt><dd>新旧号对不上、多次换展位或生效时间缺失即停转项目经理；不写入生产系统，退款审批与客户答复交财务、经营者</dd></div><div><dt>风险控制</dt><dd>草稿经人工批准后才能使用。金额、对外决定及紧急程度须由人确认，不写回生产系统。</dd></div>
+<div><dt>验收方法</dt><dd>正:一封三要素齐,草稿列旧号新号生效日待核准;反:旧号在旧表无记录,标不匹配转项目经理,不猜配</dd></div>
+<div><dt>估算依据</dt><dd>提取检索。1 人负责 5–7 天。第 2 人按需并行最多 3 天（交接2天、权限1天）。共 5–10 人日，每人每天 ¥200–700。</dd></div>
+</dl><p class="condition">交付逐笔新旧展位对应确认单草稿（待核准） · 项目经理复核。销售同意把变更邮件转入共用确认单，项目经理承诺核准后使用</p>
+</article><article>
+<div class="agent-title">
+<h3><span class="number">02</span>押金资料齐备核对表</h3>
+<p>5–7 个工作日 · ¥1,000–7,700</p>
+</div>
+<p class="reason">若销售一时难以即时转邮件，先按笔暴露编号缺项，让项目经理撤场前知道哪笔配不齐。</p>
+<p class="before">原流程推定　主办方把换展位邮件发给销售 → 工长撤场当天发内部编号照片 → 项目经理用旧表配齐后交财务</p><ol aria-label="试点流程"><li>项目经理给脱敏清单、旧表、变更邮件</li><li>按内部编号核对展位号、生效日、必填项</li><li>项目经理判齐或缺项，销售补邮件后再核</li></ol>
+<dl>
+<div><dt>异常接管</dt><dd>清单缺展位号或一号多映即停转项目经理；退款金额、对外催复与紧急程度由人决定</dd></div><div><dt>风险控制</dt><dd>草稿经人工批准后才能使用。金额、对外决定及紧急程度须由人确认，不写回生产系统。</dd></div>
+<div><dt>验收方法</dt><dd>正:内部编号与清单展位号一致,判齐备;反:清单仍是旧展位号,判缺项转项目经理,不改数</dd></div>
+<div><dt>估算依据</dt><dd>条件核对。1 人负责 5–7 天。第 2 人按需并行最多 4 天（规则1天、交接2天、权限1天）。共 5–11 人日，每人每天 ¥200–700。</dd></div>
+</dl><p class="condition">交付撤场前逐笔齐备或缺项核对表 · 项目经理复核。脱敏清单含展位号与内部编号字段，且必填项口径由项目经理确认</p>
+</article><article>
+<div class="agent-title">
+<h3><span class="number">03</span>换展位交接断点核查</h3>
+<p>5–7 个工作日 · ¥1,000–4,900</p>
+</div>
+<p class="reason">若销售与项目经理对谁漏更新有分歧，先用八笔时间线定交接确认点，再谈补映射。</p>
+<p class="before">原流程推定　主办方把换展位邮件发给销售 → 工长撤场当天发内部编号照片 → 项目经理用旧表配齐后交财务</p><ol aria-label="试点流程"><li>经营者提供八笔邮件、旧表、脱敏清单</li><li>关联发件时间、映射版本、资料交齐日</li><li>销售主管与项目经理确认断点及交接点</li></ol>
+<dl>
+<div><dt>异常接管</dt><dd>发件时间或交齐日期缺失即标待核实交经营者；不认定个人责任，不对外答复客户</dd></div><div><dt>风险控制</dt><dd>仅做脱敏小样，中间一步由助手验证。金额、对外决定及紧急程度须由人确认，不写回生产系统。</dd></div>
+<div><dt>验收方法</dt><dd>正:邮件早撤场两天、配齐晚三天,标映射未更新;反:发件时间缺失,标待核实不推责任</dd></div>
+<div><dt>估算依据</dt><dd>跨记录关联。1 人负责 5–7 天。无需第二人。共 5–7 人日，每人每天 ¥200–700。</dd></div>
+</dl><p class="condition">交付八笔换展位交接时间线断点核查表 · 销售主管复核。邮件发件时间、旧表版本与清单交齐日期可对齐，销售主管参与</p>
+</article>
+<footer>云端 AI 生成 · qwen4-max　·　开发费、维护费和模型费分开估算。请由业务负责人复核方案和验收条件。</footer>
+</section>
+<section>
+<header><b>棱镜　/　04 费用依据</b><span>企业主访谈 · 5 问</span></header>
+<h2 class="plan-title">单项实施明细</h2>
+<p>三选一。每项开发周期为 5–7 个工作日，维护按质保期满后首年预留，模型按每月 1,000 次调用举例。</p>
+<div class="compare"><div class="offer">
+<b>换展位对应确认单草稿</b>
+<p>提取检索。1 人负责 5–7 天。第 2 人按需并行最多 3 天（交接2天、权限1天）。共 5–10 人日，每人每天 ¥200–700。</p>
+<div class="charge"><span>样本整理</span><span>1 人日</span><span>¥200–700</span></div><div class="charge"><span>流程与样表</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>测试交付</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>并行协作</span><span>0–3 人日</span><span>¥0–2,100</span></div>
+<div class="charge sum"><strong>一次性开发费</strong><strong>¥1,000–7,000</strong></div>
+<div class="charge"><strong>维护上限</strong><strong>≤ ¥448.00 / 年</strong></div>
+<div class="charge"><strong>模型示例</strong><strong>¥19.00 / 月</strong></div>
+<p>每次假设输入 1,000、输出 300 Token。</p></div><div class="offer">
+<b>押金资料齐备核对表</b>
+<p>条件核对。1 人负责 5–7 天。第 2 人按需并行最多 4 天（规则1天、交接2天、权限1天）。共 5–11 人日，每人每天 ¥200–700。</p>
+<div class="charge"><span>样本整理</span><span>1 人日</span><span>¥200–700</span></div><div class="charge"><span>流程与样表</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>测试交付</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>并行协作</span><span>0–4 人日</span><span>¥0–2,800</span></div>
+<div class="charge sum"><strong>一次性开发费</strong><strong>¥1,000–7,700</strong></div>
+<div class="charge"><strong>维护上限</strong><strong>≤ ¥492.80 / 年</strong></div>
+<div class="charge"><strong>模型示例</strong><strong>¥35.00 / 月</strong></div>
+<p>每次假设输入 2,000、输出 500 Token。</p></div><div class="offer">
+<b>换展位交接断点核查</b>
+<p>跨记录关联。1 人负责 5–7 天。无需第二人。共 5–7 人日，每人每天 ¥200–700。</p>
+<div class="charge"><span>样本整理</span><span>1 人日</span><span>¥200–700</span></div><div class="charge"><span>流程与样表</span><span>2–3 人日</span><span>¥400–2,100</span></div><div class="charge"><span>测试交付</span><span>2–3 人日</span><span>¥400–2,100</span></div>
+<div class="charge sum"><strong>一次性开发费</strong><strong>¥1,000–4,900</strong></div>
+<div class="charge"><strong>维护上限</strong><strong>≤ ¥313.60 / 年</strong></div>
+<div class="charge"><strong>模型示例</strong><strong>¥70.00 / 月</strong></div>
+<p>每次假设输入 4,000、输出 1,000 Token。</p></div></div>
+<h2>报价依据与来源</h2>
+<div class="evidence"><h3>开发费 · 一次性</h3><p>项目设定为 1–2 人、5–7 个工作日，每人每天 ¥200–700。按实际参与人日计费，单项边界 ¥1,000–9,800。工资参照为 2025 年城镇私营单位信息传输、软件和信息技术服务业年均 ¥128,166，÷ 12 ÷ 21.75 ≈ ¥491/天，仅供对照。</p><a href="https://www.stats.gov.cn/sj/zxfb/202605/t20260515_1963707.html" target="_blank" rel="noopener noreferrer">国家统计局 · 2025 年工资表 5 ↗</a>　<a href="https://app.www.gov.cn/govdata/gov/202501/02/523227/article.html" target="_blank" rel="noopener noreferrer">人社部 · 计薪天数 ↗</a></div>
+<div class="evidence"><h3>维护费 · 按年</h3><p>参照湖南省政府投资项目预算指南，假设采用一级维护，每季度巡检、处理故障。质保期满后首年按开发费上限 × 8% × 0.8 预留。质保、最低服务费及新增功能另议。</p><a href="https://czt.hunan.gov.cn/xxgk/zcfg/zcwj/202404/33289657/files/2cf2f790dc97450b8fb256e785e0412f.pdf" target="_blank" rel="noopener noreferrer">湖南省财政厅 · 运维表 9、10 ↗</a></div>
+<div class="evidence"><h3>模型费 · 按量</h3><p>本地价格库 · 2026-12-19。Qwen4-Max 北京区标准价，每百万 Token 输入 ¥10、输出 ¥30（含思考）。月费示例按 1,000 次 ×（单次输入量 × 输入价 + 单次输出量 × 输出价）÷ 100 万。实际用量及网关账单为准。</p><a href="https://help.aliyun.com/zh/model-studio/qwen4-max" target="_blank" rel="noopener noreferrer">阿里云 · Qwen4-Max 价格 ↗</a></div>
+<footer>工资及运维资料核对于 2026-12-19。点击来源可查看原文。实际采购前请核对范围、质保和网关费率。</footer>
+</section>
+</main>
+</body>
+</html>
