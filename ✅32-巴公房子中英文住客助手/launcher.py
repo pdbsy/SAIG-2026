@@ -1,14 +1,12 @@
 """Cross-platform, cloud-only launcher. Requires only Python 3.11+."""
 import argparse
 import errno
-import getpass
 import json
 import os
 from pathlib import Path
 import sys
 import subprocess
 import threading
-import warnings
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parent
@@ -38,24 +36,6 @@ def check_files():
                 raise SetupError(f'{name} 内容损坏，请重新解压。') from None
 
 
-def workspace_key():
-    """Only use the shared loader in the original development tree on macOS."""
-    if sys.platform != 'darwin' or ROOT.parts[-2:] != ('SAIG-60', '32'):
-        return ''
-    hub = ROOT.parents[1] / '演示中心'
-    if not (hub / 'cloud_service.py').is_file():
-        return ''
-    sys.path.insert(0, str(hub))
-    try:
-        from cloud_service import configuration
-        env, _ = configuration('32', os.environ)
-        return env['SAIG_API_KEY']
-    except (ImportError, RuntimeError, KeyError):
-        return ''
-    finally:
-        sys.path.pop(0)
-
-
 def configure():
     import qwen
     if qwen.MODEL not in qwen.MODELS:
@@ -66,28 +46,16 @@ def configure():
         raise SetupError('SAIG32_BASE_URL 应为 HTTPS 基础地址，不可包含账号、查询参数或密钥。') from None
     print('目标模型服务  ' + urlsplit(qwen.base_url()).hostname)
     if name == 'SAIG_API_KEY':
-        value = (os.getenv('SAIG32_API_KEY', '').strip() or os.getenv(name, '').strip()
-                 or workspace_key())
+        value = (os.getenv('SAIG32_API_KEY', '').strip() or os.getenv(name, '').strip())
     else:
-        print('自定义接口需要独立密钥。请确认目标服务可信，勿使用比赛默认密钥。')
         value = os.getenv(name, '').strip()
-    if not value:
-        if not sys.stdin.isatty():
-            raise SetupError(f'未配置 {name}。请在终端交互启动或由服务端注入。')
-        print('首次使用请提供自己的 API Key。输入隐藏，仅本次进程有效。按 Ctrl+C 取消。')
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter('error', getpass.GetPassWarning)
-                value = getpass.getpass(f'{name} > ').strip()
-        except (getpass.GetPassWarning, EOFError):
-            raise SetupError('无法隐藏输入，请使用支持安全输入的终端。') from None
-    if name == 'SAIG32_CUSTOM_API_KEY' and value and value in (
-            os.getenv('SAIG_API_KEY', '').strip(), os.getenv('SAIG32_API_KEY', '').strip()):
-        raise SetupError('自定义服务不能复用比赛接口的密钥，请配置独立授权。')
-    os.environ[name] = value
-    os.environ['SAIG_CLOUD_ENABLED'] = '1'
+        if value and value in (os.getenv('SAIG_API_KEY', '').strip(), os.getenv('SAIG32_API_KEY', '').strip()):
+            raise SetupError('自定义服务不能复用比赛接口的密钥，请配置独立授权。')
+    if value:
+        os.environ[name] = value
+    os.environ['SAIG_CLOUD_ENABLED'] = '1' if value else '0'
     if not qwen.available():
-        raise SetupError(f'{name} 为空或格式错误。请检查授权后重新启动。')
+        print('未配置有效模型授权，问答、拟题及翻译会提示不可用。请配置后重启。')
 
 
 def probe():
@@ -162,7 +130,6 @@ def main():
             return 0
         configure()
         print(f'Qwen   {qwen.MODEL}   /   仅供本机演示，提问、拟题和翻译可能消耗额度。')
-        probe()
         serve(args.port, not args.no_browser)
     except SetupError as exc:
         print(str(exc), file=sys.stderr)

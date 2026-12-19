@@ -416,8 +416,6 @@ def main():
     parser = argparse.ArgumentParser(description='Bagong House guest demo')
     parser.add_argument('--port', type=int, default=8732)
     args = parser.parse_args()
-    if not qwen.available():
-        parser.error('Qwen authorization required. Run launcher.py to configure access.')
     with HotelServer(('127.0.0.1', args.port), Handler) as server:
         print(f'Bagong House demo: http://127.0.0.1:{args.port}/', flush=True)
         try:

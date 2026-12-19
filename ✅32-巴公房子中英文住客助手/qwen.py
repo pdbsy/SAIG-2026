@@ -68,7 +68,7 @@ def key_name():
 
 def credential():
     name = key_name()
-    key = os.environ.get(name, '').strip()
+    key = (os.environ.get('SAIG32_API_KEY', '') if name == 'SAIG_API_KEY' else '').strip() or os.environ.get(name, '').strip()
     if name == 'SAIG32_CUSTOM_API_KEY' and key in (
             os.getenv('SAIG_API_KEY', '').strip(), os.getenv('SAIG32_API_KEY', '').strip()):
         raise Unavailable('auth')
@@ -79,7 +79,7 @@ def credential():
 
 def available():
     try:
-        return os.getenv('SAIG_CLOUD_ENABLED') == '1' and MODEL in MODELS and bool(credential())
+        return os.getenv('SAIG_CLOUD_ENABLED', '1') == '1' and MODEL in MODELS and bool(credential())
     except Unavailable:
         return False
 
