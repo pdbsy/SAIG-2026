@@ -176,6 +176,9 @@ def pattern(prompt, key):
 
 
 class App(ThreadingHTTPServer):
+    # Cold page loads fetch the module graph, typefaces and thirteen drawings.
+    request_queue_size = 64
+
     def __init__(self, port=8722, key="", model=TEXT_MODELS[0], image_key=""):
         if model not in TEXT_MODELS:
             raise Problem(400, "请将 SAIG_TEXT_MODEL 设为 qwen3.8-flash 或 qwen4-max。")
@@ -258,7 +261,14 @@ class Handler(BaseHTTPRequestHandler):
             root = STATIC.resolve()
             target = (root / ("index.html" if route == "/" else route.lstrip("/"))).resolve()
             mime = TYPES.get(target.suffix.lower())
-            if not mime or not target.is_relative_to(root) or not target.is_file():
+            allowed = {"index.html", "app.css", "app.js", "appearance.css", "appearance.js",
+                       "art.js", "asset_manifest.js", "import_store.js", "library.js", "lineart.js",
+                       "logo.svg", "print.js", "provenance.js", "scene.js", "scene3d.js", "style_art.js",
+                       "af-crayon-hand.woff2", "af-frame.svg", "af-rule.svg",
+                       "fonts/NotoSerifSC-Bold.otf", "vendor/three.min.js"}
+            allowed.update(f"original_assets/jiang-an-{i:02}.svg" for i in range(1, 14))
+            if (not mime or not target.is_relative_to(root) or target.relative_to(root).as_posix() not in allowed
+                    or not target.is_file()):
                 raise Problem(404, "文件不存在。")
             self.reply(200, target.read_bytes(), mime)
         except Problem as exc:

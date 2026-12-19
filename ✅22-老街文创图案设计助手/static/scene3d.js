@@ -428,7 +428,7 @@ export function createProductPreview(container) {
     // Desktop: put the flat, trimmed artwork beside the textile or magnet.
     // Keep the camera optically centered on the mesh by shifting the frustum.
     const width=container.clientWidth,height=container.clientHeight
-    const paired=width>=660&&width/height>=(focusIndex===0?2.10:1.58)&&focusIndex>=0
+    const paired=width>=700&&width/height>=(focusIndex===0?2.10:1.58)&&focusIndex>=0
     container.parentElement?.classList.toggle('paired',paired)
     if(paired){
       const fraction=focusIndex===0?.23:.19

@@ -28,6 +28,7 @@ export function editionPlate(asset,colors){
   const [paper,ink,accent,trim]=colors.map(rgb)
   const warm=[ink,blend(ink,accent,.58),accent,blend(accent,paper,.5),paper]
   const cool=[ink,blend(ink,trim,.53),trim,blend(trim,paper,.55),paper]
+  const wash=[0,0,0]
   let covered=0
   for(let y=0;y<h;y++){
     for(let x=0;x<w;x++){
@@ -39,7 +40,9 @@ export function editionPlate(asset,colors){
       let value=ink,alpha
       if(asset.style==='ink'){
         const darkness=clamp((.94-light)*1.3)
-        value=blend(trim,ink,darkness)
+        // The six-million-pixel plate should not allocate an array per pixel.
+        for(let ch=0;ch<3;ch++)wash[ch]=Math.round(trim[ch]+(ink[ch]-trim[ch])*darkness)
+        value=wash
         alpha=edge*(.20*darkness+.8*darkness*darkness)
       }else if(asset.style==='silhouette'){
         alpha=edge*clamp((.72-light)*3)

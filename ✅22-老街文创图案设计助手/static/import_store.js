@@ -1,5 +1,5 @@
 // Imported source files and their rights records remain in the user's browser.
-const databaseName='ja-saig22-materials'
+const databaseName='ja-saig22-originals-v1'
 function openStore(){
   return new Promise((resolve,reject)=>{
     if(!globalThis.indexedDB){reject(Error('浏览器本机素材库不可用'));return}

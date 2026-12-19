@@ -147,22 +147,22 @@ function drawChoices(){
 let staticMode=false,focusIndex=0,printImages=[],flat=false
 function showSwatch(){
   const swatch=$('#printSwatch')
-  const single=focusIndex>=0&&!staticMode
+  const single=focusIndex>=0
   if(!single)flat=false
   $('.stage').classList.toggle('flat',flat)
   $('#picture').inert=flat
   $('#flatToggle').hidden=!single
-  $('#flatToggle span').textContent=flat?'返回 3D':'看平面稿'
-  $('.zoom-tools').hidden=flat
-  $('#previewHeading').textContent=staticMode?'产品预览':flat?'平面稿预览':'3D 实物预览'
-  $('#previewStatus').textContent=staticMode?'WebGL 不可用 · 静态样机示意':flat?'净尺寸 · 不含出血':'拖动旋转 · 滚轮或双指缩放'
+  $('#flatToggle span').textContent=flat?(staticMode?'返回样机':'返回 3D'):'看平面稿'
+  $('.zoom-tools').hidden=flat||staticMode
+  $('#previewHeading').textContent=flat?'平面稿预览':staticMode?'产品预览':'3D 实物预览'
+  $('#previewStatus').textContent=flat?'净尺寸 · 不含出血':staticMode?'WebGL 不可用 · 静态样机示意':'拖动旋转 · 滚轮或双指缩放'
   $('#viewDims').replaceChildren(...specs.flatMap((s,i)=>{
     if(single&&i!==focusIndex)return []
     const line=document.createElement('span')
     line.textContent=names[i]+(i===1?'印区 ':' ')+dim(s)
     return [line]
   }))
-  swatch.hidden=staticMode||focusIndex<0||!printImages[focusIndex]
+  swatch.hidden=focusIndex<0||!printImages[focusIndex]
   if(swatch.hidden)return
   const label=swatch.querySelector('figcaption')
   label.textContent=(focusIndex===1?'帆布包印花':'净尺寸图案')+' · '+dim(specs[focusIndex])
@@ -202,18 +202,19 @@ function renderPreview(){
     }
   }
   preview?.dispose();preview=null
-  showSwatch()
+  $('.stage').classList.remove('paired')
+  showProduct(flat?focusIndex:-1)
   const fallback=scene(images)
   fallback.dataset.renderer='static-fallback'
   container.replaceChildren(fallback)
-  $('#productFocus').hidden=$('.camera-tools').hidden=true
 }
 function showProduct(index,reset=false){
-  if(!preview)return
+  if(!preview&&!staticMode)return
   focusIndex=index
+  if(staticMode)flat=index>=0
   showSwatch()
-  if(reset)preview.reset()
-  else preview.focus(index)
+  if(reset)preview?.reset()
+  else preview?.focus(index)
   all('#productFocus button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.product)===index))
   if(index>=0&&$('#exportProduct').value!==String(index)){
     $('#exportProduct').value=String(index)
@@ -221,7 +222,7 @@ function showProduct(index,reset=false){
   }
 }
 all('#productFocus button').forEach(b=>b.onclick=()=>showProduct(Number(b.dataset.product)))
-$('#flatToggle').onclick=()=>{flat=!flat;showSwatch()}
+$('#flatToggle').onclick=()=>{if(staticMode)return showProduct(-1);flat=!flat;showSwatch()}
 // Arrow keys move within each group, while Tab still reaches every control.
 for(const group of [$('#choices'),$('#productFocus')])group.onkeydown=e=>{
   if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)||e.altKey||e.ctrlKey||e.metaKey)return
@@ -260,6 +261,7 @@ function render(){
 function updated(){
   drawChoices()
   render()
+  renderProofs()
 }
 async function api(route,body) {
   const res=await fetch('/api/'+route,body===undefined?{}:{
@@ -444,11 +446,53 @@ async function decodeBlob(blob){
   const url=URL.createObjectURL(blob)
   try{return await readImage(url)}finally{URL.revokeObjectURL(url)}
 }
+async function decodeImport(blob){
+  if(!blob.size||blob.size>20*1024*1024)throw Error('每项需为 20 MB 内的 PNG、JPEG 或 WebP')
+  const bytes=new Uint8Array(await blob.slice(0,12).arrayBuffer())
+  const match=(offset,...values)=>values.every((value,index)=>value===bytes[offset+index])
+  const valid=blob.type==='image/png'&&match(0,137,80,78,71,13,10,26,10)
+    ||blob.type==='image/jpeg'&&match(0,255,216,255)
+    ||blob.type==='image/webp'&&match(0,82,73,70,70)&&match(8,87,69,66,80)
+  if(!valid)throw Error('无法解码图像，请确认文件内容与 PNG、JPEG 或 WebP 格式一致')
+  return decodeBlob(blob)
+}
 async function fileDigest(data){
   const bytes=await crypto.subtle.digest('SHA-256',data)
   return [...new Uint8Array(bytes)].map(value=>value.toString(16).padStart(2,'0')).join('')
 }
+const localDevice=['127.0.0.1','localhost'].includes(location.hostname)||location.protocol==='file:'
+let privateLibrary=false
+$('#openStorage').onclick=()=>{
+  if(!localDevice||privateLibrary||!printFontReady)return
+  if(design.imports.length)return notify('为避免覆盖已导入的素材，请在导入前启用本机图库。')
+  lock($('#openStorage'),async()=>{
+    const records=await loadImportedRecords()
+    const known=new Set(defaultOpenAssets.map(item=>item.sha256)),ids=new Set()
+    const restored=[]
+    let pixels=0
+    if(records.length>12)throw Error('本机图库超出容量限制')
+    for(const record of records){
+      if(!/^IMPORT-(0[1-9]|1[0-2])$/.test(record?.id)||ids.has(record.id)||known.has(record.sha256)
+        ||!['自有','公有领域'].includes(record.license)||record.confirmed!==true
+        ||!['owner','source','scope','evidence','fileName'].every(k=>typeof record[k]==='string'&&record[k].trim())
+        ||!Number.isFinite(Date.parse(record.at))||!(record.blob instanceof Blob)
+        ||!['image/png','image/jpeg','image/webp'].includes(record.blob.type)||record.blob.size>20*1024*1024
+        ||await fileDigest(await record.blob.arrayBuffer())!==record.sha256)throw Error('本机素材记录不完整或指纹不符')
+      const image=await decodeImport(record.blob)
+      pixels+=image.naturalWidth*image.naturalHeight
+      if(pixels>100000000)throw Error('本机素材合计超过一亿像素')
+      ids.add(record.id);known.add(record.sha256)
+      restored.push({...record,image})
+    }
+    design.imports=restored
+    privateLibrary=true
+    $('#openStorage').hidden=true
+    $('#storageState').textContent='已启用本机图库，导入图片和权利记录会保存在此浏览器。请勿在共享设备上使用。'
+    closeImport();updated()
+  },error=>$('#storageState').textContent='无法启用本机图库，原记录已保留。仍可在当前页面导入。'+error.message)
+}
 async function saveLibrary(){
+  if(!privateLibrary)return null
   try{await writeImportedRecords(design.imports);return true}
   catch{return false}
 }
@@ -458,9 +502,9 @@ function baseSettings(editId=selection()?.assetId){
   const entries=design.imports.map(item=>'<button type="button" class="import-item" data-manage-import="'+esc(item.id)+'" aria-pressed="'+(item===base)+'">'+esc(item.fileName)+'</button>').join('')
   $('#importForm').hidden=false
   $('#importForm').innerHTML=
-    '<p>仅导入自有或公有领域图片。可批量加入同一作者、来源及权利条件的图片，最多 12 个。权利条件不同的图片请分批导入。已登记素材存放在此浏览器，可跨主题复用。</p>'+
+    '<p>仅导入自有或公有领域图片。可批量加入同一作者、来源及权利条件的图片，最多 12 个。权利条件不同的图片请分批导入。已登记素材可跨主题复用。</p>'+
     (entries?'<div id="importEntries" class="import-list"><b>我的素材 · '+design.imports.length+' 个</b><div>'+entries+'</div></div>':'')+
-    '<form id="baseForm"><label class="field">'+(base?'添加新素材（选文件时追加）':'批量选择图片')+'<input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple '+(!base?'required':'')+'></label>'+
+    '<form autocomplete="off" id="baseForm"><label class="field">'+(base?'添加新素材（选文件时追加）':'批量选择图片')+'<input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple '+(!base?'required':'')+'></label>'+
     '<div id="baseImage" class="import-preview"></div><div class="form-grid"><label class="field">作者<input id="owner" required maxlength="60" value="'+esc(base?.owner||'')+'"></label>'+
     '<label class="field">权利类型<select id="license"><option>自有</option><option>公有领域</option></select></label>'+
     '<label class="field">素材创作方式<select id="assetCreation"><option>来源方未披露</option><option>实拍或人工创作</option><option>AI 辅助创作</option><option>AI 生成</option></select></label>'+
@@ -484,8 +528,7 @@ function baseSettings(editId=selection()?.assetId){
       if(design.imports.length+files.length>12)throw Error('素材库最多容纳 12 个本机素材，请先移除无需使用的素材。')
       const decoded=[]
       for(const file of files){
-        if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>20*1024*1024)throw Error('每项需为 20 MB 内的 PNG、JPEG 或 WebP')
-        const image=await decodeBlob(file),sha256=await fileDigest(await file.arrayBuffer())
+        const image=await decodeImport(file),sha256=await fileDigest(await file.arrayBuffer())
         if([...defaultOpenAssets,...design.imports,...decoded].some(item=>item.sha256===sha256))throw Error('素材已在库中：'+file.name)
         decoded.push({image,blob:file,fileName:file.name,sha256})
       }
@@ -503,7 +546,7 @@ function baseSettings(editId=selection()?.assetId){
       const replacement=[choices[removed],...choices].find(id=>!used.has(id))
       Object.assign(design.presetSelections[removed],subjectFields(replacement))
     }
-    const saved=await saveLibrary();closeImport();updated();notify(saved?'已从本机素材库移除':'已从当前会话移除，浏览器储存不可用')
+    const saved=await saveLibrary();closeImport();updated();notify(saved===null?'已从当前页面移除':saved?'已从本机素材库移除':'已从当前会话移除，浏览器储存不可用')
   })
   $('#baseForm').onsubmit=e=>{
     e.preventDefault()
@@ -522,7 +565,7 @@ function baseSettings(editId=selection()?.assetId){
       }else {Object.assign(base,fields);first=base}
       applyMaterial(subjectFields(first.id))
       const saved=await saveLibrary();closeImport();$('#librarySearch').value='';$('#libraryCategory').value='import';updated()
-      notify(saved?'素材已入本机图库，可在各方案中复用':'素材已加入当前会话，浏览器未能持久保存')
+      notify(saved===null?'素材已导入当前页面，刷新即清除':saved?'素材已入本机图库，可在各方案中复用':'素材已加入当前会话，浏览器未能持久保存')
     })
   }
 }
@@ -610,7 +653,10 @@ function download(blob,name) {
   setTimeout(()=>URL.revokeObjectURL(url),60000)
 }
 
-$('#csv').onclick=()=>download(csvBlob(sourceCSV(allItems())),'江岸印社-素材来源.csv')
+$('#csv').onclick=()=>{
+  if(!printFontReady)return notify('印刷资源未就绪，无法下载来源表')
+  download(csvBlob(sourceCSV(allItems())),'江岸印社-素材来源.csv')
+}
 function checkAssets({s,i,id}) {
   const geometry=materialGeometry(design,i,s),pattern=design.ideas[i].pattern?.image
   if(!geometry?.crop)throw Error(id+' 素材没有可用轮廓，请选择另一张清晰素材。')
@@ -623,14 +669,75 @@ function checkAssets({s,i,id}) {
 }
 function creditText(asset){
   if(!asset)return ''
-  if(isImportedAsset(asset.id))return [asset.fileName+' / '+asset.owner,'来源：'+asset.source,'权利依据：'+asset.license+' / '+asset.evidence,'处理：'+asset.modification].join(' | ')
+  if(isImportedAsset(asset.id))return [asset.fileName+' / '+asset.owner,'来源：'+asset.source,'创作方式：'+asset.creation,'权利依据：'+asset.license+' / '+asset.evidence,'处理：'+asset.modification,'SHA-256：'+asset.sha256].join(' | ')
   return [asset.title+' / '+asset.author,'源码：'+asset.localFile,'来源：'+asset.creation,'权利依据：'+asset.license,'处理：'+asset.modification,'SHA-256：'+asset.sha256].join(' | ')
 }
 function motifCredit(asset){return [asset.label+' / '+asset.creator,'来源：'+asset.source,'权利依据：'+asset.license,'处理：'+asset.method].join(' | ')}
-function designCredit(i){return [creditText(openAssetFor(design,i)),...selectedMotifs(design,i).map(motifCredit)].filter(Boolean).join(' || ')}
+function designCredit(i){return [creditText(openAssetFor(design,i)),...selectedMotifs(design,i).map(motifCredit),design.model?'AI 构思：'+design.model:'AI 辅助开发 · 本地程序绘制'].filter(Boolean).join(' || ')}
 const csvBlob=rows=>new Blob([rows],{type:'text/csv;charset=utf-8'})
 const exportStatus=(items=allItems())=>!sourceCheck(items).ok||namedLandmarkNeedsBase(items)?'校样待核':proof&&review.ok?'已核对':'标准打样'
 const itemName=({id,j})=>id+'-'+names[j]
+
+// Draw guides only on disposable proof canvases. Never alter the product texture or exported pixels.
+function drawProof({s,i}){
+  const canvas=drawArt(design,i,s,540,true)
+  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height
+  for(const [offset,dashed] of [[s.bleed,false],[s.bleed+s.safe,true]]){
+    const x=w*offset/(s.width+2*s.bleed),y=h*offset/(s.height+2*s.bleed)
+    ctx.setLineDash(dashed?[8,6]:[])
+    for(const [color,line] of [['#fff',4],['#191919',2]]){
+      ctx.lineWidth=line;ctx.strokeStyle=color
+      ctx.strokeRect(x,y,w-2*x,h-2*y)
+    }
+  }
+  canvas.setAttribute('aria-hidden','true')
+  return canvas
+}
+function renderProofs(){
+  const grid=$('#proofGrid'),hint=$('#proofHint')
+  grid.replaceChildren()
+  if(!printFontReady)return
+  const pending=readSpecs().some((s,i)=>fields.some(key=>s[key]!==specs[i][key]))
+  const dirtyTheme=$('#theme').value.trim()!==design.theme
+  hint.textContent=pending?'请先保存尺寸':dirtyTheme?'请先生成新主题':'核对裁切与安全区'
+  $('#proofNote').hidden=pending||dirtyTheme
+  if(pending||dirtyTheme||!$('#proofSheet').open)return
+  let issues=0
+  for(const item of allItems()){
+    const {i,j,s,id}=item
+    const card=document.createElement('button')
+    card.type='button';card.dataset.proof=id
+    const name=document.createElement('b')
+    name.textContent=design.ideas[i].title+' · '+names[j]
+    card.append(name)
+    const note=document.createElement('small')
+    try{
+      const layout=checkAssets(item)
+      const records=sourceCheck([item])
+      if(!records.ok)throw Error(records.errors.join('，'))
+      card.append(drawProof(item))
+      note.textContent=dim(s)+' · 出血 '+s.bleed+' mm · 安全边距 '+s.safe+' mm · 主体 '+layout.ppi.toFixed(1)+' PPI'
+    }catch(error){
+      issues++
+      note.className='warn'
+      note.textContent=error.message
+    }
+    card.append(note)
+    card.onclick=()=>{
+      if(working)return
+      selected=i
+      focusIndex=j
+      flat=true
+      all('#choices .choice').forEach((button,index)=>button.setAttribute('aria-pressed',index===i))
+      render();showProduct(j)
+      $('#previewHeading').focus({preventScroll:true})
+      $('.preview-section').scrollIntoView({block:'start'})
+    }
+    grid.append(card)
+  }
+  hint.textContent=issues?issues+' 件需调整':'9 件 · 来源与主体分辨率已检查'
+}
+$('#proofSheet').ontoggle=renderProofs
 
 async function buildExport(items,scope,format) {
   const files=[]
@@ -646,10 +753,12 @@ async function buildExport(items,scope,format) {
   const indices=[...new Set(items.map(item=>item.i))]
   const master={width:160,height:160,bleed:0,safe:5,dpi:300}
   const includeMasters=format==='art'||(format==='zip'&&new Set(items.map(item=>item.j)).size>1)
+  // Validate the entire selection before encoding the first large image.
+  const layouts=format==='art'?[]:items.map(checkAssets)
   if(includeMasters){
+    for(const i of indices)checkAssets({s:master,i,id:'JA-0'+(i+1)})
     for(const i of indices){
       const id='JA-0'+(i+1)
-      checkAssets({s:master,i,id})
       const clean=drawArt(design,i,master)
       try{
         const data=await makePNG(clean,master.dpi,designCredit(i))
@@ -666,7 +775,6 @@ async function buildExport(items,scope,format) {
   const includePNG=format==='png'||format==='zip'
   const single=items.length===1&&format!=='zip'
   const ledger=[['成品编号','名称','净宽 mm','净高 mm','单边出血 mm','安全边距 mm','含出血 mm','含出血像素','输出 PPI','色彩','PDF页面尺寸 mm','裁切线','结果','素材来源','厂规','工艺备注','主体有效 PPI','主体图层使用像素','主体排版尺寸 mm']]
-  const layouts=items.map(checkAssets)
   $('#progress').hidden=false;$('#progress').max=items.length;$('#progress').value=0
   for(const [n,item] of items.entries()){
     const {i,j,s,id}=item
@@ -704,6 +812,7 @@ async function buildExport(items,scope,format) {
     '江岸印社 · '+design.theme+' · '+status,
     '打样工单　共 '+items.length+' 件。PDF 已含出血与外侧裁切线标记。按 100% 原尺寸打印，以 TrimBox 为成品尺寸，沿裁切线加工。',
     '文件用途　将「印刷稿」内 PDF 交给印厂。净尺寸预览 PNG 不含出血。'+(includeMasters?'「独立图案」为 160 × 160 mm、300 PPI 的方形母稿，每幅图案按编号对应下列成品，不能直接替代带出血的 PDF。':''),
+    '印刷设置　使用 100% 比例。TrimBox 为裁切框，BleedBox 为出血框。',
     '图案与来源　按文件编号前五位在素材来源.csv 中查询授权、提供者、原始链接、处理方式和文件指纹。',
     ...indices.map(i=>'JA-0'+(i+1)+'　'+design.ideas[i].title+' · '+openAssetFor(design,i).label+' · '+openAssetFor(design,i).license+(selectedMotifs(design,i).length?' · '+selectedMotifs(design,i).map(m=>m.label).join('、'):'')),
     '成品规格　逐件实测数据见印前检查.csv。以下单位均为毫米。',
@@ -753,8 +862,9 @@ $('#exportProduct').onchange=()=>{
   showProduct(Number($('#exportProduct').value))
   exportOptions()
 }
-$('#theme').oninput=clearFile
+$('#theme').oninput=()=>{clearFile();renderProofs()}
 $('#printSpecs').oninput=()=>{
+  renderProofs()
   $('#specError').textContent=''
   for(const field of all('#printSpecs [aria-invalid]')){
     field.removeAttribute('aria-invalid')
@@ -766,8 +876,17 @@ $('#export').onclick=async()=>{
   clearFile()
   const report=e=>$('#exportError').textContent=e.message
   if(!printFontReady)return report(Error('正在加载素材，请稍候'))
-  if($('#theme').value.trim()!==design.theme)return report(Error('主题已修改，请先生成三套图案。'))
-  if(readSpecs().some((s,i)=>fields.some(key=>s[key]!==specs[i][key])))return report(Error('印刷参数尚未保存，请先保存尺寸。'))
+  if($('#theme').value.trim()!==design.theme){
+    $('#theme').focus()
+    return report(Error('主题已修改，请先生成三套图案。'))
+  }
+  for(const [i,s] of readSpecs().entries()){
+    const key=fields.find(key=>s[key]!==specs[i][key])
+    if(!key)continue
+    $('#printDetails').open=true
+    $('#'+key+i).focus()
+    return report(Error('印刷参数尚未保存，请先保存尺寸。'))
+  }
   const scope=$('#exportScope').value,format=$('#exportFormat').value
   const index=Number($('#exportProduct').value)
   const items=allItems().filter(({i,j})=>scope==='all'||(scope==='product'?j===index:i===selected&&(scope==='style'||j===index)))
@@ -789,12 +908,15 @@ $('#export').onclick=async()=>{
 window.addEventListener('pagehide',event=>{
   if(!event.persisted){preview?.dispose();clearFile()}
 })
+window.addEventListener('pageshow',event=>{
+  if(event.persisted&&!localDevice)location.reload()
+})
 printSettings()
 async function startPrintFont(){
   try{
     const faces=await document.fonts.load('bold 24px "'+typeface+'"','江岸老街印 WUHAN · CHINA')
     if(!faces.length||faces.some(face=>face.status!=='loaded'))throw Error('印刷字体加载失败')
-    defaultOpenAssets=await Promise.all(manifest.openAssets.map(async asset=>{
+    async function verifiedImage(asset){
       const response=await fetch(asset.localUrl)
       if(!response.ok)throw Error('原创素材文件无法载入')
       const blob=await response.blob()
@@ -803,31 +925,31 @@ async function startPrintFont(){
       if(image.naturalWidth!==asset.width||image.naturalHeight!==asset.height)throw Error('原创素材尺寸与登记值不符')
       // Credits are preserved as Unicode metadata and in a companion file.
       return {...asset,image,verified:true}
-    }))
+    }
+    // Bound peak decoded image memory and concurrent network requests on small devices.
+    for(let i=0;i<manifest.openAssets.length;i+=4){
+      defaultOpenAssets.push(...await Promise.all(manifest.openAssets.slice(i,i+4).map(verifiedImage)))
+    }
     for(const {ids} of themeProfiles){
       const photos=ids.map(id=>defaultOpenAssets.find(a=>a.id===id))
       if(photos.some(p=>!p)||new Set(photos.map(p=>p.sha256)).size!==3)throw Error('主题的三张原创主体不全或重复')
     }
     design.openAssets=defaultOpenAssets
-    try{
-      const records=await loadImportedRecords()
-      const restored=await Promise.allSettled(records.filter(record=>isImportedAsset(record.id)&&record.blob instanceof Blob&&['自有','公有领域'].includes(record.license)&&record.confirmed===true).slice(0,12).map(async record=>{
-        if(await fileDigest(await record.blob.arrayBuffer())!==record.sha256)throw Error('本机素材指纹与来源记录不符')
-        return {...record,image:await decodeBlob(record.blob)}
-      }))
-      const known=new Set(defaultOpenAssets.map(item=>item.sha256))
-      design.imports=restored.filter(result=>result.status==='fulfilled').map(result=>result.value).filter(item=>{
-        if(known.has(item.sha256))return false
-        known.add(item.sha256);return true
-      })
-      if(restored.some(result=>result.status==='rejected'))notify('部分本机素材读取失败，请核对来源文件。')
-    }catch{ /* Private browsing can disable persistence. */ }
+    $('#openStorage').hidden=!localDevice
     design.presetSelections=automaticTheme(design.theme)
     printFontReady=true
     updated()
   }catch(e){
+    printFontReady=false
+    for(const button of all('#export,#csv,#generate,#saveSpecs,#test'))button.disabled=true
     notify('印刷字体或原创主体素材加载失败，请检查项目文件。')
-    $('#previewStatus').textContent='印刷资源未加载，请检查本地文件或重新打开页面'
+    $('#previewStatus').textContent='印刷资源未加载，已停用导出。'+e.message
+    $('#picture').replaceChildren()
+    const retry=document.createElement('button')
+    retry.className='secondary'
+    retry.textContent='重新加载工作台'
+    retry.onclick=()=>location.reload()
+    $('#picture').append(retry)
     console.warn(e.message)
   }
 }

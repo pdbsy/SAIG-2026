@@ -19,8 +19,6 @@ export function paintEdition(c,w,h,colors,seed,g){
   const isInk=g.asset.style==='ink'
   c.save()
   c.fillStyle=paper;c.fillRect(-w,-h,w*3,h*3)
-  c.fillStyle=accent;c.beginPath()
-  c.arc(.74*w,.15*h,.067*m,0,2*Math.PI);c.fill()
   mist(c,w,h,.34*h,tint(paper,trim,.21),.8)
   mist(c,w,h,.44*h,tint(paper,trim,.43),2.2)
   if(!isInk){
@@ -29,6 +27,13 @@ export function paintEdition(c,w,h,colors,seed,g){
   }
   c.imageSmoothingQuality='high'
   c.drawImage(g.layer,...g.crop,g.x,g.y,g.width,g.height)
+  // The original illustration already includes a disk. Tint that disk once,
+  // using its own coordinates instead of adding a second sun to the sky.
+  if(g.asset.kind==='original' && g.asset.sun){
+    const [x,y,r]=g.asset.sun
+    c.fillStyle=accent;c.beginPath()
+    c.arc(g.x+x*g.width/1000,g.y+y*g.height/800,r*g.width/1000,0,2*Math.PI);c.fill()
+  }
   const band=h*.855
   c.strokeStyle=isInk?tint(ink,paper,.7):ink
   c.lineWidth=Math.max(.22,m*.005)
