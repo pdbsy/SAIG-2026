@@ -1,4 +1,4 @@
-"""Offline text recommendations. Only bounded, predefined check codes cross loopback."""
+"""Shared preset review prompts, output checks and optional offline inference."""
 import os
 from pathlib import Path
 import re
@@ -95,6 +95,10 @@ def infer(directions):
         env={"PATH": os.defpath}, timeout=45, check=True,
     )
     text = result.stdout.decode().strip().removesuffix("[end of text]").strip()
+    return checked_advice(text, directions)
+
+
+def checked_advice(text, directions):
     # Strip list markers but still reject invented quantities and percentages.
     text = re.sub(r"(?:^|(?<=[。！：；;:\n]))\s*[1-5][.、](?!\d)\s*", "", text)
     text = text.replace("；", "。").replace(";", "。")

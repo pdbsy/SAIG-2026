@@ -45,40 +45,65 @@ def check():
     for name in REQUIRED:
         file = ROOT / name
         if not file.is_file() or not file.stat().st_size:
-            raise SetupError(f"缺少 {name}，请完整解压后重试。")
+            raise SetupError(f"缺少 {name}，请补齐项目文件后重试。")
         if name.endswith(".py"):
             compile(file.read_bytes(), name, "exec")
         if name.endswith(".woff2") and not file.read_bytes().startswith(b"wOF2"):
-            raise SetupError(f"字体 {name} 无效，请重新解压。")
+            raise SetupError(f"字体 {name} 无效，请重新获取项目文件。")
     import local_model
     print("本机 Qwen 7B 文件已检测到，推理需另行验证。" if local_model.available()
           else "可选本机模型未就绪，仍可使用图像比对与人工验收。")
 
 
-def configure_cloud(enabled):
+def workspace_key():
+    """Use the shared credential loader only in the original development tree."""
+    if sys.platform != "darwin" or ROOT.parts[-2:] != ("SAIG-60", "28"):
+        return ""
+    hub = ROOT.parents[1] / "演示中心"
+    if not (hub / "cloud_service.py").is_file():
+        return ""
+    sys.path.insert(0, str(hub))
+    try:
+        from cloud_service import configuration
+        env, _ = configuration("28", os.environ)
+        return env["SAIG_API_KEY"]
+    except (ImportError, RuntimeError, KeyError, ValueError):
+        return ""
+    finally:
+        sys.path.pop(0)
+
+
+def configure_cloud(*, offline=False, required=False):
     import getpass
+    import server
     import warnings
-    key = os.environ.pop("SAIG_API_KEY", "").strip()
-    os.environ.pop("SAIG_CLOUD_ENABLED", None)
-    if not enabled:
-        print("云端已关闭，可选试用请用 --cloud 启动。")
+    project_key = os.environ.pop("SAIG28_API_KEY", "").strip()
+    shared_key = os.environ.pop("SAIG_API_KEY", "").strip()
+    disabled = os.environ.get("SAIG_CLOUD_ENABLED") == "0"
+    os.environ["SAIG_CLOUD_ENABLED"] = "0"
+    server.session_key = None
+    if offline or (disabled and not required):
+        print("离线模式，比赛 API 已关闭。")
         return
-    if not key:
-        if not sys.stdin.isatty():
-            raise SetupError("未配置云端授权，请在交互终端使用 --cloud 或提供服务端 SAIG_API_KEY。")
+    key = project_key or shared_key or workspace_key()
+    if not key and sys.stdin.isatty():
         with warnings.catch_warnings():
             warnings.simplefilter("error", getpass.GetPassWarning)
             try:
-                key = getpass.getpass("比赛服务 API Key（隐藏输入，仅限本次运行） ").strip()
+                hint = "必填" if required else "留空使用离线模式"
+                key = getpass.getpass(f"比赛服务 API Key（隐藏输入，仅限本次运行，{hint}） ").strip()
             except (getpass.GetPassWarning, EOFError, OSError):
-                raise SetupError("无法安全隐藏输入，请改用交互终端。") from None
-    if not key or not all(33 <= ord(c) <= 126 for c in key):
-        raise SetupError("缺少有效授权，请重新输入无空格的 API Key。")
-    import server
+                print("无法安全隐藏输入，已跳过。")
+    if not key:
+        if required:
+            raise SetupError("未配置比赛 API，请在交互终端启动或提供服务端授权。")
+        print("比赛 API 未配置，本次离线运行。")
+        return
+    if not server.valid_key(key):
+        raise SetupError("比赛 API 授权格式有误，请核对服务端设置。")
     server.session_key = key
     os.environ["SAIG_CLOUD_ENABLED"] = "1"
-    print("已配置授权，尚未联网验证。点击云端示例会消耗额度。")
-
+    print("虚构演练默认使用比赛 API，尚未联网验证。点击 API 生成建议或通报会消耗额度。")
 
 
 def bind(handler, port):
@@ -97,11 +122,15 @@ def run():
     parser.add_argument("--check", action="store_true", help="检查环境后退出")
     parser.add_argument("--no-browser", action="store_true", help="只显示访问地址")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="指定端口，0 表示自动选择")
-    parser.add_argument("--cloud", action="store_true", help="启用固定虚构文本的云端示例")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--cloud", action="store_true", help="要求配置比赛 API，无授权时停止启动")
+    mode.add_argument("--offline", action="store_true", help="关闭比赛 API，跳过授权读取与输入")
     parser.add_argument("--team", action="store_true", help="打开打卡员和负责人两个临时演练页")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         raise SetupError("端口应在 0 到 65535 之间。")
+    if args.team and args.cloud:
+        raise SetupError("双岗位仅限离线，请去掉 --cloud。")
     os.chdir(ROOT)
     os.environ.pop("SAIG_TENANT", None)
     check()
@@ -112,19 +141,16 @@ def run():
             with weights.open("rb") as stream:
                 if hashlib.file_digest(stream, "sha256").hexdigest() != "509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c":
                     raise SetupError("本机权重与说明中的版本不符，请核对来源或移出可选模型目录。")
+        print("环境检查通过，未启动服务或调用模型。")
+        return
     import server
     pages = [("施工进度和现场验收打卡", None)]
 
     if args.team:
-        if args.cloud:
-            raise SetupError("双岗位仅限离线，请去掉 --cloud。")
         from field import Field
         server.field = Field(rehearsal=True)
         pages = [("打卡员", "worker"), ("负责人", "reviewer")]
-    configure_cloud(args.cloud)
-    if args.check:
-        print("环境检查通过，未启动服务或调用模型。")
-        return
+    configure_cloud(offline=args.offline or args.team, required=args.cloud)
     running = []
     try:
         for label, actor in pages:
@@ -171,4 +197,4 @@ if __name__ == "__main__":
     except (OSError, http.client.HTTPException):
         sys.exit("启动失败 · 请检查文件读取权限及本机网络，或指定 --port 0 重试。")
     except (ImportError, SyntaxError):
-        sys.exit("启动失败 · 请安装完整版 Python 3.11+ 并重新完整解压。")
+        sys.exit("启动失败 · 请安装完整版 Python 3.11+ 并核对项目文件。")

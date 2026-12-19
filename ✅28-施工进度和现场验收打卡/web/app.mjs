@@ -258,6 +258,26 @@ function result(p, row) {
     ${ico(state,23)}<div><strong>${esc(row?.note || '等待首次打卡')}</strong><small>${esc(description)}</small></div>
     <span>${row ? '本机比对' : '本机处理'}</span></div>`
 }
+let apiEnabled = false
+const originals = demoPoints()
+const sampleRow = row => row?.source === 'sample' && !row.image && Object.hasOwn(samples,row.variant)
+const samplePoint = p => p && !p.reference && originals[p.scene]?.code === p.code && p.history.every(sampleRow)
+function canUseApi(isBrief) {
+  if (!sameMachine || !demo || !apiEnabled) return false
+  if (isBrief) return project.points.length > 0 && project.points.every(samplePoint)
+  return samplePoint(current()) && (!preview || sampleRow(preview))
+}
+function modelTools(isBrief) {
+  if (!sameMachine) return ''
+  const kind = isBrief ? 'brief' : 'point'
+  const verb = isBrief ? '通报' : '复核'
+  const api = canUseApi(isBrief)
+  const notice = api ? '仅发送虚构样图的检查类别，点击 API 消耗额度' :
+    demo && !apiEnabled ? '比赛 API 未配置 · 可离线使用' : '仅本机处理'
+  return (api ? btn('cloud-'+kind,'比赛 API '+verb,'cloud','text modelBtn','aria-describedby="modelScope"') : '') +
+    btn('local-'+kind,api ? '本地模型' : '本地大模型'+verb,'local',api ? 'text' : 'text modelBtn') +
+    '<small id="modelScope">'+notice+'</small>'
+}
 function workbench(p) {
   const row = preview || p.history[0]
   return `<article class="card work">
@@ -270,7 +290,7 @@ function workbench(p) {
     <div class="details">
       <span>${ico('shield',15)}${row ? esc(sources[row.source]) + ' · ' + (preview ? '待确认' : timeLabel(row).slice(5,16)) : hosted ? '等待演练打卡' : '仅本机可见'}</span>
       <div class="detailTools">
-        ${sameMachine ? btn('local-point','本地大模型复核','local','text modelBtn') : ''}
+        ${modelTools(false)}
         ${btn('guide','比对说明','help','text')}</div></div>
     ${reviewTools(row)}
     ${demo && role!=='reviewer' ? `<div class="samples"><strong>演练样图</strong>${Object.entries(samples).map(([id,name]) =>
@@ -322,8 +342,8 @@ function report() {
     <table><thead><tr><th>施工点位</th><th>进度状态</th><th>比对结果</th><th>记录时间</th><th>来源</th></tr></thead>
     <tbody>${reportBody()}</tbody></table>
     <div class="cloudLine">
-      ${sameMachine ? btn('local-brief','本地大模型通报','local','text modelBtn') : ''}
-      ${demo && !hosted ? btn('cloud','云端通报示例','cloud','text') + '<span>仅使用固定虚构文字</span>' : ''}
+      ${modelTools(true)}
+      ${demo && !hosted ? btn('cloud','固定通报示例','cloud','text') + '<span>仅使用固定虚构文字</span>' : ''}
     </div>
     </section>`
 }
@@ -588,19 +608,21 @@ async function copy(text = reportText()) {
   }
 }
 
+async function readConfig() {
+  try {
+    const response = await fetch('./api/config',{redirect:'error',signal:AbortSignal.timeout(3000)})
+    if (!response.ok) throw Error()
+    return await response.json()
+  } catch { return {enabled:false} }
+}
 async function cloud() {
   modal('云端通报示例', '<p>正在查看服务状态…</p>')
-  let config
-  try {
-    const response = await fetch('./api/config',{redirect:'error'})
-    if (!response.ok) throw Error()
-    config = await response.json()
-  } catch { config = {enabled:false} }
+  const config = await readConfig()
   if (!popup.open) return
   modal('云端通报示例', `<p>此功能仅使用服务端预置的虚构文字。照片、项目名称和当前进度均留在本机。</p>
     <blockquote>${esc(config.fixture || '虚构演练·松林书展共三处。北门完成，书摊缺右侧指引牌，舞台主牌应蓝实红。')}</blockquote>
     <div id="brief" role="status">${config.enabled ? '来源 · 比赛云端 ' + esc(config.model) + '，点击后将使用额度。' :
-      '当前为离线演练，云端未启用。需要试用时请通过 launcher.py --cloud 启动并配置授权。'}</div>
+      '当前为离线演练，比赛 API 未启用。配置服务端授权后重新启动即可。'}</div>
     ${config.enabled ? btn('generate','生成虚构通报','cloud','primary') : ''}`)
 }
 async function generate(button) {
@@ -733,8 +755,8 @@ document.addEventListener('click', e => {
   if (!button || busy) return
   const {action} = button.dataset
   if (action === 'camera') { camera(); return }
-  if (action === 'local-point' || action === 'local-brief') {
-    localAdvice(action === 'local-brief')
+  if (['local-point','local-brief','cloud-point','cloud-brief'].includes(action)) {
+    modelAdvice(action.endsWith('-brief'),action.startsWith('cloud-'))
     return
   }
   if (action === 'generate') { generate(button); return }
@@ -766,6 +788,7 @@ run(async () => {
     }
     return
   }
+  if (sameMachine) apiEnabled = (await readConfig())?.enabled === true
   try { await openStorage() } catch { persistent = false }
   let useDemo = true
   try { useDemo = localStorage.getItem('zhuji-mode') !== 'site' } catch { /* Private browser. */ }
@@ -773,8 +796,9 @@ run(async () => {
 })
 
 
-async function localAdvice(isBrief) {
-  if (!sameMachine) return
+async function modelAdvice(isBrief,useApi) {
+  if (!sameMachine || (useApi && !canUseApi(isBrief))) return
+  const provider = useApi ? '比赛 API' : '本地大模型'
   const point = current()
   const row = preview || point?.history[0]
   const topic = isBrief ? briefTopic(project.points) : pointTopic(row)
@@ -785,12 +809,12 @@ async function localAdvice(isBrief) {
     : row?.note || '等待首次打卡'
   const source = isBrief ? '全部点位' : preview ? '样图预览' : '当前点位'
   const report = isBrief ? reportText() : [heading,facts].join('\n')
-  modal(isBrief ? '本地大模型通报' : '本地大模型复核', `
+  modal(provider + (isBrief ? '通报' : '复核'), `
     <div class="localHeading">${esc(heading)}</div>
     <p class="localFacts">${panelName()} · ${source}<br>${esc(facts)}</p>
-    <div class="advicePanel"><div>${ico('local')}<b id="modelLabel">本机离线推理</b></div>
+    <div class="advicePanel"><div>${ico(useApi ? 'cloud' : 'local')}<b id="modelLabel">${useApi ? '正在请求比赛 API' : '本机离线推理'}</b></div>
       <p role="status" id="adviceText">正在生成${isBrief ? '工作安排' : '复核建议'}…</p></div>
-    <p class="privacyNote">只将预设检查类别交给本机文本模型。照片与自填内容留在浏览器，建议由负责人复核，进度以清单为准。</p>
+    <p class="privacyNote">${useApi ? '比赛 API 仅接收虚构样图的预设检查类别。' : '只将预设检查类别交给本机文本模型。'}照片与自填内容留在浏览器，建议由负责人复核，进度以清单为准。</p>
     <div class="dialogActions">
       ${btn('close','关闭','','secondary')}
       <button type="button" class="primary" id="copyAdvice" hidden>${ico('copy')}复制${isBrief?'完整通报':'复核建议'}</button>
@@ -800,23 +824,26 @@ async function localAdvice(isBrief) {
   popup.addEventListener('close', () => controller.abort(), {once:true})
   const timeout = setTimeout(() => controller.abort(), 50000)
   try {
-    const response = await fetch('./api/local-review', {method:'POST', redirect:'error',
-      headers:{'X-SAIG-Topics':topic},signal:controller.signal})
+    const headers = {'X-SAIG-Topics':topic}
+    if (useApi) headers['X-Demo-Action'] = 'sample-review'
+    const response = await fetch(useApi ? './api/cloud-review' : './api/local-review', {
+      method:'POST',redirect:'error',headers,signal:controller.signal})
     const data = await response.json()
-    if (!response.ok || data.source !== 'local' || typeof data.message !== 'string' || !data.message.trim()) {
+    if (!response.ok || data.source !== (useApi ? 'cloud' : 'local') || typeof data.message !== 'string' || !data.message.trim()) {
+      if (useApi) throw Error()
       label.textContent = '本机推理未完成'
       output.textContent = data.error || '暂时无法取得本地建议，请稍后再试。'
       return
     }
     const advice = isBrief ? data.message : data.message.replace(/甲区|乙区/g,
       area => '「' + point.regions[area === '甲区' ? 0 : 1].name + '」')
-    label.textContent = data.model + ' · ' + (data.elapsedMs / 1000).toFixed(1) + ' 秒'
+    label.textContent = provider + ' · ' + data.model + ' · ' + (data.elapsedMs / 1000).toFixed(1) + ' 秒'
     output.textContent = advice
     copyButton.hidden = false
-    copyButton.onclick = () => copy(report + '\n本地模型建议 · 待复核\n' + advice)
+    copyButton.onclick = () => copy(report + '\n' + (useApi ? '比赛 API' : '本地模型') + '建议 · 待复核\n' + advice)
   } catch {
-    label.textContent = '本机推理未完成'
-    output.textContent = '请检查本机服务和模型文件，稍后重试。'
+    label.textContent = useApi ? '比赛 API 未完成' : '本机推理未完成'
+    output.textContent = useApi ? '未获得云端建议。请稍后重试，或关闭后选择本地模型。' : '请检查本机服务和模型文件，稍后重试。'
   } finally {
     clearTimeout(timeout)
   }

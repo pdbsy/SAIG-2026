@@ -1,10 +1,11 @@
-"""Local-only site check-in app. The one cloud action has no client payload."""
+"""Loopback check-in app. Only preset fictional text can reach the competition API."""
 import argparse
 import http.client
 import json
 import os
 import subprocess
 import time
+from threading import Lock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -25,24 +26,36 @@ ASSETS = {
 MODEL = "qwen3.8-flash"
 FIXTURE = "虚构演练·松林书展共三处。北门完成，书摊缺右侧指引牌，舞台主牌应蓝实红。"
 PROMPT = FIXTURE + "请用中文写一段不超过100字的负责人通报，列出完成比例、整改项与补拍要求。只陈述给定事实。"
+REVIEW_PROMPT = (
+    "虚构布展演练。只根据以下事项，直接给出一段八十字以内的简体中文操作建议，句号结尾。"
+    "保留给定的区域名称和颜色。整改后复拍，照片仅留本机。"
+    "不要添加标题、编号、数字、时间、人员、地点、传送照片的建议或验收结论。\n"
+)
+CLOUD_BUSY = Lock()
 
 
 session_key = None
 
 
+def valid_key(value):
+    return bool(value) and value.isascii() and value.isprintable() and " " not in value
+
+
 def credential():
-    return session_key or os.environ.get("SAIG_API_KEY", "").strip()
+    return (session_key or os.environ.get("SAIG28_API_KEY", "").strip()
+            or os.environ.get("SAIG_API_KEY", "").strip())
 
 
 def cloud_enabled():
-    return os.environ.get("SAIG_CLOUD_ENABLED") == "1" and bool(credential())
+    return (field is None and os.environ.get("SAIG_CLOUD_ENABLED", "1") == "1"
+            and valid_key(credential()))
 
 
-def generate_brief():
+def generate_brief(prompt=PROMPT):
     # HTTPSConnection does not follow redirects or inherit a system HTTP proxy.
     connection = http.client.HTTPSConnection("llm.markyin.com", timeout=16)
     try:
-        body = json.dumps({"model": MODEL, "messages": [{"role": "user", "content": PROMPT}],
+        body = json.dumps({"model": MODEL, "messages": [{"role": "user", "content": prompt}],
                            "max_tokens": 500, "temperature": 0.2}).encode()
         connection.request("POST", "/v1/chat/completions", body, {
             "Content-Type": "application/json",
@@ -57,7 +70,7 @@ def generate_brief():
         content = json.loads(data)["choices"][0]["message"]["content"]
         if not isinstance(content, str) or not 1 <= len(content.strip()) <= 1000:
             raise ValueError("Invalid completion")
-        if credential() in content:
+        if credential() in content or any(0xD800 <= ord(c) <= 0xDFFF for c in content):
             raise ValueError("Invalid completion")
         return content.strip()
     finally:
@@ -115,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
 
     do_HEAD = do_GET
 
-    def local_recommendation(self):
+    def recommendation(self, cloud):
         import local_model
         topics = self.headers.get_all("X-SAIG-Topics", [])
         if len(topics) != 1 or len(topics[0]) > 80:
@@ -124,6 +137,8 @@ class Handler(BaseHTTPRequestHandler):
             directions = local_model.instructions(topics[0])
         except ValueError:
             return self.reply(400, error="复核类别无效")
+        if cloud:
+            return self.cloud_text(directions)
         if not local_model.available():
             return self.reply(503, error="本地模型未就绪，请检查本机推理程序和权重。")
         if not local_model.BUSY.acquire(blocking=False):
@@ -138,27 +153,45 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, source="local", model=local_model.MODEL, message=message,
                    elapsedMs=round((time.monotonic() - start) * 1000))
 
+    def cloud_text(self, directions=None):
+        import local_model
+        if not CLOUD_BUSY.acquire(blocking=False):
+            return self.reply(429, error="比赛 API 正在生成其他建议，请稍后再试。")
+        start = time.monotonic()
+        try:
+            # Never interpolate client text, project fields, or raw request headers.
+            text = generate_brief(PROMPT if directions is None else REVIEW_PROMPT + directions)
+            if directions is not None:
+                text = local_model.checked_advice(text, directions)
+        except (OSError, http.client.HTTPException, KeyError, IndexError, ValueError, TypeError, RecursionError):
+            return self.reply(502, error="比赛 API 未返回有效结果，请稍后重试。")
+        finally:
+            CLOUD_BUSY.release()
+        if directions is None:
+            return self.reply(200, text=text, model=MODEL)
+        self.reply(200, source="cloud", model=MODEL, message=text,
+                   elapsedMs=round((time.monotonic() - start) * 1000))
+
     def do_POST(self):
         self.close_connection = True
         if field:
             return field.handle(self, write=True)
-        if self.path not in {"/api/demo-brief", "/api/local-review"}:
+        if self.path not in {"/api/demo-brief", "/api/local-review", "/api/cloud-review"}:
             return self.reply(404, error="无此资源")
         if not self.local_host() or self.headers.get_all("Origin", []) != ["http://" + self.headers["Host"]]:
             return self.reply(403, error="请在本机页面发起")
         if self.headers.get_all("Content-Length", []) != ["0"] or "Transfer-Encoding" in self.headers:
             return self.reply(400, error="只接受空请求")
         if self.path == "/api/local-review":
-            return self.local_recommendation()
-        if self.headers.get_all("X-Demo-Action", []) != ["fixed-brief"]:
+            return self.recommendation(cloud=False)
+        review = self.path == "/api/cloud-review"
+        if self.headers.get_all("X-Demo-Action", []) != ["sample-review" if review else "fixed-brief"]:
             return self.reply(403, error="请在本机页面发起")
         if not cloud_enabled():
             return self.reply(403, error="云端未启用")
-        try:
-            text = generate_brief()
-        except (OSError, http.client.HTTPException, KeyError, IndexError, ValueError, TypeError):
-            return self.reply(502, error="生成失败，请稍后再试")
-        self.reply(200, text=text, model=MODEL)
+        if review:
+            return self.recommendation(cloud=True)
+        return self.cloud_text()
 
 
 if __name__ == "__main__":

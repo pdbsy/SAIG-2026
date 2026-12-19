@@ -412,6 +412,10 @@ form input,textarea{padding:10px 12px;border:1px solid #cfd9e7;border-radius:7px
   html[data-saig-tone] .verdict svg {color:var(--dot)}
   html[data-saig-tone] .workTitle {flex-wrap:wrap}
   html[data-saig-tone] .workTitle h2 {min-width:0}
+  html[data-saig-tone] :is(.detailTools,.cloudLine) {flex-wrap:wrap;row-gap:4px}
+  html[data-saig-tone] #modelScope {font-size:14px;line-height:20px;color:var(--af-text-secondary)}
+  html[data-saig-tone] .detailTools #modelScope {order:1}
+  html[data-saig-tone] :is(#modelLabel,#adviceText) {overflow-wrap:anywhere}
   html[data-saig-tone] .actions small {white-space:normal}
   html[data-saig-tone] .report td small {display:block}
   #paper {display:none}
