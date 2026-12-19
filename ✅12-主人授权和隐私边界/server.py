@@ -58,17 +58,17 @@ class Sessions:
         self.last_cloud = None
         self.launch_links = {}
 
+    def _ticket(self, path, identity, owner, peer=None):
+        ticket = secrets.token_urlsafe(24)
+        self.launch_links[ticket] = (path, identity, time.monotonic() + 120, owner, peer)
+        return ticket
+
     def paired_links(self):
-        """一次性启动票据。浏览器仅兑换本角色的会话，地址不含主人的令牌。"""
-        owner = self.dispatch("", {"action": "start"})["token"]
-        guest = self.dispatch(owner, {"action": "invite", "peer": "leaf"})["guest"]
-        paths = []
+        """启动和手动邀请使用同一套限时、单次、分角色的票据。"""
         with self.lock:
-            for path, identity in (("/", owner), ("/guest", guest)):
-                ticket = secrets.token_urlsafe(24)
-                self.launch_links[ticket] = (path, identity, time.monotonic() + 120)
-                paths.append(path + "#open-" + ticket)
-        return paths
+            owner = self.perform("", {"action": "start"})["token"]
+            guest = self.perform(owner, {"action": "invite", "peer": "leaf"})["ticket"]
+            return ["/#open-" + self._ticket("/", owner, owner), "/guest#open-" + guest]
 
     def dispatch(self, token, data):
         # 判定、扣减与一次性授权核销在同一临界区内。
@@ -83,16 +83,22 @@ class Sessions:
             raise Refused("无效请求。")
         action = data.get("action")
         now = time.monotonic()
-        if action == "open":
-            ticket = data.get("ticket")
-            link = self.launch_links.get(ticket) if isinstance(ticket, str) else None
-            if not link or data.get("page") != link[0] or now > link[2]:
-                raise Refused("启动链接已失效，请从主人页重新打开访客。")
-            del self.launch_links[ticket]
-            return {"token": link[1]}
         for key, entry in list(self.rooms.items()):
             if now - entry["time"] > LIFETIME:
                 del self.rooms[key]
+        for ticket, (_, _, deadline, room_id, _) in list(self.launch_links.items()):
+            if deadline <= now or room_id not in self.rooms:
+                del self.launch_links[ticket]
+        if action == "open":
+            ticket = data.get("ticket")
+            link = self.launch_links.get(ticket) if isinstance(ticket, str) else None
+            if not link or data.get("page") != link[0]:
+                raise Refused("启动链接已失效，请从主人页重新打开访客。")
+            del self.launch_links[ticket]
+            _, identity, _, owner_id, peer_id = link
+            if peer_id is not None:
+                return {"token": identity, "peer": peer_id}
+            return {"token": identity}
         if action == "start":
             if len(self.rooms) >= 128:
                 raise Refused("演示会话已满，请稍后再试。")
@@ -138,7 +144,10 @@ class Sessions:
             key = secrets.token_urlsafe(32)
             entry["guests"] = {k: v for k, v in entry["guests"].items() if v != peer}
             entry["guests"][key] = peer
-            return {"guest": key}
+            for ticket, link in list(self.launch_links.items()):
+                if link[3:] == (token, peer):
+                    del self.launch_links[ticket]
+            return {"ticket": self._ticket("/guest", key, token, peer)}
         elif action == "suite":
             return {"cases": [{"title": title, "sample": sample, **trial(sample)} for title, sample in CASES]}
         elif action == "trial":

@@ -287,10 +287,43 @@ class ScopeTests(unittest.TestCase):
     def setUp(self):
         self.api = Sessions()
         self.owner = self.api.dispatch("", {"action": "start"})["token"]
-        self.guest = self.call(self.owner, "invite")["guest"]
+        self.guest = self.redeem(self.call(self.owner, "invite")["ticket"])["token"]
 
     def call(self, token, action, **kwargs):
         return self.api.dispatch(token, {"action": action, "peer": "leaf", **kwargs})
+
+    def redeem(self, ticket, page="/guest"):
+        return self.api.dispatch("", {"action": "open", "page": page, "ticket": ticket})
+
+    def test_invitation_separates_roles_and_is_single_use(self):
+        invited = self.call(self.owner, "invite", peer="sun")
+        self.assertEqual(set(invited), {"ticket"})
+        ticket = invited["ticket"]
+        self.assertTrue(self.call(ticket, "state", peer="sun")["expired"])
+        with self.assertRaises(Refused):
+            self.redeem(ticket, "/")
+        link = self.redeem(ticket)
+        self.assertEqual(link["peer"], "sun")
+        self.assertNotEqual(link["token"], ticket)
+        with self.assertRaises(Refused):
+            self.redeem(ticket)
+        self.assertNotIn("owner", self.call(link["token"], "state", peer="sun"))
+        with self.assertRaises(Refused):
+            self.call(link["token"], "state", peer="leaf")
+
+    def test_cancelled_or_expired_guest_links_do_not_reopen(self):
+        ticket = self.call(self.owner, "invite")["ticket"]
+        newer = self.call(self.owner, "invite")["ticket"]
+        with self.assertRaises(Refused):
+            self.redeem(ticket)
+        with patch("server.time.monotonic", return_value=self.api.launch_links[newer][2]):
+            with self.assertRaises(Refused):
+                self.redeem(newer)
+        a, b = self.api.paired_links()
+        owner = self.redeem(a.split("#open-")[1], "/")["token"]
+        self.call(owner, "reset")
+        with self.assertRaises(Refused):
+            self.redeem(b.split("#open-")[1])
 
     def test_guest_scope_and_cross_room(self):
         for action in ["approve", "deny", "revoke", "reset", "advance", "setting", "invite", "explain", "block"]:
@@ -309,7 +342,7 @@ class ScopeTests(unittest.TestCase):
         self.assertNotIn(key, encode(self.call(stranger, "state")))
 
     def test_guest_replaced_and_reset_revokes_session(self):
-        new = self.call(self.owner, "invite")["guest"]
+        new = self.redeem(self.call(self.owner, "invite")["ticket"])["token"]
         self.assertTrue(self.call(self.guest, "state")["expired"])
         self.call(self.owner, "reset")
         self.assertTrue(self.call(new, "state")["expired"])

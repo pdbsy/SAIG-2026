@@ -40,12 +40,12 @@ let token = sessionStorage.getItem(storageKey) || '';
 let peer = guest ? sessionStorage.getItem('tuntun12.peer') : 'leaf';
 const launchTicket = /^#open-([\w-]{32})$/.exec(location.hash)?.[1];
 if (launchTicket) history.replaceState(null,'',location.pathname);
-if (guest && location.hash) {
-  const [who,key] = location.hash.slice(1).split('.');
-  history.replaceState(null,'','/guest');
-  if (Object.hasOwn(peers,who) && /^[\w-]{43}$/.test(key || '')) {
-    peer = who; token = key; sessionStorage.setItem(storageKey,key); sessionStorage.setItem('tuntun12.peer',who);
-  } else { token = ''; }
+if (guest) {
+  sessionStorage.removeItem('tuntun12.owner');
+  if (location.hash) {
+    history.replaceState(null,'','/guest');
+    token = '';
+  }
 }
 let queueIds=[], queueReady=0;
 let state = {peer, turns:[], left:5, cool:0, owner:{fields:{}, blocked:[], audit:[], active:[], balance:100}};
@@ -88,8 +88,8 @@ async function api(data) {
 function endSession() {
   expired=true; token=''; delivery=null;
   sessionStorage.removeItem(storageKey); $('#confirm').close();
-  for (const id of Object.keys(nav)) {$('#'+id).hidden=true; $('#'+id).replaceChildren()}
-  $('nav').hidden=true; $('.hero').hidden=true; $('#reset').hidden=true;
+  for (const id of Object.keys(nav)) {const el=$('#'+id); if(el){el.hidden=true; el.replaceChildren()}}
+  $('nav').hidden=true; if($('.hero'))$('.hero').hidden=true; $('#reset').hidden=true;
   $('#expired').hidden=false;
   $('#expired').innerHTML='<h2>这次演示已结束</h2><p>'+(guest?'请主人重新打开访客页。':'会话有效期为 30 分钟。请重新开始。')+'</p>'+(guest?'':'<a class="primary" href="/">开始新演示</a>');
 }
@@ -372,8 +372,8 @@ document.addEventListener('click',e=>{
   }
   if(b.id==='reset')return confirmChoice('重新演示？','这会结束当前会话和所有访客页，清除授权、积分变化和守护记录。','重新开始',()=>act('reset',{},()=>{sessionStorage.removeItem(storageKey);location.reload()}));
   if(b.id==='advance')return confirmChoice('模拟 2 分钟后？','所有尚未使用的申请都将过期，提问次数也会恢复。','推进时间',()=>act('advance',{},()=>notify('已模拟经过 2 分钟。')));
-  if(b.id==='invite')return act('invite',{},({guest:key})=>{
-    window.open('/guest#'+peer+'.'+key,'_blank','noopener,noreferrer');
+  if(b.id==='invite')return act('invite',{},({ticket})=>{
+    window.open('/guest#open-'+ticket,'_blank','noopener,noreferrer');
     notify(peers[peer]+'的访客页已生成，旧入口失效。');
   });
   if(b.id==='run')return act('suite',{},r=>{trials=r.cases; renderTests()});
@@ -397,16 +397,19 @@ async function start() {
   $$('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon));
   if(launchTicket) {
     try {
-      token=(await api({action:'open',ticket:launchTicket,page:location.pathname})).token;
+      const link=await api({action:'open',ticket:launchTicket,page:location.pathname});
+      token=link.token;
       sessionStorage.setItem(storageKey,token);
-      if(guest){peer='leaf';sessionStorage.setItem('tuntun12.peer',peer)}
+      if(guest){peer=link.peer;sessionStorage.setItem('tuntun12.peer',peer)}
     } catch {return endSession()}
   }
-  if(guest && (!token||!Object.hasOwn(peers,peer)))return endSession();
+
   if(guest) {
     document.body.classList.add('visitor');
     $('#guestTitle').textContent='访客对话';
-    sessionStorage.removeItem('tuntun12.owner');
+    for(const el of $$('#owner,#invite,#settings,#records,#tests,.hero'))el.remove();
+    $('.demo').textContent='访客 · 虚构演示';
+    if(!token||!Object.hasOwn(peers,peer))return endSession();
   } else {
     $('nav').innerHTML=Object.entries(nav).map(([k,[i,name]])=>'<button data-page="'+k+'">'+icon(i)+name+'</button>').join('');
     $('nav').hidden=$('.hero').hidden=$('#owner').hidden=$('#reset').hidden=$('#invite').hidden=false;
