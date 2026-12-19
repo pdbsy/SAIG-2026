@@ -26,8 +26,9 @@ function icon(name, size=18) {
 const CONSOLE='00';
 const isConsole=()=>s.actor===CONSOLE;
 const locked=o=>['waiting','doing','sent','review'].includes(o.status);
+const reviewPage=location.pathname==='/00';
 const startingId=new URLSearchParams(location.search).get('id') ?? location.pathname.slice(1);
-const initialId=/^[0-9]{2}$/.test(startingId) ? startingId : '01';
+const initialId=/^[0-9]{2}$/.test(startingId) && startingId!==CONSOLE ? startingId : '01';
 let ownerFilter='', rulesId='01', onlyReview=false;
 const myId=()=>isConsole()?rulesId:s.actor;
 const wallet=()=>s.accounts[myId()];
@@ -57,6 +58,7 @@ function button(cmd, text, cls='', val='', more='') {
   return `<button type="button" class="${cls}" data-cmd="${cmd}" data-val="${val}" ${more}>${text}</button>`;
 }
 function switchTo(role) {
+  if (role===CONSOLE || isConsole()) return '';
   return button('role', icon('swap')+'切换到'+person(role), 'primary', role);
 }
 function say(text, bad=false) {
@@ -72,7 +74,7 @@ async function request(url, body) {
   if (body) headers['Content-Type'] = 'application/json';
   const r = await fetch('/api/'+url, {method:body?'POST':'GET',headers, body:body && JSON.stringify(body)});
   const json = await r.json();
-  if (!r.ok) throw new Error(json.error || '操作失败。');
+  if (!r.ok) {const error=new Error(json.error || '操作失败。'); error.status=r.status; throw error;}
   return json;
 }
 const current = () => s.orders.find(o=>o.id===focus);
@@ -131,9 +133,10 @@ async function act(url, body) {
     }
     const data = await request(url, body);
     const init = !s;
-    if (url==='role'||body.action==='rules') draft=null;
+    if (url==='role'||url==='review/login'||body.action==='rules') draft=null;
     update(data);
-    if(url==='role') {
+    if(url==='review/login') {$('nav').hidden=false;$('.guide').hidden=false;}
+    if(url==='role'||url==='review/login') {
       history.replaceState(null,'','/'+s.actor);
       $('.brand').href='/'+s.actor;
       ownerFilter=''; onlyReview=false;
@@ -154,6 +157,7 @@ async function act(url, body) {
     else if(!init) window.scrollTo(0,0);
   } catch(err) {
     if(!s) {
+      if(reviewPage) return reviewGate(err.status===403?'访问码无效，请核对本机启动窗口。':'未能连接本机服务，请重试。');
       $('#content').innerHTML = '<p>未能连接本机服务，请确认服务已启动。</p>'+button('reload','重新连接','primary');
     } else {
       dialog.close();
@@ -178,7 +182,8 @@ async function poll() {
       if (!dialog.open) say(expired ? '超时无人接单，积分已自动退回。' : '已同步最新进度。');
     }
     if(changed) {changed=false; render();}
-  } catch {
+  } catch(err) {
+    if (reviewPage && err.status===403) return reviewGate('复核会话已失效，请重新验证。');
     if (!changed) {changed=true; render();}
   }
 }
@@ -199,10 +204,11 @@ function render() {
   const caret=['fee','single','daily'].includes(input.id) && [input.id,input.selectionStart,input.selectionEnd,input.selectionDirection];
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',b.dataset.val===tab?'page':'false'));
   $('nav [data-val="desk"]').textContent=isConsole()?'锁定总览':'互助台';
-  const primary=['00','01','02'];
+  const primary=['01','02'];
   const other=!primary.includes(s.actor);
-  $('#who').innerHTML=`<div class="roles"><span>演练编号</span>${primary.map(r=>button('role',
-    `<span class="dot ${r==='00'?'reviewer':r==='02'?'helper':''}">${r}</span><span>${r==='00'?'控制台':roleName(r)}</span>`,
+  $('#who').innerHTML=isConsole()?`<div class="roles"><button type="button" class="picked" data-val="00" disabled>模拟复核员 · 小岚</button>${button('logout','退出复核','soft')}</div>
+    <div class="sandbox"><i></i> 积分沙盒 · 北京时间 <b id="now"></b></div>`:`<div class="roles"><span>演练编号</span>${primary.map(r=>button('role',
+    `<span class="dot ${r==='02'?'helper':''}">${r}</span><span>${roleName(r)}</span>`,
     r===s.actor?'picked':'',r,`aria-pressed="${r===s.actor}"`)).join('')}
     ${button('number',other?`<span class="dot">${s.actor}</span>切换`:icon('swap',16)+'换号',
       other?'picked':'','',`aria-label="切换其他编号" aria-pressed="${other}"`)}</div>
@@ -292,7 +298,7 @@ function desk() {
   return `<div class="desk">${card()}
     <section class="panel all"><div class="listTitle"><h2>互助单 <span class="count">${orders.length}</span></h2>
     ${button('new',icon('plus',17)+('发起新单'),'text')}</div>
-    <div class="orderList">${list||`<div class="empty">${icon('mail',34)}<b>还没有互助单</b><p>发单后，换一个编号就能接单。<br>00 控制台可以逐笔核对冻结。</p></div>`}</div></section>
+    <div class="orderList">${list||`<div class="empty">${icon('mail',34)}<b>还没有互助单</b><p>发单后，换一个编号就能接单。<br>本页可以核对本单冻结。</p></div>`}</div></section>
     <section class="panel detail" id="panel" tabindex="-1">${current()?ticket(current()):start()}</section>
     </div>`;
 }
@@ -353,7 +359,7 @@ function nextAction(o) {
     waiting:['等待同学接单',`${buyer}已冻结 ${n} 分，到 ${timeText(o.due)} 仍无人接单将自动退回。`,null,'accept','接下这单'],
     doing:[helper+'已接单','送达后请接单人标记。接单后停止倒计时，积分继续冻结。',o.helper,'send','标记已送达'],
     sent:['等待'+buyer+'确认收货',`${helper}已标记送达。确认收到后，${n} 分才会转给${helper}。`,o.buyer,'receive',`确认收到，放款 ${n} 分`],
-    review:['已转人工审核',isConsole()?'请核对双方信息和原争议。裁定后本单结清，无法重复处理。':'积分继续冻结，等待 00 控制台的小岚裁定。',CONSOLE],
+    review:['已转人工审核',isConsole()?'请核对双方信息和原争议。裁定后本单结清，无法重复处理。':'积分继续冻结，等待模拟人工复核。',CONSOLE],
     paid:['已放款给'+helper,dispute?'小岚裁定放款，积分已到账。':buyer+'确认收到，积分已到账。'],
     expired:['超时无人接单','积分已自动退回，退款不改变当日额度。'],
     refunded:['已退回给'+buyer,'小岚裁定退回，退款不改变当日额度。'],
@@ -434,7 +440,7 @@ function rules() {
       <label>每日上限 <small>1 至 500 积分</small><input id="daily" type="text" inputmode="numeric" maxlength="4" value="${s.daily}" ${can?'':'disabled'}></label>
     </div>
     <p id="ruleHint" role="alert"></p>
-    ${can?button('rules',conflictingRules()?'重新核对草稿':'保存限额','primary'):switchTo(CONSOLE)}
+    ${can?button('rules',conflictingRules()?'重新核对草稿':'保存限额','primary'):''}
     <h3>调整记录</h3>
     ${s.changes.slice().reverse().map(c=>`<p>${timeText(c.at,true)} 小岚 · 单笔 ${c.single} 分，每日 ${c.daily} 分</p>`).join('')||'<p>尚未调整，默认单笔 50 分，每日 100 分。</p>'}
     </section>
@@ -518,7 +524,7 @@ function guide() {
   <h3>02　收货放款</h3><p>切到 02 阿泽接单、标记送达。切回小禾确认已收到，再查阿泽的入账。</p>
   <h3>03　超时退回</h3><p>再发一单，等 30 秒或用小禾快进到超时。无需手动退款。</p>
   <h3>04　争议转人工</h3><p>接单后双方都可提出争议。例如小禾收到错误物品，可选“收到的物品与约定不符”。小岚核实后选择“退给小禾”或“放给阿泽”。原争议和裁定分别记入流水。</p></div>
-  <p>00 控制台按人查看锁定总额与明细，由小岚审核、调整限额。01 至 99 可同时冻结多单，也能接别人的单。使用换号或在不同标签打开对应编号。</p>${button('close','知道了','primary')}`);
+  <p>01 至 99 可同时冻结多单，也能接别人的单。使用换号或在不同标签打开对应编号。争议由模拟人工裁定，双方可查看本单进度和结算回执。</p>${button('close','知道了','primary')}`);
 }
 function example() {
   show('如何读懂流水？',`<h3>固定虚构示例 · 本地计算</h3>
@@ -546,6 +552,20 @@ document.addEventListener('click',e=>{
   if(!b || busy) return;
   const {cmd,val}=b.dataset;
   if(cmd==='reload') return location.reload();
+  if(cmd==='login' && reviewPage && !s) {
+    const input=$('#reviewCode'), code=input.value;
+    input.value='';
+    if(!code) return reviewGate('请输入访问码。');
+    return act('review/login',{code});
+  }
+  if(cmd==='logout' && reviewPage && token) {
+    busy=true;
+    request('logout',{}).then(()=>reviewGate('已退出复核。')).catch(err=>{
+      if(err.status===403) reviewGate('已退出复核。');
+      else say('退出未确认，请重试。',true);
+    }).finally(()=>busy=false);
+    return;
+  }
   if(!s) return;
   if(cmd==='close') return dialog.close();
   if(cmd==='guide') return guide();
@@ -557,7 +577,7 @@ document.addEventListener('click',e=>{
     return act('action',ask);
   }
   if(cmd==='number') {
-    show('切换演练编号',`<p>00 是控制台。01 至 99 均可下单和接单，首次使用新编号会分配 100 虚拟积分。</p>
+    show('切换演练编号',`<p>01 至 99 均可下单和接单，首次使用新编号会分配 100 虚拟积分。</p>
       <div class="knownIds">${visibleIds().map(id=>button('role',accountName(id),'soft',id)).join('')}</div>
       <label for="number">两位编号</label><input id="number" placeholder="例如 03" inputmode="numeric" autocomplete="off">
       <p role="alert" id="numberHint"></p>
@@ -567,7 +587,7 @@ document.addEventListener('click',e=>{
   }
   if(cmd==='enter') {
     const id=$('#number').value;
-    if(!/^[0-9]{2}$/.test(id)) {$('#numberHint').textContent='请填写 00 至 99 的两位编号。';return;}
+    if(!/^[0-9]{2}$/.test(id) || id===CONSOLE) {$('#numberHint').textContent='请填写 01 至 99 的两位编号。';return;}
     if(id===s.actor)return dialog.close();
     return act('role',{role:id});
   }
@@ -578,6 +598,7 @@ document.addEventListener('click',e=>{
   }
   if(cmd==='reviews') {onlyReview=!onlyReview;focus=null;return render();}
   if(cmd==='role') {
+    if(reviewPage || val===CONSOLE) return;
     if(s.actor!==val) return act('role',{role:val});
     if(dialog.open)dialog.close();
     return;
@@ -586,7 +607,7 @@ document.addEventListener('click',e=>{
     focus=null;
     tab='desk';
     fee=wallet().maxFee?String(Math.min(12,wallet().maxFee)):'';
-    if (isConsole()) return act('role',{role:'01'});
+    if (isConsole()) return;
   }
   else if(cmd==='tab') {tab=val; if(tab==='book') filter=0;
     if(tab==='desk' && isConsole()) {focus=null;onlyReview=false;ownerFilter='';}
@@ -622,7 +643,28 @@ dialog.addEventListener('keydown',e=>{
   if(e.key==='Enter' && e.target.id==='number') dialog.querySelector('[data-cmd=enter]').click();
 });
 dialog.addEventListener('close',()=>{ask=null;});
-act('role',{role:initialId});
+function reviewGate(message='') {
+  s=undefined;token=undefined;draft=null;focus=null;ask=null;tab='desk';changed=false;
+  dialog.close();
+  $('nav').hidden=true;
+  $('.guide').hidden=true;
+  $('.brand').removeAttribute('href');
+  $('#who').innerHTML='';
+  $('#content').innerHTML='<section class="panel detail" id="panel"><h1>模拟人工复核</h1><p>仅供本机演示。请输入本次启动终端窗口显示的访问码。</p><label for="reviewCode">访问码</label><input id="reviewCode" type="password" autocomplete="off" maxlength="80"><p id="reviewMessage" role="alert"></p>'+button('login','进入复核','primary')+'</section>';
+  $('#reviewMessage').textContent=message;
+  $('#reviewCode').focus();
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter' && e.target.id==='reviewCode') {e.preventDefault();$('[data-cmd=login]').click();}
+});
+if(reviewPage) {
+  reviewGate();
+  window.addEventListener('pagehide',()=>{
+    if(token) fetch('/api/logout',{method:'POST',headers:{'Content-Type':'application/json','X-Session':token},body:'{}',keepalive:true}).catch(()=>{});
+    reviewGate();
+  });
+  window.addEventListener('pageshow',e=>{if(e.persisted) reviewGate();});
+} else act('role',{role:initialId});
 setInterval(clock,200);
 setInterval(poll,1200);
 document.addEventListener('visibilitychange',poll);

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
 PROJECT = "13"
 TITLE = "互助单担保结算（沙盒）"
-PAGES = [('委托人', '/01'), ('接单人', '/02'), ('复核台', '/00')]
+PAGES = [('委托人', '/01'), ('接单人', '/02')]
 DEFAULT_PORT = 8713
 MODELS = ('qwen3.8-flash',)
 REQUIRED = (
@@ -149,6 +149,7 @@ def serve(port, show, cloud):
         worker = threading.Thread(target=service.serve_forever, args=(0.2,), daemon=True)
         worker.start()
         try:
+            service.show_review_access()
             ready(service.server_port, paths, show)
             while worker.is_alive():
                 worker.join(0.3)

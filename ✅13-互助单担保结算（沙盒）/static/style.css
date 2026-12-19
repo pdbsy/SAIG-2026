@@ -609,3 +609,8 @@ dialog select{display:block;width:100%;margin-top:7px}
     html[data-saig-tone] #notice{transform:translateX(-50%)}
   }
 }
+
+/* Reviewer access is isolated from the personal workspace. */
+[hidden] { display: none !important; }
+#reviewCode { display:block; width:min(100%, 360px); margin:12px 0; }
+#reviewMessage { color:var(--af-text-secondary, currentColor); }

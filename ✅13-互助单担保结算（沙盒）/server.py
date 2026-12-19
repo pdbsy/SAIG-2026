@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import threading
+import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, HTTPRedirectHandler, ProxyHandler, build_opener
 
@@ -92,8 +93,16 @@ class Handler(BaseHTTPRequestHandler):
         data = json.loads(self.rfile.read(size))
         require(type(data) is dict, "请求格式无效。")
         if path == "/api/role" and set(data) == {"role"}:
+            require(data["role"] != "00", "模拟复核台需单独验证访问码。", 403)
             token = box.switch(token, data["role"])
             return self.respond(200, dict(box.snapshot(token), token=token, cloud=ai.enabled))
+        if path == "/api/review/login" and set(data) == {"code"}:
+            require(not token, "请独立打开模拟复核页面。", 403)
+            token = box.switch(None, "00", data["code"])
+            return self.respond(200, dict(box.snapshot(token), token=token, cloud=ai.enabled))
+        if path == "/api/logout" and not data:
+            box.logout(token)
+            return self.respond(200, {"ok": True})
         if path == "/api/action":
             oid = box.transact(token, data)
             return self.respond(200, dict(box.snapshot(token), focus=oid, cloud=ai.enabled))
@@ -124,6 +133,11 @@ class Demo(ThreadingHTTPServer):
         self.box, self.ai = Sandbox(), Explainer()
         super().__init__(("127.0.0.1", port), Handler)
 
+    def show_review_access(self):
+        if sys.stdout.isatty():
+            print(f"模拟复核台 http://127.0.0.1:{self.server_port}/00", flush=True)
+            print(f"本次模拟复核访问码：{self.box.review_code}", flush=True)
+
     def service_actions(self):
         self.box.tick()
 
@@ -134,6 +148,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with Demo(args.port) as server:
         print(f"豚豚互助单 · 纯积分沙盒 http://127.0.0.1:{server.server_port}/", flush=True)
+        server.show_review_access()
         try:
             server.serve_forever(poll_interval=0.2)
         except KeyboardInterrupt:

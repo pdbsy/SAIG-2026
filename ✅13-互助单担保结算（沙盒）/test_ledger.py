@@ -18,7 +18,7 @@ class AccountingTest(unittest.TestCase):
     def setUp(self):
         self.now = 1700000000000
         self.box = Sandbox(lambda: self.now)
-        self.buyer, self.helper, self.agent = [self.box.switch(None, r) for r in ("01", "02", "00")]
+        self.buyer, self.helper, self.agent = [self.box.switch(None, r, self.box.review_code if r=="00" else None) for r in ("01", "02", "00")]
 
     def data(self, action, **fields):
         return dict(action=action, key=uuid4().hex, version=self.box.state["version"], **fields)
@@ -153,7 +153,7 @@ class AccountingTest(unittest.TestCase):
         self.expect(188, 12, 100, 1)
 
     def test_session_switched_and_forgery_rejected(self):
-        token = self.box.switch(self.buyer, "00")
+        token = self.box.switch(self.buyer, "00", self.box.review_code)
         for bogus in (self.buyer, token, "buyer", ""):
             with self.assertRaises(Problem):
                 self.box.transact(bogus, self.create())

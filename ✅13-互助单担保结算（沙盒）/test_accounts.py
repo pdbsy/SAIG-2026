@@ -8,7 +8,7 @@ class NumberedAccounts(unittest.TestCase):
     def setUp(self):
         self.now = 1700000000000
         self.box = Sandbox(lambda: self.now)
-        self.keys = {i:self.box.switch(None, i) for i in ('00', '01', '02', '03')}
+        self.keys = {i:self.box.switch(None, i, self.box.review_code if i=="00" else None) for i in ('00', '01', '02', '03')}
 
     def state(self, actor='00'):
         return self.box.snapshot(self.keys[actor])
@@ -109,3 +109,25 @@ class NumberedAccounts(unittest.TestCase):
         for invalid in ['0','000','1','-1','100','3A',' 01',1,None]:
             with self.assertRaises(Problem):
                 self.box.switch(None,invalid)
+
+    def test_review_code_and_revocation(self):
+        ordinary = self.keys['01']
+        for code in (None, '', 'incorrect', '中文'):
+            with self.assertRaises(Problem) as error:
+                self.box.switch(ordinary, '00', code)
+            self.assertEqual(error.exception.status, 403)
+        self.assertEqual(self.box.role(ordinary), '01')
+        review = self.box.switch(None, '00', self.box.review_code)
+        self.assertEqual(self.box.role(review), '00')
+        self.box.logout(review)
+        with self.assertRaises(Problem):
+            self.box.snapshot(review)
+        self.assertNotEqual(Sandbox().review_code, self.box.review_code)
+
+    def test_dispute_detail_visible_only_to_participants_and_reviewer(self):
+        order = self.post('01', 12)
+        self.send('02', 'accept', order=order)
+        self.send('01', 'dispute', order=order, reason='收到的物品与约定不符')
+        for actor in ('01', '02', '00'):
+            self.assertEqual(self.state(actor)['events'][-1]['reason'], '收到的物品与约定不符')
+        self.assertEqual(self.state('03')['events'][-1]['reason'], '争议详情仅当事人可见')

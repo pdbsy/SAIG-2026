@@ -210,6 +210,7 @@ class Sandbox:
         self.clock = clock or (lambda: (start + time.monotonic_ns() - zero) // 1_000_000)
         self.lock = threading.RLock()
         self.sessions = {}
+        self.review_code = secrets.token_urlsafe(18)
         self.receipts = {}
         self.state = dict(version=0, offset=0, orders=[], events=[], accounts={i:wallet(i) for i in ("01","02")},
                           single=50, daily=100, changes=[])
@@ -218,11 +219,14 @@ class Sandbox:
         require(token in self.sessions, "演练身份已失效，请刷新后重新选择。", 403)
         return self.sessions[token]
 
-    def switch(self, old, role):
+    def switch(self, old, role, code=None):
         with self.lock:
             require(type(role) is str and re.fullmatch("[0-9]{2}", role), "请输入 00 至 99 的两位编号。")
             if old:
                 self.role(old)
+            if role == CONSOLE:
+                require(isinstance(code, str) and code.isascii() and secrets.compare_digest(code, self.review_code),
+                        "访问码无效，请核对本机启动窗口。", 403)
             if role != CONSOLE and role not in self.state["accounts"]:
                 updated = copy.deepcopy(self.state)
                 updated["accounts"][role] = wallet(role)
@@ -234,6 +238,11 @@ class Sandbox:
             if len(self.sessions) > 512:
                 del self.sessions[next(iter(self.sessions))]
             return token
+
+    def logout(self, token):
+        with self.lock:
+            self.role(token)
+            del self.sessions[token]
 
     def commit(self, state):
         verify(state)
@@ -260,6 +269,11 @@ class Sandbox:
             for order in data["orders"]:
                 if order["status"] in ("doing", "sent"):
                     order["reasons"] = reasons(participant(order,actor), order["status"], order)
+            if actor != CONSOLE:
+                for event in data["events"]:
+                    order = data["orders"][event["order"] - 1]
+                    if event["action"] == "dispute" and actor not in (order["buyer"], order["helper"]):
+                        event["reason"] = "争议详情仅当事人可见"
             return dict(data, actor=actor, now=now, day=date(now), names=names, tasks=TASKS)
 
     def transact(self, token, data):
@@ -292,7 +306,7 @@ class Sandbox:
 
     def apply(self, state, now, role, action, data):
         if action == "rules":
-            require(role == CONSOLE, "请切换至 00 控制台调整限额。", 403)
+            require(role == CONSOLE, "仅模拟复核员可调整限额。", 403)
             single = integer(data["single"], 1, 50, "单笔上限")
             daily = integer(data["daily"], 1, 500, "每日上限")
             require(daily >= single, "每日上限不能低于单笔上限。")
@@ -301,7 +315,7 @@ class Sandbox:
             return None
         orders = state["orders"]
         if action == "create":
-            require(role in state["accounts"], "控制台不能下单，请切换至个人编号。", 403)
+            require(role in state["accounts"], "复核员不能下单。", 403)
             require(data["task"] in TASKS, "请从预置任务中选择。")
             amount = integer(data["amount"], 1, state["single"], "跑腿费")
             wait = data["wait"]
