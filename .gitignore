@@ -1,0 +1,27 @@
+# Runtime and private configuration
+.DS_Store
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+.venv/
+.*-env/
+node_modules/
+*.db
+*.db-*
+*.sqlite
+*.sqlite*
+*.log
+*.pem
+*.key
+*.p12
+*.cer
+phone-https.json
+*.gguf
+*.safetensors
+*.onnx
+*/models/
+*/.models/
+model/*/files/
+model/.cache/
