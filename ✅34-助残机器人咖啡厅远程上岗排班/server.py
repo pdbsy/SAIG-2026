@@ -5,6 +5,7 @@ import copy
 import json
 import os
 import re
+import secrets
 import threading
 import time
 import urllib.request
@@ -23,7 +24,7 @@ RATE = Decimal('30.00')
 BASE = 'https://llm.markyin.com/v1/chat/completions'
 MODEL = 'qwen4-max'
 SUPPORT = ('常规操作', '希望大字显示', '希望语音操作', '希望培训协助', '希望班前提醒')
-SYNTHETIC_INSTRUCTIONS = {SAMPLE, EXTRA, AMBIGUOUS}
+SYNTHETIC_INSTRUCTIONS = {"week": SAMPLE, "extra": EXTRA, "ambiguous": AMBIGUOUS}
 
 
 class Problem(ValueError):
@@ -113,10 +114,10 @@ def parse_local(text):
 
 def parse_cloud(text):
     # Cloud accepts only three project-authored examples. No user information is submitted.
-    require(text in SYNTHETIC_INSTRUCTIONS, '云端模式仅可选本页三个预设虚拟指令。')
-    require(os.getenv('SAIG_ENABLE_CLOUD') == '1', '云端模式尚未启用。请使用本地解析演示。')
-    key = os.environ.get('SAIG_API_KEY')
-    require(bool(key), '服务器未配置云端访问。请使用本地解析。')
+    require(text in SYNTHETIC_INSTRUCTIONS.values(), '云端只接受三个预设虚拟指令。')
+    require(os.getenv('SAIG_ENABLE_CLOUD', '1') == '1', '云端模式尚未启用。请配置模型授权后重试。')
+    key = os.getenv('SAIG34_API_KEY') or os.getenv('SAIG_API_KEY')
+    require(bool(key), '服务器未配置云端访问。请配置模型授权后重试。')
     model = MODEL
     prompt = ('你将虚构机器人咖啡厅班次需求转换为JSON。年份2026，北京时间。'
               '按天展开，单个机器人每班1人。只输出 {"shifts":[{"start":"2026-12-14T09:00:00",'
@@ -129,12 +130,12 @@ def parse_cloud(text):
         raw = re.sub(r'^```(?:json)?\s*|\s*```$', '', raw)
         result = json.loads(raw)['shifts']
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
-        raise Problem('云端解析未成功，请检查服务授权或使用本地解析。') from None
+        raise Problem('云端解析未成功，请检查服务授权并重试。') from None
     require(result, '指令缺少必要日期或时段，请补全。')
     shifts = normalized_shifts(result)
     # Known synthetic examples have an independently specified reference.
     expected = parse_local(text)
-    require(shifts == expected, '云端解析与虚拟样例的已知班次不一致，请使用本地解析并核对。')
+    require(shifts == expected, '云端解析与虚拟样例的已知班次不一致，请核对模型响应并重试。')
     return shifts
 
 
@@ -224,6 +225,7 @@ class Demo:
         self.shifts = schedule(self.demand, self.employees)
         self.sessions = {}
         self.stop_reports = []
+        self.model_proposals = {}
         self.controlled = False
         self.speed = 1
         self.clock = datetime(2026, 12, 14, 23, 30)
@@ -302,7 +304,7 @@ class Demo:
                 'pending': [e['id'] for e in employees if e['week']['pending']],
                 'last': roster['last'] if roster else []}
 
-    def generate_week(self, request):
+    def generate_week(self, request, model_jobs=None):
         """Snapshot next week's availability under the same lock as employee edits."""
         start = monday(self.clock.date()) + timedelta(days=7)
         key = start.isoformat()
@@ -319,11 +321,12 @@ class Demo:
         reserved = {(s['employee'], s['start'][:10]) for s in locked}
         dates = {s['start'][:10] for rows in windows.values() for s in rows}
         dates.update(s['start'][:10] for s in locked)
-        jobs = []
-        for i in range(7):
-            day = start + timedelta(days=i)
-            if i < 5 or day.isoformat() in dates:
-                jobs.extend(shift_at(day,a,b) for a,b in DAILY)
+        jobs = [] if model_jobs is None else normalized_shifts(model_jobs)
+        if model_jobs is None:
+            for i in range(7):
+                day = start + timedelta(days=i)
+                if i < 5 or day.isoformat() in dates:
+                    jobs.extend(shift_at(day,a,b) for a,b in DAILY)
         for job in jobs:
             require(not any(overlaps(job, s) for s in keep), '与已有跨周班次重叠，原排班保留。')
         open_jobs = [s for s in jobs if s['id'] not in self.sessions]
@@ -334,6 +337,61 @@ class Demo:
         self.rosters[key] = {'windows': copy.deepcopy(windows), 'last': changed}
         filled = sum(bool(s['employee']) for s in latest)
         return f'已同步 {len(changed)} 人的时段，安排 {filled}/{len(latest)} 班。'
+
+    def model_basis(self):
+        return copy.deepcopy((monday(self.clock.date()), self.employees, self.weeks, self.rosters,
+                              self.demand, self.shifts, self.sessions, self.stop_reports))
+
+    def stage_model_schedule(self, sample, target, expected_monday, rows):
+        self.sync()
+        rows = normalized_shifts(rows)
+        if target == "next":
+            start = monday(self.clock.date()) + timedelta(days=7)
+            require(sample == "week" and expected_monday == start.isoformat(),
+                    "日期或样例已变化，请重新核对下周班次。")
+            shift = start - DAY
+            rows = normalized_shifts([slot(iso(timestamp(row["start"])+shift),
+                                           iso(timestamp(row["end"])+shift)) for row in rows])
+            # Structured employee availability may add a weekend day; include those shifts in the reviewed preview.
+            key = start.isoformat()
+            dates = {row["start"][:10] for employee in self.employees
+                     for row in weekly_windows(employee, self.weeks, start)}
+            dates.update(row["start"][:10] for row in self.shifts
+                         if row.get("roster") == key and row["id"] in self.sessions)
+            first_day = [row for row in rows if row["start"][:10] == key]
+            for i in (5,6):
+                if (start+timedelta(days=i)).isoformat() in dates:
+                    rows.extend(slot(iso(timestamp(row["start"])+timedelta(days=i)),
+                                     iso(timestamp(row["end"])+timedelta(days=i))) for row in first_day)
+            rows = normalized_shifts(rows)
+        else:
+            require(target == "current" and expected_monday is None, "样例排班目标无效。")
+        token = secrets.token_urlsafe(18)
+        self.model_proposals[token] = {"sample":sample, "target":target, "monday":expected_monday,
+                                        "rows":rows, "basis":self.model_basis()}
+        while len(self.model_proposals) > 8:
+            self.model_proposals.pop(next(iter(self.model_proposals)))
+        return {"proposal":token, "target":target, "shifts":rows, "mode":"cloud", "model":MODEL}
+
+    def confirm_model_schedule(self, request):
+        require(set(request) == {"action", "proposal"} and isinstance(request["proposal"], str),
+                "请选择已通过模型解析的待审班次。")
+        proposal = self.model_proposals.get(request["proposal"])
+        require(proposal is not None and proposal["basis"] == self.model_basis(),
+                "待审班次已失效或排班状态已变化，请重新解析后核对。")
+        require(not self.stop_reports, "请先处理并解除模拟急停。")
+        if proposal["target"] == "next":
+            message = self.generate_week({"monday":proposal["monday"]}, proposal["rows"])
+        else:
+            self.editable()
+            require(monday(self.clock.date()) == monday(DAY), "虚拟时钟已离开样例周，请用下周排班。")
+            require(not any(s.get("manual") for s in self.shifts), "已有人工调班，请通过原调班流程保留人工安排。")
+            items = self.demand + proposal["rows"] if proposal["sample"] == "extra" else proposal["rows"]
+            self.replace_demand(items)
+            filled = sum(s["employee"] is not None for s in self.shifts)
+            message = f"已确认模型班次需求，安排 {filled}/{len(self.shifts)} 班。"
+        self.model_proposals.clear()
+        return message
 
     def replace_demand(self, items):
         demand = normalized_shifts(items)
@@ -400,11 +458,14 @@ class Demo:
         self.sync()
         records = self.settlement_records()
         employees = [dict(e, week=self.week_plan(e)) for e in self.employees]
+        cloud_enabled = (os.getenv('SAIG_ENABLE_CLOUD', '1') == '1'
+                         and bool(os.getenv('SAIG34_API_KEY') or os.getenv('SAIG_API_KEY')))
         return {'employees': employees, 'roster': self.roster_status(employees),
                 'stop_reports': copy.deepcopy(self.stop_reports),
                 'shifts': self.shifts, 'records': records, 'clock': iso(self.clock), 'running': self.running, 'rate': str(RATE),
                 'controlled': self.controlled, 'speed': self.speed,
-                'cloud_enabled': os.getenv('SAIG_ENABLE_CLOUD') == '1'}
+                'cloud_enabled': cloud_enabled,
+                'model_parse': {'model': MODEL, 'available': cloud_enabled, 'samples': SYNTHETIC_INSTRUCTIONS}}
 
     def replacement_options(self, sid):
         shift = self.shift(sid)
@@ -513,6 +574,8 @@ class Demo:
             return '已解除模拟急停。计时不会自动恢复。'
         if kind in ('start','resume'):
             require(not self.stop_reports, '模拟急停中，请等待管理台解除。')
+        if kind == 'confirm_model_schedule':
+            return self.confirm_model_schedule(request)
         if kind == 'reassign':
             return self.reassign(request)
         if kind == 'generate_week':
@@ -612,6 +675,11 @@ class Demo:
         return '已下岗，模拟结算完成。'
 
 
+class ScheduleServer(ThreadingHTTPServer):
+    # A desktop and phone page can request scripts and artwork together.
+    request_queue_size = 32
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
@@ -658,6 +726,7 @@ class Handler(BaseHTTPRequestHandler):
             message = demo.employee_action(employee, payload)
             state = demo.employee_view(employee)
         else:
+            require(payload.get('action') != 'generate_week', '请从管理台先用模型解析待审班次，再由店长确认生成。')
             message = demo.action(payload)
             state = demo.view()
         return {'message':message, 'state':state}
@@ -674,10 +743,17 @@ class Handler(BaseHTTPRequestHandler):
             payload = json.loads(self.rfile.read(length))
             require(isinstance(payload, dict), '请求格式无效。')
             if self.path == '/api/parse':
-                mode = payload.get('mode', 'local')
-                require(mode in ('local', 'cloud'), '请选择有效解析模式。')
-                shifts = (parse_cloud if mode == 'cloud' else parse_local)(payload.get('text'))
-                return self.json({'shifts': shifts, 'mode': mode})
+                require(set(payload) in ({'sample'}, {'sample','target'}, {'sample','target','monday'})
+                        and isinstance(payload['sample'], str) and payload['sample'] in SYNTHETIC_INSTRUCTIONS,
+                        '模型解析只接受预置虚构样例编号。手工排班请提交结构化班次。')
+                target = payload.get('target','current')
+                expected = payload.get('monday')
+                require((target == 'current' and expected is None) or
+                        (target == 'next' and payload['sample'] == 'week' and isinstance(expected,str)),
+                        '请选择有效的样例排班目标。')
+                shifts = parse_cloud(SYNTHETIC_INSTRUCTIONS[payload['sample']])
+                with self.server.lock:
+                    return self.json(self.server.demo.stage_model_schedule(payload['sample'], target, expected, shifts))
             if self.path == '/api/replacements':
                 with self.server.lock:
                     return self.json(self.server.demo.replacement_options(payload.get('shift_id')))
@@ -705,7 +781,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=8734)
     args = parser.parse_args()
-    with ThreadingHTTPServer(('127.0.0.1', args.port), Handler) as server:
+    with ScheduleServer(('127.0.0.1', args.port), Handler) as server:
         server.demo = Demo()
         server.voice = VoiceService()
         server.lock = threading.RLock()

@@ -596,3 +596,19 @@ html:has(.employee-page){scroll-padding-top:6.5rem}
   #voice-button.text-command :is(.mic-circle,.sound-bar) {display:none}
   #voice-button.text-command .voice-copy {grid-column:1/-1}
 }
+
+@media screen {
+  #model-parse-panel {margin:10px 0 16px;max-width:100%;min-width:0}
+  #model-parse-panel summary {cursor:pointer;line-height:44px;font-size:1.1em}
+  #model-parse-panel .work-filters label {flex-basis:220px;grid-template-columns:minmax(0,1fr)}
+  #model-parse-panel p {overflow-wrap:anywhere}
+  #model-parse-text {padding:8px 0;color:var(--af-text)}
+  #model-parse-status {color:var(--af-text-secondary)}
+  #model-parse-status.error {font-weight:650;color:var(--af-text)}
+  #model-parse-shifts {list-style:none;margin:0;padding:0}
+  #model-parse-shifts li {display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;
+    padding:8px 0;background:var(--af-rule) left bottom/100% 2px no-repeat;color:var(--af-text);
+    font:16px/24px var(--af-font-body);overflow-wrap:anywhere}
+  #model-parse-shifts li b {margin-left:auto;font-variant-numeric:tabular-nums}
+}
+@media print {#model-parse-panel {display:none!important}}

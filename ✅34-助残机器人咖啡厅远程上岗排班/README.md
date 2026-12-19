@@ -4,13 +4,13 @@
 
 [快速启动](#start) · [操作示例](#walk) · [依赖与模型](#deps) · [API 配置](#cloud) · [架构与接口](#design) · [数据与边界](#privacy) · [验收与排错](#test) · [停止与清理](#stop)
 
-> 网页排班、培训、计时和模拟结算都不需要大模型、密钥或真实机器人。默认启动不会请求授权。
+> 班表、培训、计时和模拟结算通过确定性规则执行。管理台的虚构指令解析使用 Qwen4-Max，只有点击解析或主操作「模型解析并生成下周班表」时才请求模型，需要服务端授权。
 
 ## 使用场景与设计
 
 可工作时间、培训状态和临时停工都会影响远程上岗。只排出名字无法说明员工是否能接班、哪些时段应该计费。这个网页让双方在同一班次上核对这些信息。
 
-- 班表按员工可用时段和培训状态生成。支持本周及下周筛选、补岗、调班和导出。
+- 班表按员工可用时段和培训状态生成。支持本周及下周筛选、补岗、调班和导出。排班区「模型排班需求」展示固定虚构指令，Qwen4-Max 解析后填入待审班次；店长确认才应用班次。主操作生成下周班表先解析固定周班需求，按虚拟日期和结构化周末时段调整并预览。
 - 员工页提供大字、按钮、文字指令与可选本地语音。培训和模拟急停等状态会影响允许的操作。
 - 虚拟北京时间支持跨日演练。有效工作按秒记录，暂停时段不计入模拟结算。店长可导出结算明细。
 
@@ -18,7 +18,7 @@
 ## Quick Start 快速启动
 
 1. 完整解压 `✅34-Accessible-Cafe-Scheduler.zip` 到可写目录。在 GitHub 整仓下载中，进入 `34-助残机器人咖啡厅远程上岗排班` 或完成标记版 `✅34-助残机器人咖啡厅远程上岗排班`，以包含 [launcher.py](launcher.py) 的目录为准。不要直接双击 HTML。
-2. 安装 [Python 3.11 或更高版本](https://www.python.org/downloads/)，打开下列对应脚本。默认直接进入本地排班。
+2. 安装 [Python 3.11 或更高版本](https://www.python.org/downloads/)，打开下列对应脚本。默认进入模型排班页，先解析固定虚构需求，再把结果放入待审班次。
 3. 保持终端打开。服务只监听本机，逐页检查成功后打开浏览器。端口冲突会自动改用空闲端口，以终端实际地址为准。
 
 | 页面 | 默认地址 |
@@ -51,7 +51,7 @@ chmod +x Start.command
 
 ```sh
 python3 -B -X utf8 launcher.py --check
-python3 -B -X utf8 launcher.py --offline --no-browser --port 8734
+python3 -B -X utf8 launcher.py --no-browser --port 8734
 ```
 
 <a id="walk"></a>
@@ -104,7 +104,7 @@ python3 -B -X utf8 launcher.py --offline --no-browser --port 8734
 
 ### 可选本地模型
 
-基础包不包含权重和虚拟环境。来源、版本、SHA-256 与许可见 [公共模型库](https://github.com/pdbsy/SAIG-2026/tree/main/model)。下载后按清单核验。若用整仓恢复工具，可在单独副本中使用普通的 `34-助残机器人咖啡厅远程上岗排班` 目录名完成恢复，再复制已核验的文件到以下路径。不要只复制指向其他电脑的符号链接。启动检查仅判断资源就绪条件，速度和内存占用随设备而变。
+基础包不包含权重和虚拟环境。来源、版本、SHA-256 与许可见 [公共模型库](https://github.com/pdbsy/SAIG-2026/tree/main/model)。下载后按清单核验。在完整仓库根目录运行 `python3 model/restore.py 34` 即可恢复本题模型；恢复工具支持普通目录名和带 ✅ 的完成标记目录。随包独立运行时请将核验后的本机模型文件放在以下路径。不要只复制指向其他电脑的符号链接。启动检查仅判断资源就绪条件，速度和内存占用随设备而变。
 
 任选一套。使用与网页相同版本的 Python，按下方命令装在项目独立目录。SenseVoice 需要 POSIX 管道和 `models/sense-voice/` 下的 `model.int8.onnx`、`tokens.txt`。Whisper 读取 `models/ggml-small-q5_1.bin` 或 `models/ggml-base.bin`，也支持 PATH 中的 whisper-server。
 
@@ -116,13 +116,13 @@ python3 -m pip install --target .voice-runtime pywhispercpp==1.5.1 numpy
 <a id="cloud"></a>
 ## API 配置与第三方服务
 
-网页无需配置。仅开发者测试保留的虚构指令解析接口时，给启动器加 `--cloud`，在隐藏提示中输入授权或提前设置 `SAIG_API_KEY`。此时才会设置 `SAIG_ENABLE_CLOUD=1`。不带该参数时忽略密钥。页面上的排班操作不会调用解析接口。
+网页管理台排班区有「模型排班需求」面板，从服务端 `SAIG34_API_KEY` 或 `SAIG_API_KEY` 自动取得授权，只接受服务器内置的 `week`、`extra`、`ambiguous` 样例编号；固定虚构指令解析全部使用 Qwen4-Max，失败时提示错误供重试。展开折叠项与选择样例不会调用模型。点击「解析班次」或「模型解析并生成下周班表」后出现模型待审班次；缺失授权或模型响应错误时显示原因，可主动重试。店长点击确认后才应用该次解析结果，现有班表、人工安排、急停状态和计时均经服务端校验；状态变动后旧预览失效，不会自动覆盖。
 
-云端只连接固定比赛网关，密钥只从服务端环境或隐藏输入获得。启动器不写入文件。不要把密钥放到网页、命令参数、脚本或截图。自定义供应商地址不受支持。启动成功只表示本地服务就绪，具体模型权限和收费以服务方为准。
+云端只连接固定比赛网关，密钥只从服务端环境获得。启动器不写入文件。不要把密钥放到网页、命令参数、脚本或截图。自定义供应商地址不受支持。启动成功只表示本地服务就绪，具体模型权限和收费以服务方为准。
 
 | 用途 | 接口 | 条件与调用量 |
 |---|---|---|
-| 应用推理 | `https://llm.markyin.com/v1/chat/completions` | 网页 0 次。仅显式调用 `/api/parse` 并选 cloud 时，`qwen4-max` 使用 `SAIG_API_KEY`，每条允许的预置指令最多 1 次。只接受三条内置虚构指令，结果须与规则核对。 可能计费。 |
+| 应用推理 | `https://llm.markyin.com/v1/chat/completions` | 打开网页 0 次。仅点击管理台解析或主生成操作调用 `/api/parse` 并指定内置样例时，`qwen4-max` 使用 `SAIG_API_KEY`，每次点击最多 1 次。只接受三条内置虚构指令，结果须与规则核对。 可能计费。 |
 | 成品图片 | 不适用 | 未使用，无模型、地址或变量，0 次。 |
 | 测试集图片 | 不适用 | 无模型、无变量、0 次、无费用。 |
 
@@ -150,7 +150,7 @@ flowchart LR
 | `POST /api/action · /api/{NN}/action` | 根据 action 更新班表、时钟或员工状态，返回 message 和 state |
 | `GET /api/voice/status` | 查询可用语音引擎和字幕能力 |
 | `POST /api/voice/preview · transcribe` | audio 为 Base64 编码的 WAV，返回 text 和 final |
-| `POST /api/parse` | 提交 text 与 mode。独立的样例解析接口，不写入班表 |
+| `POST /api/parse` | 仅接受 JSON `{"sample":"week"}`、`{"sample":"extra"}` 或 `{"sample":"ambiguous"}`；管理台调用云端模型解析示例，返回 model、mode、proposal 与已核验的 shifts 作为待审班次；只接受内置样例、固定目标和对应周一日期。解析不写入班表，店长确认 proposal 才应用 |
 
 <a id="privacy"></a>
 ## 数据、安全与限制

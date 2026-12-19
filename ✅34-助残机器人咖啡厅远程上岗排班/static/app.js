@@ -60,6 +60,94 @@ async function api(path, payload) {
   if(!response.ok) throw new Error(result.error || '请求未完成。');
   return result;
 }
+const modelSampleLabels = {week:'标准周班', extra:'新增一班', ambiguous:'缺少时段的指令'};
+let parsingModel = false, modelProposal=null;
+function showModelSample() {
+  const sample = $('model-parse-sample').value;
+  $('model-parse-text').textContent = state?.model_parse?.samples?.[sample] || '';
+  $('model-parse-status').textContent = '';
+  modelProposal=null;
+  $('model-parse-preview').hidden = true;
+  $('model-parse-confirm').disabled=true;
+  $('model-parse-shifts').replaceChildren();
+}
+function renderModelParse() {
+  const config = state?.model_parse;
+  const select = $('model-parse-sample');
+  const run = $('model-parse-run');
+  if (!config) return;
+  if (!select.options.length) {
+    for (const key of Object.keys(config.samples)) select.add(new Option(modelSampleLabels[key] || key, key));
+    showModelSample();
+  }
+  select.disabled = parsingModel || !select.options.length;
+  run.disabled = parsingModel || !select.options.length;
+  $('generate-week').disabled=parsingModel;
+  $('model-parse-confirm').disabled=parsingModel || !modelProposal || !!state.stop_reports?.length;
+  const auth = config.available ? config.model + ' 已配置，实际授权待首次请求验证。' : config.model + ' 授权尚未配置。配置服务端 API Key 后可重试。';
+  if ($('model-parse-auth').textContent !== auth) $('model-parse-auth').textContent = auth;
+}
+$('model-parse-sample').onchange = () => {showModelSample();};
+async function parseModelDemand(target='current') {
+  if (parsingModel || !state?.model_parse) return;
+  const status = $('model-parse-status');
+  const run = $('model-parse-run');
+  const rows = $('model-parse-shifts');
+  parsingModel = true;
+  showModelSample();
+  status.classList.remove('error');
+  status.textContent = 'Qwen4-Max 正在解析虚构指令…';
+  run.textContent = '解析中…';
+  renderModelParse();
+  try {
+    const payload={sample:$('model-parse-sample').value,target};
+    if(target==='next')payload.monday=state.roster.monday;
+    const result = await api('/api/parse',payload);
+    if (result.mode !== 'cloud' || result.model !== state.model_parse.model ||
+        typeof result.proposal!=='string' || result.target!==target || !Array.isArray(result.shifts) || !result.shifts.length ||
+        result.shifts.some(shift => typeof shift.start !== 'string' || typeof shift.end !== 'string')) {
+      throw new Error('模型返回的班次无法核对，请重试。');
+    }
+    for (const shift of result.shifts) {
+      const row = document.createElement('li');
+      const when = document.createElement('span');
+      when.textContent = range(shift);
+      const count = document.createElement('b');
+      count.textContent = '1 人';
+      row.append(when, count);
+      rows.append(row);
+    }
+    modelProposal={token:result.proposal,target};
+    status.textContent = result.model + ' · 已核对 ' + result.shifts.length + ' 班待审。确认后才生成'+(target==='next'?'下周班表。':'样例班表。');
+    $('model-parse-confirm').textContent=target==='next'?'确认并生成下周班表':'确认并应用样例班次';
+    $('model-parse-preview').hidden = false;
+  } catch (e) {
+    status.textContent = e.message + ' 可再次点击解析重试。';
+    status.classList.add('error');
+  } finally {
+    parsingModel = false;
+    run.textContent = '解析班次';
+    renderModelParse();
+  }
+}
+$('model-parse-run').onclick=()=>{return parseModelDemand('current');};
+$('model-parse-confirm').onclick=async()=>{
+  if(!modelProposal || pending)return;
+  const proposal=modelProposal;
+  $('model-parse-confirm').disabled=true;
+  if(await action('confirm_model_schedule',{proposal:proposal.token})){
+    modelProposal=null;
+    $('model-parse-status').textContent='已确认并生成班表。';
+    $('model-parse-confirm').disabled=true;
+    showingNext=proposal.target==='next';
+    renderSchedule();
+    showView('schedule');
+  }else{
+    $('model-parse-status').textContent=$('feedback').textContent;
+    $('model-parse-status').classList.add('error');
+    renderModelParse();
+  }
+};
 function showView(view, moveFocus=true) {
   if (currentView !== view) $('feedback').classList.add('sr-only');
   currentView = view;
@@ -211,7 +299,7 @@ function renderRecords() {
   $('records-content').innerHTML = rows || '<div class="empty">暂无结算记录。员工完成结算后，工时和金额会显示在这里。</div>';
 }
 function render() {
-  renderStops(); renderSync(); renderSchedule(); renderRecords();
+  renderStops(); renderSync(); renderSchedule(); renderRecords(); renderModelParse();
 }
 async function action(kind, details={}) {
   if(pending) return false;
@@ -242,17 +330,12 @@ $('reset').addEventListener('click',async()=>{
 $('current-schedule').onclick=()=>{showingNext=false;renderSchedule();};
 $('next-schedule').onclick=()=>{showingNext=true;renderSchedule();};
 $('generate-week').onclick=async()=>{
-  if (!state?.roster || pending) return;
-  const button=$('generate-week');
-  button.disabled=true;
-  try {
-    if(await action('generate_week',{monday:state.roster.monday})){
-      showingNext=true;
-      renderSchedule();
-      showView('schedule');
-      $('feedback').classList.remove('sr-only');
-    }
-  } finally { button.disabled=false; }
+  if (!state?.roster || pending || parsingModel) return;
+  $('model-parse-panel').open=true;
+  $('model-parse-sample').value='week';
+  await parseModelDemand('next');
+  $('model-parse-panel').scrollIntoView({block:'nearest'});
+  $('model-parse-run').focus({preventScroll:true});
 };
 (async()=>{
   try {
@@ -275,6 +358,7 @@ async function syncAdmin(){
     const records = changed('records');
     const stops = changed('stop_reports');
     state = next;
+    renderModelParse();
     if (stops) renderStops();
     if (scheduleChanged) {
       renderSync();
