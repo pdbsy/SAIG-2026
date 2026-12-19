@@ -52,58 +52,25 @@ def check():
             raise SetupError(f"字体 {name} 无效，请重新获取项目文件。")
     import local_model
     print("本机 Qwen 7B 文件已检测到，推理需另行验证。" if local_model.available()
-          else "可选本机模型未就绪，仍可使用图像比对与人工验收。")
+          else "本机模型未就绪，真实现场智能建议须安装本机推理程序与权重。图像比对和人工验收可独立操作。")
 
 
-def workspace_key():
-    """Use the shared credential loader only in the original development tree."""
-    if sys.platform != "darwin" or ROOT.parts[-2:] != ("SAIG-60", "28"):
-        return ""
-    hub = ROOT.parents[1] / "演示中心"
-    if not (hub / "cloud_service.py").is_file():
-        return ""
-    sys.path.insert(0, str(hub))
-    try:
-        from cloud_service import configuration
-        env, _ = configuration("28", os.environ)
-        return env["SAIG_API_KEY"]
-    except (ImportError, RuntimeError, KeyError, ValueError):
-        return ""
-    finally:
-        sys.path.pop(0)
-
-
-def configure_cloud(*, offline=False, required=False):
-    import getpass
+def configure_cloud(*, team=False):
     import server
-    import warnings
     project_key = os.environ.pop("SAIG28_API_KEY", "").strip()
     shared_key = os.environ.pop("SAIG_API_KEY", "").strip()
-    disabled = os.environ.get("SAIG_CLOUD_ENABLED") == "0"
-    os.environ["SAIG_CLOUD_ENABLED"] = "0"
     server.session_key = None
-    if offline or (disabled and not required):
-        print("离线模式，比赛 API 已关闭。")
+    if team:
+        os.environ["SAIG_CLOUD_ENABLED"] = "0"
+        print("双岗位使用预置样图和人工验收记录。")
         return
-    key = project_key or shared_key or workspace_key()
-    if not key and sys.stdin.isatty():
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", getpass.GetPassWarning)
-            try:
-                hint = "必填" if required else "留空使用离线模式"
-                key = getpass.getpass(f"比赛服务 API Key（隐藏输入，仅限本次运行，{hint}） ").strip()
-            except (getpass.GetPassWarning, EOFError, OSError):
-                print("无法安全隐藏输入，已跳过。")
-    if not key:
-        if required:
-            raise SetupError("未配置比赛 API，请在交互终端启动或提供服务端授权。")
-        print("比赛 API 未配置，本次离线运行。")
-        return
-    if not server.valid_key(key):
-        raise SetupError("比赛 API 授权格式有误，请核对服务端设置。")
-    server.session_key = key
+    key = project_key or shared_key
     os.environ["SAIG_CLOUD_ENABLED"] = "1"
-    print("虚构演练默认使用比赛 API，尚未联网验证。点击 API 生成建议或通报会消耗额度。")
+    if not server.valid_key(key):
+        print("比赛 API 未配置或格式无效，请配置服务端授权后重启。虚构模型打卡需要有效授权。")
+        return
+    server.session_key = key
+    print("虚构样图使用比赛 API，尚未联网验证。确认模型打卡或生成智能通报会消耗额度。")
 
 
 def bind(handler, port):
@@ -122,15 +89,11 @@ def run():
     parser.add_argument("--check", action="store_true", help="检查环境后退出")
     parser.add_argument("--no-browser", action="store_true", help="只显示访问地址")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="指定端口，0 表示自动选择")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--cloud", action="store_true", help="要求配置比赛 API，无授权时停止启动")
-    mode.add_argument("--offline", action="store_true", help="关闭比赛 API，跳过授权读取与输入")
+    parser.add_argument("--cloud", action="store_true", help="启动比赛模型服务（默认）")
     parser.add_argument("--team", action="store_true", help="打开打卡员和负责人两个临时演练页")
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
         raise SetupError("端口应在 0 到 65535 之间。")
-    if args.team and args.cloud:
-        raise SetupError("双岗位仅限离线，请去掉 --cloud。")
     os.chdir(ROOT)
     os.environ.pop("SAIG_TENANT", None)
     check()
@@ -150,7 +113,7 @@ def run():
         from field import Field
         server.field = Field(rehearsal=True)
         pages = [("打卡员", "worker"), ("负责人", "reviewer")]
-    configure_cloud(offline=args.offline or args.team, required=args.cloud)
+    configure_cloud(team=args.team)
     running = []
     try:
         for label, actor in pages:

@@ -262,21 +262,29 @@ let apiEnabled = false
 const originals = demoPoints()
 const sampleRow = row => row?.source === 'sample' && !row.image && Object.hasOwn(samples,row.variant)
 const samplePoint = p => p && !p.reference && originals[p.scene]?.code === p.code && p.history.every(sampleRow)
-function canUseApi(isBrief) {
-  if (!sameMachine || !demo || !apiEnabled) return false
+function canUseApi(isBrief, row = preview) {
+  if (!sameMachine || !demo) return false
   if (isBrief) return project.points.length > 0 && project.points.every(samplePoint)
-  return samplePoint(current()) && (!preview || sampleRow(preview))
+  return samplePoint(current()) && (!row || sampleRow(row))
+}
+function reviewSource(isBrief, row = preview) {
+  if (!sameMachine) return null
+  return canUseApi(isBrief,row) ? 'cloud' : 'local'
 }
 function modelTools(isBrief) {
-  if (!sameMachine) return ''
+  const source = reviewSource(isBrief)
+  if (!source || (!isBrief && preview && source === 'cloud')) return ''
   const kind = isBrief ? 'brief' : 'point'
-  const verb = isBrief ? '通报' : '复核'
-  const api = canUseApi(isBrief)
-  const notice = api ? '仅发送虚构样图的检查类别，点击 API 消耗额度' :
-    demo && !apiEnabled ? '比赛 API 未配置 · 可离线使用' : '仅本机处理'
-  return (api ? btn('cloud-'+kind,'比赛 API '+verb,'cloud','text modelBtn','aria-describedby="modelScope"') : '') +
-    btn('local-'+kind,api ? '本地模型' : '本地大模型'+verb,'local',api ? 'text' : 'text modelBtn') +
+  const verb = isBrief ? '生成智能通报' : '复核建议'
+  const cloud = source === 'cloud'
+  const notice = cloud ? (apiEnabled ? '仅发送虚构样图的预设检查类别，点击后消耗额度' : '比赛 API 未配置，请配置后重试') : '实际项目仅使用本机模型，照片与自填内容不外发'
+  return btn(source+'-'+kind,(cloud ? '比赛模型' : '本机模型')+verb,cloud ? 'cloud' : 'local','text modelBtn','aria-describedby="modelScope"') +
     '<small id="modelScope">'+notice+'</small>'
+}
+function savedAdvice(row) {
+  if (!row?.modelReview || !['cloud','local'].includes(row.modelReview.source)) return ''
+  const advice = row.modelReview
+  return `<div class="localFacts"><strong>${advice.source === 'cloud' ? '比赛 API' : '本机模型'}复核建议 · ${esc(advice.model)} · 待人工核对</strong><p>${esc(advice.message)}</p></div>`
 }
 function workbench(p) {
   const row = preview || p.history[0]
@@ -287,6 +295,7 @@ function workbench(p) {
       ${demo ? '' : iconBtn('delete','删除点位','trash')}</div>
     ${comparison(p,row)}
     ${result(p,row)}
+    ${savedAdvice(row)}
     <div class="details">
       <span>${ico('shield',15)}${row ? esc(sources[row.source]) + ' · ' + (preview ? '待确认' : timeLabel(row).slice(5,16)) : hosted ? '等待演练打卡' : '仅本机可见'}</span>
       <div class="detailTools">
@@ -296,7 +305,7 @@ function workbench(p) {
     ${demo && role!=='reviewer' ? `<div class="samples"><strong>演练样图</strong>${Object.entries(samples).map(([id,name]) =>
       btn('sample',name,'',preview?.variant === id ? 'pressed':'',`data-variant="${id}"`)).join('')}</div>` : ''}
     <div class="actions">${preview ?
-      btn('cancel-preview','取消预览','','secondary') + btn('submit','确认打卡','check','primary')
+      btn('cancel-preview','取消预览','','secondary') + btn('submit',canUseApi(false) ? '模型复核并确认打卡' : '登记本机比对','check','primary')
       : hosted ? '<small>' + (role==='worker' ? '选择上方虚构样图，再确认打卡。' : '负责人复核 · 仅显示虚构样图') + '</small>' : btn('pick','选图打卡','image','secondary') + btn('camera','拍照打卡','camera','primary')}
     </div>
     </article>`
@@ -321,7 +330,9 @@ function pointsView() {
 function progressRows() {
   return reportRows(project,demo).map((r,i)=>{
     const last = project.points[i].history[0]
-    return [...r, decisionLabel(last), last?.decision?.actor || '—', timeLabel(last?.decision)]
+    const advice = last?.modelReview
+    return [...r, decisionLabel(last), last?.decision?.actor || '—', timeLabel(last?.decision),
+      advice ? `${advice.source === 'cloud' ? '比赛 API' : '本机模型'} · ${advice.model} · ${advice.message}` : '本机比对记录 · 尚无模型复核']
   })
 }
 function reportBody() {
@@ -330,14 +341,14 @@ function reportBody() {
   return rows.filter(r => visible.has(r[2])).map(r =>
     `<tr><td><button class="text" data-action="select" data-code="${r[2]}"><span class="code">${r[2]}</span>${esc(r[3])}</button></td>
     <td>${pill(Object.keys(states).find(id => states[id] === r[4]))}<small>${esc(r[9])}</small></td>
-    <td>${esc(r[5])}${r[8] === '—' ? '' : `<small>最新打卡需复核，沿用上次结果</small>`}</td>
+    <td>${esc(r[5])}<small>${esc(r[12])}</small>${r[8] === '—' ? '' : `<small>最新打卡需复核，沿用上次结果</small>`}</td>
     <td>${r[6].slice(5,16) || '—'}</td><td>${r[7]}</td></tr>`).join('')
     || '<tr><td colspan="5" class="zero">暂无匹配点位</td></tr>'
 }
 function report() {
   return `<section class="card report">
     <div class="reportHead"><h2>负责人进度表</h2><span class="help">无图 · 按最新有效记录汇总</span>
-      <div class="tools">${btn('copy','复制通报','copy','secondary')}${btn('download','下载 CSV','download','primary')}</div></div>
+      <div class="tools">${btn('copy','复制进度清单','copy','secondary')}${btn('download','下载 CSV','download','primary')}</div></div>
     <div class="reportFilters">${controls()}${hosted ? btn('sync','同步进度','reset','text') : ''}${btn('print','打印全表','','text')}<span>复制与下载均包含全部点位</span></div>
     <table><thead><tr><th>施工点位</th><th>进度状态</th><th>比对结果</th><th>记录时间</th><th>来源</th></tr></thead>
     <tbody>${reportBody()}</tbody></table>
@@ -379,6 +390,12 @@ async function submit(row) {
     await syncField({code:p.code,version:p.version,operation:'checkin',value:row.variant})
     notify(p.code+' 已同步，等待负责人验收')
     return
+  }
+  if (canUseApi(false,row)) {
+    const button = $('[data-action=submit]')
+    if (button) {button.disabled = true; button.textContent = '模型复核中…'}
+    try { row = {...row,modelReview:await requestAdvice('cloud',pointTopic(row),p)} }
+    catch (error) {render(); throw error}
   }
   const updated = {...p, history: [{...row, at: Date.now()}, ...p.history]}
   await commit({...project, points: project.points.map(other => other === p ? updated : other)})
@@ -457,7 +474,7 @@ function history() {
   const entries = p.history.map((row,i) => `<div class="entry">
       <img alt="" src="${photo(p,row)}">
       <div>${pill(row.status)} ${effective(p) === row ? '计入进度' : ''}
-      <p>${esc(row.note)} · ${decisionLabel(row)}</p>
+      <p>${esc(row.note)} · ${decisionLabel(row)}</p>${savedAdvice(row)}
       ${row.decision ? '<small>'+esc(row.decision.actor)+' · '+timeLabel(row.decision)+'</small>' : ''}
       <small>${esc(row.actor || '')} ${timeLabel(row)} · ${sources[row.source]}</small></div>
       ${iconBtn('history-zoom','查看对照','zoom',`data-index="${i}"`)}</div>`).join('')
@@ -579,7 +596,7 @@ function rename() {
 }
 
 function download() {
-  const rows = [['项目类型','项目名称','编号','点位','状态','比对结果','记录时间','来源','复核备注','人工验收','验收账号','验收时间'],...progressRows()]
+  const rows = [['项目类型','项目名称','编号','点位','状态','比对结果','记录时间','来源','复核备注','人工验收','验收账号','验收时间','最新模型复核建议'],...progressRows()]
   const url = URL.createObjectURL(new Blob([toCSV(rows)], {type:'text/csv;charset=utf-8'}))
   const link = document.createElement('a')
   link.download = panelName() + '-施工进度.csv'
@@ -590,7 +607,7 @@ function download() {
 function reportText() {
   const count = summary(project.points)
   const labels = Object.entries(states).map(([id,label]) => label + ' ' + count[id]).join('，')
-  const lines = progressRows().map(r => `${r[2]} ${r[3]}｜${r[9]} · ${r[4]} · ${r[5]}${r[8] !== '—' ? '（最新需复核）':''}`)
+  const lines = progressRows().map(r => `${r[2]} ${r[3]}｜${r[9]} · ${r[4]} · ${r[5]}${r[8] !== '—' ? '（最新需复核）':''}｜${r[12]}`)
   const text = [`【${panelName()}】${project.name} · 施工进度 ${count.done}/${count.total}（${count.percent}%）`, labels,...lines].join('\n')
   return text
 }
@@ -756,7 +773,7 @@ document.addEventListener('click', e => {
   const {action} = button.dataset
   if (action === 'camera') { camera(); return }
   if (['local-point','local-brief','cloud-point','cloud-brief'].includes(action)) {
-    modelAdvice(action.endsWith('-brief'),action.startsWith('cloud-'))
+    modelAdvice(action.endsWith('-brief'),action.startsWith('cloud-') ? 'cloud' : 'local')
     return
   }
   if (action === 'generate') { generate(button); return }
@@ -775,7 +792,7 @@ window.addEventListener('beforeprint',()=>{
   const paper=document.createElement('section')
   paper.id='paper'
   paper.innerHTML='<h1>'+esc(project.name)+' · '+panelName()+'</h1><p>施工进度 '+summary(project.points).percent+'% · 人工验收与图像比对分列</p><table><thead><tr><th>编号 / 点位</th><th>进度</th><th>比对结果</th><th>人工验收</th></tr></thead><tbody>'+
-    progressRows().map(r=>'<tr>'+[r[2]+' '+r[3],r[4],r[5]+' · '+r[6]+(r[8]==='—'?'':' · '+r[8]),r[9]+' '+r[10]+' '+r[11]].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
+    progressRows().map(r=>'<tr>'+[r[2]+' '+r[3],r[4],r[5]+' · '+r[6]+(r[8]==='—'?'':' · '+r[8])+' · '+r[12],r[9]+' '+r[10]+' '+r[11]].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'
   document.body.append(paper)
 })
 window.addEventListener('afterprint',()=>$('#paper')?.remove())
@@ -796,9 +813,27 @@ run(async () => {
 })
 
 
-async function modelAdvice(isBrief,useApi) {
-  if (!sameMachine || (useApi && !canUseApi(isBrief))) return
-  const provider = useApi ? '比赛 API' : '本地大模型'
+async function requestAdvice(source,topic,point,signal=AbortSignal.timeout(50000)) {
+  const cloud = source === 'cloud'
+  const headers = {'X-SAIG-Topics':topic}
+  if (cloud) headers['X-Demo-Action'] = 'sample-review'
+  try {
+    const response = await fetch(cloud ? './api/cloud-review' : './api/local-review', {
+      method:'POST',redirect:'error',headers,signal})
+    const data = await response.json()
+    if (!response.ok || data.source !== source || typeof data.model !== 'string' ||
+        typeof data.message !== 'string' || !data.message.trim()) throw Error()
+    const message = point ? data.message.replace(/甲区|乙区/g,
+      area => '「' + point.regions[area === '甲区' ? 0 : 1].name + '」') : data.message
+    return {source,model:data.model,message,elapsedMs:data.elapsedMs}
+  } catch {
+    throw Error(cloud ? '未取得比赛模型复核。请检查服务端授权、额度与网络后重试，预览仍保留。' :
+      '未取得本机模型建议。请检查本机推理程序与权重后重试。')
+  }
+}
+async function modelAdvice(isBrief,source) {
+  if (reviewSource(isBrief) !== source) return
+  const provider = source === 'cloud' ? '比赛 API' : '本机模型'
   const point = current()
   const row = preview || point?.history[0]
   const topic = isBrief ? briefTopic(project.points) : pointTopic(row)
@@ -807,14 +842,14 @@ async function modelAdvice(isBrief,useApi) {
   const facts = isBrief
     ? `完成 ${count.done}/${count.total}（${count.percent}%） · 缺项 ${count.missing} · 明显不符 ${count.mismatch} · 需复核 ${count.review} · 未打卡 ${count.empty}`
     : row?.note || '等待首次打卡'
-  const source = isBrief ? '全部点位' : preview ? '样图预览' : '当前点位'
+  const context = isBrief ? '全部点位' : preview ? '图片预览' : '当前点位'
   const report = isBrief ? reportText() : [heading,facts].join('\n')
   modal(provider + (isBrief ? '通报' : '复核'), `
     <div class="localHeading">${esc(heading)}</div>
-    <p class="localFacts">${panelName()} · ${source}<br>${esc(facts)}</p>
-    <div class="advicePanel"><div>${ico(useApi ? 'cloud' : 'local')}<b id="modelLabel">${useApi ? '正在请求比赛 API' : '本机离线推理'}</b></div>
+    <p class="localFacts">${panelName()} · ${context}<br>${esc(facts)}</p>
+    <div class="advicePanel"><div>${ico(source === 'cloud' ? 'cloud' : 'local')}<b id="modelLabel">正在请求${provider}</b></div>
       <p role="status" id="adviceText">正在生成${isBrief ? '工作安排' : '复核建议'}…</p></div>
-    <p class="privacyNote">${useApi ? '比赛 API 仅接收虚构样图的预设检查类别。' : '只将预设检查类别交给本机文本模型。'}照片与自填内容留在浏览器，建议由负责人复核，进度以清单为准。</p>
+    <p class="privacyNote">仅发送预设检查类别给${provider}。照片与自填内容留在浏览器，建议由负责人复核，进度以清单为准。</p>
     <div class="dialogActions">
       ${btn('close','关闭','','secondary')}
       <button type="button" class="primary" id="copyAdvice" hidden>${ico('copy')}复制${isBrief?'完整通报':'复核建议'}</button>
@@ -824,27 +859,13 @@ async function modelAdvice(isBrief,useApi) {
   popup.addEventListener('close', () => controller.abort(), {once:true})
   const timeout = setTimeout(() => controller.abort(), 50000)
   try {
-    const headers = {'X-SAIG-Topics':topic}
-    if (useApi) headers['X-Demo-Action'] = 'sample-review'
-    const response = await fetch(useApi ? './api/cloud-review' : './api/local-review', {
-      method:'POST',redirect:'error',headers,signal:controller.signal})
-    const data = await response.json()
-    if (!response.ok || data.source !== (useApi ? 'cloud' : 'local') || typeof data.message !== 'string' || !data.message.trim()) {
-      if (useApi) throw Error()
-      label.textContent = '本机推理未完成'
-      output.textContent = data.error || '暂时无法取得本地建议，请稍后再试。'
-      return
-    }
-    const advice = isBrief ? data.message : data.message.replace(/甲区|乙区/g,
-      area => '「' + point.regions[area === '甲区' ? 0 : 1].name + '」')
-    label.textContent = provider + ' · ' + data.model + ' · ' + (data.elapsedMs / 1000).toFixed(1) + ' 秒'
-    output.textContent = advice
+    const advice = await requestAdvice(source,topic,isBrief ? null : point,controller.signal)
+    label.textContent = provider + ' · ' + advice.model
+    output.textContent = advice.message
     copyButton.hidden = false
-    copyButton.onclick = () => copy(report + '\n' + (useApi ? '比赛 API' : '本地模型') + '建议 · 待复核\n' + advice)
-  } catch {
-    label.textContent = useApi ? '比赛 API 未完成' : '本机推理未完成'
-    output.textContent = useApi ? '未获得云端建议。请稍后重试，或关闭后选择本地模型。' : '请检查本机服务和模型文件，稍后重试。'
-  } finally {
-    clearTimeout(timeout)
-  }
+    copyButton.onclick = () => copy(report + '\n' + provider + '建议 · 待复核\n' + advice.message)
+  } catch (error) {
+    label.textContent = provider + '未完成'
+    output.textContent = error.message
+  } finally { clearTimeout(timeout) }
 }

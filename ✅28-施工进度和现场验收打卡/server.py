@@ -188,7 +188,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get_all("X-Demo-Action", []) != ["sample-review" if review else "fixed-brief"]:
             return self.reply(403, error="请在本机页面发起")
         if not cloud_enabled():
-            return self.reply(403, error="云端未启用")
+            return self.reply(403, error="请配置比赛 API 服务端授权后重启，再生成虚构样图模型复核。")
         if review:
             return self.recommendation(cloud=True)
         return self.cloud_text()
