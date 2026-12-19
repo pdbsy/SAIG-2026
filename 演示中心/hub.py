@@ -25,7 +25,7 @@ ASSETS = {"af-crayon-hand.woff2": "font/woff2","af-frame.svg": "image/svg+xml","
           "appearance.js": "text/javascript", "appearance.css": "text/css",
           "index.html": "text/html", "main.css": "text/css", "main.js": "text/javascript",
           **{s+".svg": "image/svg+xml" for s in ("11", "17", "22", "26", "mark")}}
-FULL_CATALOG = set("11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 29 30 31 32 33 34".split())
+FULL_CATALOG = set("11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34".split())
 GUIDE_11 = HERE / "验收" / "11merge"
 GUIDE_READY = "saig-hub-graphite-v3"
 GUIDE_FILES = {

@@ -10,7 +10,7 @@ from project_paths import project_dir
 # 分组与每题已有的服务端开关对应。空参数表示从网页主动选择。
 FLAGS = {"11": "--cloud", "19": "--enable-cloud", "21": "--cloud"}
 ENABLE = {"12", "13", "14", "20", "23", "24", "25", "26", "33", "34"}
-ENABLED = {"16", "27", "30", "31", "32"}
+ENABLED = {"16", "27", "28", "30", "31", "32"}
 MANUAL = {"15", "18", "22", "29"}
 PROJECTS = set(FLAGS) | ENABLE | ENABLED | MANUAL | {"17"}
 IMAGES = {"20", "22"}
