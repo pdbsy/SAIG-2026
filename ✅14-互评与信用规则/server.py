@@ -308,8 +308,12 @@ class Ledger:
                 "cloud_enabled": cloud_enabled(), "faq": FAQ, "rules": RULES}
 
 
+def api_key():
+    return (os.environ.get("SAIG14_API_KEY", "").strip() or os.environ.get("SAIG_API_KEY", "").strip())
+
+
 def cloud_enabled():
-    return os.environ.get("SAIG_ENABLE_CLOUD") == "1" and bool(os.environ.get("SAIG_API_KEY"))
+    return bool(api_key())
 
 
 def cloud_payload(question_id):
@@ -323,15 +327,15 @@ def cloud_payload(question_id):
 def explain_cloud(question_id):
     payload = cloud_payload(question_id)
     if not cloud_enabled():
-        raise DemoError("云端未启用，请阅读已提供的本地规则")
+        raise DemoError("请在服务端配置比赛模型授权后重启，再请求讲解")
     req = Request("https://llm.markyin.com/v1/chat/completions", method="POST",
-                  headers={"Authorization": "Bearer " + os.environ["SAIG_API_KEY"], "Content-Type": "application/json"},
+                  headers={"Authorization": "Bearer " + api_key(), "Content-Type": "application/json"},
                   data=json.dumps(payload, ensure_ascii=False).encode())
     try:
         with urlopen(req, timeout=20) as response:
             data = json.loads(response.read(128_000))
         answer = data["choices"][0]["message"]["content"]
-        if not isinstance(answer, str) or not answer.strip() or os.environ["SAIG_API_KEY"] in answer:
+        if not isinstance(answer, str) or not answer.strip() or api_key() in answer:
             raise ValueError("empty")
     except (OSError, URLError, ValueError, KeyError, IndexError, TypeError):
         raise DemoError("云端说明暂不可用，请阅读本地规则") from None

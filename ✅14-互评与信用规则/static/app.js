@@ -448,7 +448,7 @@ function renderRules() {
     $("cloud-question").append(option);
   }
   $("cloud-opt").disabled = !state.cloud_enabled;
-  $("cloud-status").textContent = state.cloud_enabled ? "仅在主动确认后请求云端。" : "云端未启用，以上为本地公开问答。";
+  $("cloud-status").textContent = state.cloud_enabled ? "仅在主动确认后请求云端。" : "模型授权未配置。请在服务端设置 SAIG14_API_KEY 或 SAIG_API_KEY 后重启。公开规则可直接阅读。";
 }
 function render() {
   renderMetrics();
