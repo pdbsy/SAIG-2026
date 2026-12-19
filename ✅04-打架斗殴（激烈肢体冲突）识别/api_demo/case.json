@@ -1,0 +1,29 @@
+{
+  "prompt": "逐张判断是否能看到两人抬臂相抵、推搡或挥击等需要复看的动作。出现这些动作填 1，仅靠近、并行、交错或互相遮挡都填 0。每张一个数，只根据画面判断姿势，不推断意图。",
+  "expected": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "sha256": [
+    "957f5ff16a64510764a89d52fbd21824b443e7c7331f16315bfa1a803b8c1dbe",
+    "974e37ebf8226d0fd33ed980304e1f1af9ae31cc913f843cf564212ae0657e3d",
+    "62c2098a9723e25e236dd603fb59d4b05f7da5bbd2f3ce0ca9ec093b9ef26a4e",
+    "41f95624d83590bb16b892170e88ffbddd96d12db2b73fe3ede9e94d017e9563",
+    "5d4c17327bddbd19b6048ee788ff02904baad7f3a63d06099b9f323208c90931",
+    "1422ee52628111fb611de89076fd51bd684ee4cf41a4fed0305352d662adcfc0",
+    "03a693b545df5cbf7db7bde528b849c9fb42d2bf123cbac1cea0d3f3d883574d",
+    "ba99ebaae14cd95fd5e0a6275ce050b7c0b41c1ed26e7b7d89aa7c5f725782b6",
+    "8e10500168283eec5eaafd7d7d7c7720394a34f1b5e561b03882bccd1a0f8054",
+    "7fa0c7d7ebdccab4a8fb783098f7da8f780c759f7774349972f9518b325ee137",
+    "710f0da203601b451a616a22d5b6fef8fee4f984398b310ba2b796dc6678a292"
+  ]
+}
