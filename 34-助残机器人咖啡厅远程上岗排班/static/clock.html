@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>虚拟时钟 · 咖啡值班台</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/clock.css">
+  <script defer src="/clock.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body class="clock-page">
+  <header><a href="/00">‹ 返回管理台</a><button id="big" aria-pressed="false">大字模式</button><saig-appearance data-saig-switch></saig-appearance></header>
+  <main>
+    <section class="clock-face">
+      <div><h1>虚拟时钟</h1><span id="mode">正在连接</span></div>
+      <p id="date"></p>
+      <strong id="time" role="timer" aria-label="虚拟北京时间">--:--:--</strong>
+      <p id="current">此处调整会同步到所有虚拟员工页。</p>
+    </section>
+    <div class="clock-buttons" aria-label="走时速度">
+      <button data-speed="0">暂停</button><button data-speed="1">正常走时</button><button data-speed="10">10 倍</button><button data-speed="60">60 倍</button>
+    </div>
+    <div class="clock-buttons" aria-label="向前推进">
+      <button data-jump="60">+1 分钟</button><button data-jump="300">+5 分钟</button><button data-jump="600">+10 分钟</button><button data-jump="1500">+25 分钟</button>
+    </div>
+    <p id="message" role="status" aria-atomic="true">设置后按虚拟时间上岗。推进时间后，时钟会暂停。</p>
+    <section class="panel">
+      <h2>按班次定位</h2>
+      <label for="shift">选择员工和班次</label><select id="shift"></select>
+      <div class="clock-buttons">
+        <button data-offset="-600">班前 10 分钟</button><button data-offset="-300">班前 5 分钟</button>
+        <button data-offset="0" class="primary">上岗时间</button><button id="shift-end">下岗时间</button>
+      </div>
+      <a id="open-staff" target="_blank" rel="noopener">打开员工页</a>
+    </section>
+    <form id="exact" class="panel">
+      <h2>自定时间</h2>
+      <label for="value">虚拟北京时间</label>
+      <input type="datetime-local" id="value" required step="1" min="2026-01-01T00:00:00" max="2027-12-31T23:59:59">
+      <button type="submit" class="primary full">设置时间</button>
+    </form>
+    <button id="auto" class="full">恢复上岗时自动定位</button>
+    <footer>仅影响本次模拟。上岗和休息期间不能倒拨时间，工时最多计到本班结束。</footer>
+  </main>
+</body></html>

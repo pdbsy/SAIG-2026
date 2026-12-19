@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>咖啡管理台 · SAIG 34</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body class="admin">
+<a class="skip" href="#main">跳至主要内容</a>
+<header class="admin-head">
+  <div class="admin-wrap">
+    <h1><svg aria-hidden="true" viewBox="0 0 32 32"><path d="M4 13h19v6a9 9 0 0 1-9 9h-1a9 9 0 0 1-9-9zm19 1h2a4 4 0 1 1 0 8h-2M10 9c2-3-3-4 0-7m7 7c2-3-3-4 0-7"/></svg>咖啡管理台<span>模拟</span></h1>
+    <div class="header-actions">
+      <a href="/clock" target="_blank" rel="noopener">虚拟时钟 ↗</a>
+      <button type="button" id="large" aria-pressed="false">大字模式</button>
+    <saig-appearance data-saig-switch></saig-appearance></div>
+  </div>
+</header>
+<main id="main" class="admin-wrap" tabindex="-1">
+  <nav class="admin-nav" aria-label="管理功能">
+    <button id="nav-schedule" class="nav" aria-current="page" data-view="schedule">排班</button>
+    <button id="nav-records" class="nav" data-view="records">结算</button>
+  </nav>
+  <div id="feedback" class="feedback sr-only" role="status" aria-live="polite" aria-atomic="true">正在加载演示数据。</div>
+  <section id="stop-banner" class="stop-banner" aria-label="模拟急停状态" hidden>
+    <div><h2>模拟急停中</h2><p id="stop-summary"></p></div>
+    <button id="release-stop" type="button">已排查，解除模拟急停</button>
+  </section>
+  <dialog id="stop-dialog" role="alertdialog" aria-labelledby="stop-title" aria-describedby="stop-details stop-effect">
+    <h2 id="stop-title">急停通知</h2>
+    <p id="stop-details"></p>
+    <p id="stop-effect"></p>
+    <p id="stop-error" role="alert"></p>
+    <button id="ack-stop" type="button" autofocus>我已收到</button>
+  </dialog>
+  <section id="sync-panel" class="panel" aria-labelledby="sync-title" hidden>
+    <div class="sync-copy">
+      <div class="sync-top">
+        <h2 id="sync-title">下周排班</h2>
+        <span id="sync-dates"></span>
+      </div>
+      <div id="sync-summary" role="status" aria-atomic="true">
+        <p id="sync-count"></p>
+        <p id="sync-names"></p>
+        <p id="sync-skipped" hidden></p>
+      </div>
+    </div>
+    <button id="generate-week" class="primary" aria-describedby="sync-count">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>
+      生成最新排班表
+    </button>
+  </section>
+  <section id="schedule" class="view" aria-labelledby="schedule-title">
+    <article class="panel schedule-panel">
+      <div class="panel-head">
+        <div><h2 id="schedule-title" tabindex="-1">本周班表</h2><p id="schedule-period"></p></div>
+        <div class="week-switch" role="group" aria-label="切换排班周">
+          <button id="current-schedule" aria-pressed="true">本周</button>
+          <button id="next-schedule" aria-pressed="false">下周</button>
+        </div>
+      </div>
+      <div class="legend"><span>已排班 <strong id="filled-count"></strong></span><span id="missing-count"></span></div>
+      <div id="schedule-list" class="days"></div>
+      <p class="muted">工作日每天 4 班，周末有填报时加入当天。每人每天最多一班，跨夜按开始日计算。</p>
+    </article>
+  </section>
+  <section id="records" class="view" aria-labelledby="records-title" hidden>
+    <article class="panel">
+      <div class="panel-head ledger-head">
+        <div>
+          <h2 id="records-title" tabindex="-1">结算明细</h2>
+          <p><span id="record-count">已结算 0 班</span> · 时薪 <span id="hourly-rate">¥30.00</span></p>
+        </div>
+        <div class="ledger-total">累计模拟结算 <strong id="amount-total">¥0.00</strong></div>
+      </div>
+      <div id="records-content"></div>
+    </article>
+  </section>
+  <footer><span>虚拟员工与模拟结算 · 北京时间</span><button id="reset" type="button">重置样例</button></footer>
+</main>
+</body>
+</html>
