@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlsplit
 from cloud_guide import CloudError, CloudGuide, QUESTIONS, FOLLOW_UPS, SAMPLE_ANSWERS, MAX_ANSWER
 from cloud_image import CloudImage
 import local_image
+import local_letter
 from local_voice import LocalVoiceError, MAX_AUDIO, ready as local_asr_ready, transcribe as local_transcribe, voice_source, warm as local_voice_warm
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -238,7 +239,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/letter-config" and self.public_host():
             return self.reply(200, {"questions": QUESTIONS, "followUps": FOLLOW_UPS, "sample": SAMPLE_ANSWERS,
                                     "maxAnswer": MAX_ANSWER, "cloud": {"available": False},
-                                    "image": {"available": False}, "localImage": {"preferred": False}})
+                                    "image": {"available": False}, "localImage": {"preferred": False}, "localLetter": {"available": False}})
         if path == "/api/cloud-status":
             if self.public_host():
                 return self.fail(403, "该服务只在本机开放")
@@ -247,7 +248,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"questions": QUESTIONS, "followUps": FOLLOW_UPS, "sample": SAMPLE_ANSWERS,
                                     "maxAnswer": MAX_ANSWER, "cloud": self.server.cloud.letter_status(),
                                     "image": self.server.image.status(),
-                                    "localImage": local_image.status(),
+                                    "localImage": local_image.status(), "localLetter": local_letter.status(),
                                     "localVoice": {"asr": local_asr_ready(), "tts": voice_source()}})
         return self.fail(404, "找不到页面")
 
@@ -291,23 +292,27 @@ class Handler(BaseHTTPRequestHandler):
                 if set(data) != {"sample", "confirm"} or data["sample"] != "fictional" or data["confirm"] is not True:
                     raise ValueError("仅接受固定虚构示例和主动确认")
                 return self.reply(200, self.server.cloud.generate())
+            if path == "/api/local-letter":
+                if set(data) != {"answers"}:
+                    raise ValueError("只接受问答列表，本机模型不向云端提交信件。")
+                return self.reply(200, local_letter.generate(data["answers"]))
             if path == "/api/generate-letter":
-                if set(data) != {"answers", "consent"} or data["consent"] is not True:
-                    raise ValueError("请先明确同意将核对后的全部非敏感问答交给 Qwen4-Max。")
-                return self.reply(200, self.server.cloud.generate_letter(data["answers"]))
+                if data != {"sample": "fictional", "confirm": True} or data["confirm"] is not True:
+                    raise ValueError("云端仅接受服务器内置虚构样例；自填信件使用本机模型。")
+                return self.reply(200, self.server.cloud.generate_letter(list(SAMPLE_ANSWERS)))
             if path == "/api/generate-image":
-                if set(data) != {"letter", "consent"} or data["consent"] is not True:
-                    raise ValueError("请确认当前信稿可由比赛云端处理。")
+                if data != {"sample": "fictional", "confirm": True} or data["confirm"] is not True:
+                    raise ValueError("云端仅接受服务器内置虚构样例；自填信件使用本机模型。")
                 if not self.server.image.status()["available"]:
                     raise CloudError(503, "图片模型尚未配置。")
-                description = self.server.cloud.describe_illustration(data["letter"])
+                description = self.server.cloud.describe_illustration("\n".join(SAMPLE_ANSWERS))
                 image = self.server.image.generate(description)
                 return self.reply(200, {**image, "description": description})
             if path == "/api/capsules":
                 return self.save(data)
         except CloudError as exc:
             return self.fail(exc.status, str(exc))
-        except (LocalVoiceError, local_image.LocalImageError) as exc:
+        except (LocalVoiceError, local_image.LocalImageError, local_letter.LocalLetterError) as exc:
             return self.fail(exc.status, str(exc))
         except ValueError as exc:
             return self.fail(400, str(exc))

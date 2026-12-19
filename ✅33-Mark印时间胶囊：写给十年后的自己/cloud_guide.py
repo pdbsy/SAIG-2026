@@ -83,7 +83,7 @@ class CloudGuide:
 
     @classmethod
     def from_environment(cls):
-        if os.environ.get("SAIG_ENABLE_CLOUD") != "1":
+        if os.environ.get("SAIG_ENABLE_CLOUD", "1") != "1":
             return cls()
         return cls(enabled=True, api_key=os.environ.get("SAIG_API_KEY", "").strip(),
                    model=os.environ.get("SAIG_CLOUD_MODEL", MODELS[0]))

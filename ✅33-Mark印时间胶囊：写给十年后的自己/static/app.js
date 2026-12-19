@@ -8,6 +8,9 @@ let planReady = false;
 let sampleAnswers = [];
 let maxAnswer = 1000;
 let cloudAvailable = false;
+let cloudImageAvailable = false;
+let localLetterAvailable = false;
+let hostedLetter = false;
 let imageAvailable = false;
 let localImageAvailable = false;
 let preparingLocalImage = false;
@@ -19,6 +22,7 @@ let autoImageTried = false;
 let imageError = "";
 let localImageExplicit = false;
 let draftEpoch = 0;
+let modelDraft = "";
 let inputMode = "write";
 let recognition = null;
 let voicePreparing = false;
@@ -170,6 +174,7 @@ function refreshPreview() {
 function clearDraft() {
   cancelVoice(true);
   ++draftEpoch;
+  modelDraft = "";
   resetIllustration();
   questions = [...baseQuestions];
   planReady = false;
@@ -191,8 +196,6 @@ function clearDraft() {
   fieldMessage("letter");
   $("originals").replaceChildren();
   $("conversation").replaceChildren();
-  $("voiceConsent").checked = false;
-  $("voiceConsentRow").hidden = true;
   $("draftStatus").hidden = true;
   syncReviewControls();
   $("nfcCardPane").hidden = true;
@@ -300,6 +303,7 @@ function renderConversation(index) {
 function answerChanged() {
   resetKioskTimer();
   fieldMessage("answer");
+  if (answers[questionIndex] !== $("answer").value) modelDraft = "";
   answers[questionIndex] = $("answer").value;
   // A correction to an answer that inspired the picture invalidates that picture.
   const snapshot = imageRequest?.snapshot || generatedImage?.snapshot;
@@ -340,10 +344,11 @@ function advance(skip) {
   }
   if (inputMode === "voice") cancelVoice(true);
   renderTranscript($("originals"), transcript());
-  $("letter").value = compose();
+  $("letter").value = modelDraft;
   $("draftStatus").hidden = true;
   showStage(2);
   letterChanged();
+  if (!modelDraft) generateLetter();
 }
 function transcript() {
   return questions.map((question, index) => ({question, answer: answers[index] || ""}));
@@ -364,9 +369,14 @@ function syncReviewControls() {
   const hasImage = !!generatedImage;
   const loading = !!imageRequest;
   const empty = !$("letter").value.trim();
-  $("generateBtn").hidden = !cloudAvailable;
+  $("generateBtn").hidden = false;
+  $("toSealBtn").disabled = busy || !modelDraft;
+  $("letter").readOnly = !modelDraft;
+  const useSampleCloud = !localLetterAvailable && cloudAvailable && isFixedSample();
+  $("generateBtn").textContent = useSampleCloud ? "整理固定虚构样例（云端）" : "用本机 Qwen 整理";
+  imageAvailable = localImageAvailable || (cloudImageAvailable && isFixedSample());
   $("generateBtn").disabled = busy;
-  $("localDraftBtn").hidden = $("letter").value === compose();
+  $("localDraftBtn").hidden = !modelDraft || $("letter").value === modelDraft;
   $("generateImageBtn").hidden = !hasImage || loading;
   $("generateImageBtn").disabled = empty || busy;
   $("generatedThumb").hidden = !hasImage;
@@ -378,7 +388,7 @@ function syncReviewControls() {
   $("interviewImageStatus").hidden = !progress;
   $("interviewImageStatus").textContent = progress;
   let message = imageError;
-  if (!imageAvailable) message = "自动配图暂不可用，可选两张本地配图。";
+  if (!imageAvailable) message = "本地配图模型未就绪；你可在恢复后重试，或选择原有插画。";
   else if (loading) message = "配图正在绘制，可先修改信稿或选择本地配图。";
   else if (empty) message = "写下信稿后即可生成配图。";
   $("imageStatus").hidden = !message;
@@ -386,20 +396,44 @@ function syncReviewControls() {
 }
 function localDraft() {
   if (busy) return;
-  $("letter").value = compose();
+  if (!modelDraft) return;
+  $("letter").value = modelDraft;
   letterChanged();
 }
+function isFixedSample() {
+  return usingSample && answers.filter(a => a.trim()).length === sampleAnswers.length
+    && answers.filter(a => a.trim()).every((a, i) => a === sampleAnswers[i]);
+}
 async function generateLetter() {
-  if (busy || !cloudAvailable || !window.confirm("将本次全部问答发送给 Qwen4-Max 整理信稿。请确认内容仅含可授权的非敏感文字。")) return;
+  if (busy) return;
+  if (hostedLetter) {
+    $("draftStatus").hidden = false;
+    $("draftStatus").textContent = "本机文字模型需在本机运行本题。回答已保留，请在支持本机模型的服务重试。";
+    return;
+  }
+  const useCloud = !localLetterAvailable && cloudAvailable && isFixedSample();
+  if (useCloud && !window.confirm("用 Qwen4-Max 整理服务器内置虚构样例，可能计费。")) {
+    $("draftStatus").hidden = false;
+    $("draftStatus").textContent = "问答已保留，请确认模型调用后完成信稿。";
+    return;
+  }
   const epoch = draftEpoch;
   setBusy(true);
   $("draftStatus").hidden = false;
   $("draftStatus").textContent = "Qwen 正在整理信稿…";
   try {
-    const result = await api("/api/generate-letter", {answers: [...answers], consent: true});
+    const result = useCloud
+      ? await api("/api/generate-letter", {sample: "fictional", confirm: true})
+      : await api("/api/local-letter", {answers: [...answers]});
     if (epoch !== draftEpoch) return;
-    $("letter").value = result.letter;
+    if (typeof result.letter !== "string" || !result.letter.trim() ||
+        (useCloud ? result.mode !== "cloud" || result.model !== "qwen4-max" : result.mode !== "local" || result.model !== "Qwen2.5 Coder 7B Instruct"))
+      throw new Error("模型未返回有效信稿，请重试。");
+    modelDraft = result.letter;
+    $("letter").value = modelDraft;
     letterChanged();
+    $("draftStatus").hidden = false;
+    $("draftStatus").textContent = result.model + (useCloud?" · 固定虚构样例云端":" · 本机生成") + "。请核对后封存。";
   } catch (error) {
     if (epoch === draftEpoch) $("draftStatus").textContent = "整理未完成。 " + error.message;
   } finally {
@@ -450,13 +484,12 @@ function resetIllustration() {
   if (art === "qwen") setArt("bike", false);
 }
 function startMidpointImage(completed) {
-  if (!imageAvailable || !planReady || autoImageTried ||
+  if (!localImageAvailable || !planReady || autoImageTried ||
       imageRequest || generatedImage || completed < Math.ceil(questions.length / 2)) return;
   const snapshot = answers.slice(0, completed);
   const text = compose(snapshot);
   if (!text) return;
   autoImageTried = true;
-  if (!localImageAvailable && !window.confirm("是否将已答文字交给 Qwen 生成配图？仅限虚构、非敏感文字，可能计费。取消可继续写信。")) return;
   requestContentImage(text, snapshot, true);
 }
 async function requestContentImage(text, snapshot, automatic) {
@@ -467,7 +500,7 @@ async function requestContentImage(text, snapshot, automatic) {
   try {
     const result = localImageAvailable
       ? await api("/api/local-image", {letter: text}, request.controller.signal)
-      : await api("/api/generate-image", {letter: text, consent: true}, request.controller.signal);
+      : await api("/api/generate-image", {sample: "fictional", confirm: true}, request.controller.signal);
     if (imageRequest !== request) return;
     const image = await prepareGeneratedImage(result);
     if (imageRequest !== request) return;
@@ -488,7 +521,8 @@ async function requestContentImage(text, snapshot, automatic) {
 function generateContentImage() {
   const text = $("letter").value.trim();
   if (busy || imageRequest || !imageAvailable || !text) return;
-  if (!localImageAvailable && !window.confirm("将当前信稿发送给 Qwen 生成一张新配图。请确认内容仅含可授权的非敏感文字。")) return;
+  if (!localImageAvailable && (!isFixedSample() || !cloudImageAvailable ||
+      !window.confirm("为服务器内置虚构样例生成一张配图，可能计费。"))) return;
   localImageExplicit = false;
   requestContentImage(text, [...answers], false);
 }
@@ -501,8 +535,10 @@ function loadSample() {
   planReady = false;
   questions = [...baseQuestions];
   answers = [...sampleAnswers];
+  modelDraft = "";
   syncReviewControls();
   usingSample = true;
+  syncReviewControls();
   showQuestion(0);
 }
 
@@ -577,17 +613,16 @@ async function prepareVoiceSession() {
     }
     if ("processLocally" in probe) {
       try {
-        local = typeof Speech.available !== "function" ||
+        local = typeof Speech.available === "function" &&
           await Speech.available({langs: ["zh-CN"], processLocally: true}) === "available";
       } catch {}
     }
   }
   if (epoch !== voiceEpoch || stage !== 1) return;
-  if (!local && !$("voiceConsent").checked) {
+  if (!local) {
     voicePreparing = false;
     voiceNavigation(false);
-    $("voiceConsentRow").hidden = false;
-    $("voiceStatus").textContent = "问题已播完。首次请同意浏览器语音识别，之后每问都自动录入。";
+    $("voiceStatus").textContent = "本机语音识别模型尚未就绪，请恢复本机模型，或直接输入回答。";
     return;
   }
   let stream = null;
@@ -874,6 +909,8 @@ function letterChanged() {
 }
 function toSeal() {
   if (busy) return;
+  if (!modelDraft) return fieldMessage("letter", "请先完成模型信稿整理，再核对封存。");
+  if (art !== "qwen" && !localImageExplicit) return fieldMessage("letter", "请选择 AI 生成配图或明确选用一张预置插画。");
 
   if (!$("letter").value.trim()) return fieldMessage("letter", "信文不能为空，请留下一句想说的话。");
   if (!credentials("seal")) return;
@@ -1501,14 +1538,6 @@ $("speakBtn").onclick = () => start("voice");
 $("sampleBtn").onclick = loadSample;
 $("micBtn").onclick = toggleVoice;
 $("readQuestionBtn").onclick = readQuestion;
-$("voiceConsent").addEventListener("change", () => {
-  if ($("voiceConsent").checked && !recognition && !voiceAsking && stage === 1) {
-    prepareVoiceSession();
-  } else if (!$("voiceConsent").checked && voiceSession && !voiceSession.local) {
-    cancelVoice(true);
-    $("voiceStatus").textContent = "麦克风已停止，已转写的文字仍保留。";
-  }
-});
 $("generateBtn").onclick = generateLetter;
 $("generateImageBtn").onclick = generateContentImage;
 $("localDraftBtn").onclick = localDraft;
@@ -1566,6 +1595,7 @@ for(const button of document.querySelectorAll("[data-abandon]")) button.onclick 
 };
 async function loadLetterConfig() {
   const config = await api("/api/letter-config");
+  hostedLetter = !!config.hosted;
   if(config.hosted){
     document.querySelector('.key-setup .hint').textContent='请用虚构署名和生日。取信时须登录同一个受邀账号，并使用这两项或小卡。';
     document.querySelector('#donePane .muted').firstChild.textContent='十年后用同一受邀账号取信。';
@@ -1579,9 +1609,11 @@ async function loadLetterConfig() {
   answers = questions.map(() => "");
   $("answer").maxLength = maxAnswer;
   cloudAvailable = config.cloud.available;
+  localLetterAvailable = !!config.localLetter?.available;
+  cloudImageAvailable = cloudAvailable && !!config.image?.available;
   localImageAvailable = !!config.localImage?.available;
   preparingLocalImage = !localImageAvailable && config.localImage?.preferred !== false;
-  imageAvailable = localImageAvailable || (!preparingLocalImage && cloudAvailable && !!config.image?.available);
+  imageAvailable = localImageAvailable;
   localVoiceAvailable = !!config.localVoice?.asr;
   voiceSource = config.localVoice?.tts || voiceSource;
   syncReviewControls();

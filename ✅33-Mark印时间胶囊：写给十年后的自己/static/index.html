@@ -113,7 +113,7 @@
                 <path opacity=".5" stroke-width="1" d="M8 49L12 38L35 11M20 45L44 16"/>
               </g>
             </svg>
-            <strong>写下来</strong><span>文字问答</span>
+            <strong>写下来</strong><span>文字问答，完成后由本机 Qwen 整理</span>
           </button>
           <button id="speakBtn" class="mode-card" disabled>
             <svg class="mode-icon" width="48" height="48" viewBox="0 0 56 56" aria-hidden="true">
@@ -122,7 +122,7 @@
               <path d="M19 14C19 2 37 2 37 14L37 26C37 38 19 38 19 26Z M12 24C11 47 45 47 44 24 M28 41L28 50M19 50L37 50M19 17L24 17M19 22L24 22 M32 17L37 17M32 22L37 22"/>
               <path opacity=".55" stroke-width="1" d="M20 26Q21 38 33 32M13 25Q13 40 29 40 M27 43L27 49M21 51L37 51M36 10L36 25"/>
             </svg>
-            <strong>说出来</strong><span>麦克风问答</span>
+            <strong>说出来</strong><span>本机语音问答，完成后由 Qwen 整理</span>
           </button>
         </div>
       </div>
@@ -135,7 +135,6 @@
           <button id="micBtn" class="primary mic-button">🎙 开启麦克风</button>
           <button id="readQuestionBtn" class="secondary">重听问题</button>
           <p id="voiceStatus" class="voice-status" role="status">听完问题后直接说话，停顿时自动进入下一题。</p>
-          <label id="voiceConsentRow" class="check" hidden><input type="checkbox" id="voiceConsent"><span>允许浏览器语音服务处理非敏感或虚构语音（可能联网）。</span></label>
         </div>
         <label for="answer" class="sr-only">回答</label>
         <textarea id="answer" maxlength="1000" rows="4" aria-describedby="questionText answerError" aria-keyshortcuts="Control+Enter Meta+Enter" placeholder="慢慢想，写下你想说的话……"></textarea>
@@ -150,10 +149,10 @@
         <details class="original-details"><summary>全部原始问答</summary><div id="originals" class="originals" tabindex="0" role="region" aria-label="全部原始问答"></div></details>
         <div class="field-row">
           <label for="letter">你的信稿</label>
-          <button id="localDraftBtn" class="text-button" hidden>还原原话</button>
-          <button id="generateBtn" class="text-button" hidden>用 Qwen 整理</button>
+          <button id="localDraftBtn" class="text-button" hidden>恢复模型草稿</button>
+          <button id="generateBtn" class="text-button" hidden>用本机 Qwen 整理</button>
         </div>
-        <textarea id="letter" rows="6" maxlength="8000" aria-describedby="letterError"></textarea>
+        <textarea id="letter" placeholder="模型整理问答后，在这里核对信稿" rows="6" maxlength="8000" aria-describedby="letterError"></textarea>
         <p class="field-error" id="letterError" role="alert" hidden></p>
         <p id="draftStatus" class="image-status" role="status" hidden></p>
         <div class="field-row">
@@ -161,8 +160,8 @@
           <button id="generateImageBtn" class="text-button" hidden>按信稿重绘</button>
         </div>
         <div id="imageBox" class="image-options" role="group" aria-labelledby="imageLabel">
-          <button class="image-option selected" data-art="bike" type="button" aria-pressed="true"><canvas width="400" height="180" data-illustration="bike" aria-hidden="true"></canvas><span>日落骑行</span></button>
-          <button class="image-option" data-art="field" type="button" aria-pressed="false"><canvas width="400" height="180" data-illustration="field" aria-hidden="true"></canvas><span>微风原野</span></button>
+          <button class="image-option selected" data-art="bike" type="button" aria-pressed="true"><canvas width="400" height="180" data-illustration="bike" aria-hidden="true"></canvas><span>预置 · 日落骑行</span></button>
+          <button class="image-option" data-art="field" type="button" aria-pressed="false"><canvas width="400" height="180" data-illustration="field" aria-hidden="true"></canvas><span>预置 · 微风原野</span></button>
           <button id="generatedChoice" class="image-option" data-art="qwen" type="button" aria-pressed="false">
             <canvas id="generatedThumb" width="400" height="180" aria-hidden="true" hidden></canvas>
             <i id="imagePlaceholder" aria-hidden="true">✦</i>

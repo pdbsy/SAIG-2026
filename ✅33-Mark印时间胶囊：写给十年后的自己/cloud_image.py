@@ -83,7 +83,7 @@ class CloudImage:
 
     @classmethod
     def from_environment(cls):
-        if os.environ.get("SAIG_ENABLE_CLOUD") != "1":
+        if os.environ.get("SAIG_ENABLE_CLOUD", "1") != "1":
             return cls()
         # The shared competition authorization is valid for image generation.
         return cls(True, os.environ.get("SAIG_IMAGE_API_KEY", "").strip() or
@@ -94,7 +94,7 @@ class CloudImage:
 
     def generate(self, description):
         if not self.enabled or not self.key:
-            raise CloudError(503, "图片模型尚未配置，可选择本地示意图。")
+            raise CloudError(503, "请在服务端配置图片模型授权后重试。")
         if not isinstance(description, str) or not 1 <= len(description.strip()) <= 180:
             raise ValueError("请输入 1–180 字的非敏感画面描述。")
         data = self.send(self.key, {
