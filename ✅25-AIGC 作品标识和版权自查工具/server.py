@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SAIG #25 local image checks with opt-in cloud review of bundled fixtures."""
+"""SAIG #25 model-backed inspection. Only approved pixels reach the vision service."""
 import argparse
 import base64
 import binascii
@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import secrets
 import signal
 import struct
 import sys
@@ -47,6 +48,18 @@ TRIAL_ID = "ferry"
 # Fresh, prebuilt pixel-only renders of two own non-AIGC-metadata fixtures.
 # Pin their digest so a substituted image cannot be sent accidentally.
 CLOUD_FIXTURES = {'21': '814cd74a9cca2c94a357d344bd2c30c5934993928f9aab54ea3d8e6c7403f6d0'}
+
+# Self-authored sample pixels only. Replaced files cannot inherit consent.
+SAMPLE_DIGESTS = {
+    "21": "814cd74a9cca2c94a357d344bd2c30c5934993928f9aab54ea3d8e6c7403f6d0",
+    "22": "95b307875dc4e15749c732f482163b461afb427e57b4106898cfca0b6a64390b",
+    "23": "ff1e7ab8b7441c56144500038019d1b4da02d945bead5830877646a491ce91cb"
+}
+
+# A receipt authorizes marking the exact original inspected by this service.
+RECEIPTS = {}
+RECEIPT_LOCK = threading.Lock()
+
 
 def digest(data):
     return hashlib.sha256(data).hexdigest()
@@ -547,32 +560,15 @@ def trial_image():
 def cloud_settings():
     if HOSTED:
         return None, "托管服务不提供外部模型复核"
-    enabled=os.environ.get("SAIG_ENABLE_CLOUD")=="1"
-    model=os.environ.get("SAIG_VISION_MODEL","qwen3.8-flash")
-    key=os.environ.get("SAIG_API_KEY","") if enabled else ""
-    if not enabled:
-        return None, "真实云端默认关闭"
-    if model not in CLOUD_MODELS or not key:
-        return None, "服务端未配置获授权的视觉模型或专用凭据"
-    return (model,key), "仅发送服务端预置样例的无元数据画面，每次点击调用一次"
+    model=os.environ.get("SAIG_VISION_MODEL","qwen4-max")
+    key=(os.environ.get("SAIG25_API_KEY", "").strip() or os.environ.get("SAIG_API_KEY", "").strip())
+    if model not in CLOUD_MODELS or not re.fullmatch(r"[!-~]{1,512}",key) or key.lower().startswith(("sk-proj-","sk-svcacct-","sk-admin-")):
+        return None, "视觉模型未配置。请在服务端设置 SAIG25_API_KEY 或 SAIG_API_KEY、核对 SAIG_VISION_MODEL 后重启。"
+    return (model,key), "每张原件调用一次比赛视觉模型，仅发送移除文件字段后的画面。"
 
 def cloud_image(sample):
-    if sample==TRIAL_ID:
-        if not GLYPH_PYTHON:
-            raise ValueError("本机无法准备试用图，未发送")
-        # Only the pinned original is read here. Build a temporary overview and
-        # zoomed corners, with neither a user upload nor any file fields.
-        try:
-            data=subprocess.run([GLYPH_PYTHON,"-B",str(ROOT/"local_text.py"),"model-view"],
-                input=trial_image(),env=LOCAL_ENV,capture_output=True,check=True,timeout=8).stdout
-        except (OSError,subprocess.SubprocessError):
-            raise ValueError("无法生成试用图预览，未发送") from None
-        chunks,width,height=parse_png(data)
-        if (width,height)!=(1024,960) or any(k not in (b"IHDR",b"IDAT",b"IEND") for k,_,_ in chunks):
-            raise ValueError("画面或无元数据核验失败，禁止发送")
-        return data
     if sample not in CLOUD_FIXTURES:
-        raise ValueError("仅允许预置样例 21–23")
+        raise ValueError("仅允许授权固定公开样例 21")
     data=(ROOT/"samples"/(sample+".png")).read_bytes()
     chunks,_,_=parse_png(data)
     if digest(data)!=CLOUD_FIXTURES[sample] or any(kind not in (b"IHDR",b"IDAT",b"IEND") for kind,_,_ in chunks):
@@ -590,7 +586,7 @@ def saig_transport(request):
     # Fixed HTTPS endpoint; no proxy, no redirected request, no automatic retries.
     opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
     try:
-        with opener.open(request,timeout=30) as response:
+        with opener.open(request,timeout=120) as response:
             raw=response.read(262145)
             if len(raw)>262144:
                 raise CloudError("云端返回过大")
@@ -604,15 +600,18 @@ def saig_transport(request):
     except (urllib.error.URLError,TimeoutError,OSError):
         raise CloudError("云端请求网络异常或超时") from None
 
-def cloud_read(sample, settings, transport=saig_transport):
+def cloud_read(sample, settings, transport=None):
     """Exactly one request for a verified prebuilt fixture; never receives upload bytes."""
-    data=cloud_image(sample)
+    return vision_result(cloud_image(sample), sample, settings, transport)
+
+
+def vision_result(data, sample, settings, transport=None):
+    if transport is None:
+        transport = saig_transport
     model,key=settings
-    if model not in CLOUD_MODELS or not key:
+    if model not in CLOUD_MODELS or not re.fullmatch(r"[!-~]{1,512}",key) or key.lower().startswith(("sk-proj-","sk-svcacct-","sk-admin-")):
         raise CloudError("服务端视觉配置无效")
-    prompt="请核对这张测试图。"
-    if sample==TRIAL_ID:
-        prompt+="上半部分为全图，下方两行依次为左上、右上、左下、右下角的放大图。核对小字，位置请按原图描述。"
+    prompt="请核对画面中实际可见的标识。"
     payload={
         "model":model,"max_tokens":800,"temperature":0,
         "messages":[
@@ -638,16 +637,86 @@ def cloud_read(sample, settings, transport=saig_transport):
             raise ValueError("invalid status")
         if any(not isinstance(obj.get(field),str) or len(obj[field])>500 for field in ("text","location","basis")):
             raise ValueError("invalid fields")
+        if not obj["basis"].strip():
+            raise ValueError("missing basis")
         if any(key in obj[field] for field in ("text","location","basis")):
             raise ValueError("credential-like response")
         if obj["status"]=="yes" and (not obj["location"].strip() or
                 visible_result([{"text":obj["text"],"confidence":1}])["status"]!="yes"):
             obj["status"]="review"
             obj["basis"]="模型未给出可核对的肯定声明和位置，请人工复核"
-        return {"mode":"真实云端辅助","model":model,"sample":sample,
+        return {"mode":"比赛视觉模型","model":model,"sample":sample,
                 "result":{field:obj[field] for field in ("status","text","location","basis")}}
     except (ValueError,TypeError,KeyError,IndexError,RecursionError):
-        raise CloudError("云端响应格式异常，结果须人工复核") from None
+        raise CloudError("视觉模型返回无效，本件未完成检查，请重试") from None
+
+def vision_pixels(data):
+    """Send only image chunks. File fields and OCR strings stay on this server."""
+    if data.startswith(b"\xff\xd8"):
+        if not GLYPH_PYTHON:
+            raise ValueError("未安装 JPEG 解码组件，未发送图片")
+        try:
+            data = subprocess.run([GLYPH_PYTHON, "-B", str(ROOT/"local_text.py"), "vision-jpeg"],
+                                  input=data, env=LOCAL_ENV, capture_output=True, timeout=12,
+                                  check=True).stdout
+        except (OSError, subprocess.SubprocessError):
+            raise ValueError("无法准备 JPEG 画面，未发送图片") from None
+    chunks, _, _ = parse_png(data)
+    # Only indexed images use a palette. Rebuild chunks, leaving out comments,
+    # XMP, EXIF, timestamps, private chunks and color profiles.
+    depth, color = chunks[0][1][8:10]
+    keep = {b"IHDR", b"IDAT", b"IEND"}
+    palette = [v for k, v, _ in chunks if k == b"PLTE"]
+    if color == 3:
+        if len(palette) != 1 or not 0 < len(palette[0]) <= 3 * (1 << depth) or len(palette[0]) % 3:
+            raise ValueError("PNG 调色板异常，未发送图片")
+        keep.add(b"PLTE")
+    alpha = [v for k, v, _ in chunks if k == b"tRNS"]
+    if alpha:
+        lengths = range(1, len(palette[0]) // 3 + 1) if color == 3 else {0: (2,), 2: (6,)}.get(color, ())
+        kinds = [k for k, _, _ in chunks]
+        if (len(alpha) != 1 or len(alpha[0]) not in lengths or
+                kinds.index(b"tRNS") > kinds.index(b"IDAT") or
+                (color == 3 and kinds.index(b"tRNS") < kinds.index(b"PLTE"))):
+            raise ValueError("PNG 透明度异常，未发送图片")
+        keep.add(b"tRNS")
+    return PNG + b"".join(chunk(kind, body) for kind, body, _ in chunks if kind in keep)
+
+
+def inspect_with_model(data, permission, settings):
+    if permission.startswith("sample:"):
+        sample = permission[7:]
+        if not SAMPLE_DIGESTS.get(sample) or digest(data) != SAMPLE_DIGESTS[sample]:
+            raise ValueError("内置样例校验失败，未发送图片")
+    elif permission == "trial" and TRIAL_PATH.is_file() and digest(data) == TRIAL_HASH:
+        sample = TRIAL_ID
+    elif permission == "authorized-pixels":
+        sample = "import"
+    else:
+        raise ValueError("请先确认拥有画面外发权限，且只使用不含隐私和受限信息的图片")
+    result = inspect(data)
+    if sample in CLOUD_FIXTURES or sample == TRIAL_ID:
+        answer = cloud_read(sample, settings)
+    else:
+        answer = vision_result(vision_pixels(data), sample, settings)
+    # Model judgment is required. Independent OCR can flag conflicting evidence,
+    # but cannot produce a successful inspection without a valid model response.
+    visual = answer["result"]
+    evidence = result["explicit"]
+    evidence["ocr_status"] = evidence["status"]
+    evidence["ocr_basis"] = evidence["basis"]
+    disagreement = evidence["status"] != visual["status"] and bool(evidence["lines"])
+    evidence["status"] = "review" if disagreement else visual["status"]
+    evidence["basis"] = ("模型与本机读数不一致，请放大复核。" if disagreement else "") + visual["basis"]
+    result["vision"] = {**visual, "model": answer["model"], "source": "api"}
+    with RECEIPT_LOCK:
+        if len(RECEIPTS) >= 1024:
+            del RECEIPTS[next(iter(RECEIPTS))]
+        receipt = secrets.token_urlsafe(24)
+        RECEIPTS[receipt] = result["sha256"]
+    result["receipt"] = receipt
+    return result
+
 
 class LocalServer(ThreadingHTTPServer):
     # 多个浏览器窗口会同时请求首屏脚本、样式和图片。
@@ -703,14 +772,11 @@ class Handler(BaseHTTPRequestHandler):
             if path=="/api/samples":
                 settings,cloud_message=cloud_settings()
                 samples=[] if HOSTED else get_samples()
-                cloud_samples=[n for n in CLOUD_FIXTURES if samples and (ROOT/"samples"/(n+".png")).is_file()]
-                if not HOSTED and TRIAL_PATH.is_file():
-                    cloud_samples.append(TRIAL_ID)
                 return self.reply(200,{"samples":samples,"ocr":OCR_KIND,"ocr_ready":OCR_READY,
                     "hosted":HOSTED,"text_reader":bool(OCR),"glyph_reader":bool(GLYPH_PYTHON),
                     "han_limited":bool(OCR_READY and GLYPH_PYTHON and not HAN_BANK),
-                    "cloud":"opt-in","cloud_live":settings is not None and bool(cloud_samples),"cloud_message":cloud_message,
-                    "cloud_samples":cloud_samples,"jpeg":bool(GLYPH_PYTHON),
+                    "cloud":"vision","cloud_live":settings is not None,"cloud_message":cloud_message,
+                    "cloud_samples":list(SAMPLE_DIGESTS) if samples else [],"jpeg":bool(GLYPH_PYTHON),
                     "cloud_model":settings[0] if settings else CLOUD_MODELS[0],
                     "trial_hash":TRIAL_HASH if not HOSTED and TRIAL_PATH.is_file() else ""})
             if not HOSTED and path=="/trial.png":
@@ -735,12 +801,23 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.headers.get("Origin") not in (None, f"http://127.0.0.1:{self.server.server_port}",f"http://localhost:{self.server.server_port}"):
                 return self.reply(403,{"error":"仅允许本机页面操作"})
-            if HOSTED and url.path in ("/api/cloud-preview","/api/cloud-read"):
-                return self.reply(403,{"error":"托管服务不提供外部模型复核"})
             if url.path=="/api/inspect":
+                if HOSTED:
+                    return self.reply(503,{"error":"此托管环境禁止外发图片，未进行模型检查。"})
+                origin = self.headers.get("Origin")
+                host = self.headers.get("Host")
+                if not origin or origin != "http://" + (host or ""):
+                    return self.reply(403,{"error":"请通过本机网页发起模型检查。"})
+                permission = self.headers.get("X-SAIG-Inspection", "")
+                if args or not permission:
+                    return self.reply(400,{"error":"请从网页确认本批图片的使用权限后检查。"})
                 if not OCR_READY:
                     return self.reply(503,{"error":"本机 OCR 正在初始化，请稍后重试"})
-                return self.reply(200,inspect(self.read_body()))
+                data = self.read_body()
+                settings, message = cloud_settings()
+                if settings is None:
+                    return self.reply(503,{"error":message})
+                return self.reply(200,inspect_with_model(data, permission, settings))
             if url.path=="/api/readback":
                 # A copy check only compares file bytes and declarations. Never infer
                 # visible marks here or add this file to the original image batch.
@@ -751,18 +828,14 @@ class Handler(BaseHTTPRequestHandler):
                 if args.get("confirmed")!=["yes"]:
                     raise ValueError("请先确认拥有补标权利及声明真实性")
                 data=self.read_body()
+                with RECEIPT_LOCK:
+                    reviewed = RECEIPTS.get(self.headers.get("X-SAIG-Receipt", ""))
+                if reviewed != digest(data):
+                    return self.reply(409,{"error":"请先用视觉模型完成本件原图检查，再补写声明。"})
                 output=add_mark(data,args.get("demo")==["yes"])
                 return self.reply(200,{"png":base64.b64encode(output).decode(),
                     "original_sha256":digest(data),"sha256":digest(output),
                     "implicit":read_metadata(image_info(output)[1]),"preserved":True})
-            if url.path=="/api/cloud-read":
-                if args.get("confirmed")!=["yes"] or self.headers.get("Content-Length","0")!="0" or self.headers.get("Transfer-Encoding"):
-                    raise ValueError("真实云端需主动确认，且请求只允许内置样例编号")
-                settings,message=cloud_settings()
-                if settings is None:
-                    return self.reply(403,{"error":message})
-                value=args.get("sample",[""])[0]
-                return self.reply(200,cloud_read(value,settings))
             return self.reply(404,{"error":"接口不存在"})
         except CloudError as exc:
             return self.reply(502,{"error":str(exc)})

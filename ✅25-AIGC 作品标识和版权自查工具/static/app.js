@@ -42,7 +42,7 @@ function risk(item){
 }
 
 function updateExport(){
-  const busy=running||!items.length||items.some(x=>x.patching||x.rereading||x.verifying||x.clouding);
+  const busy=running||!items.length||items.some(x=>!x.result?.receipt||x.patching||x.rereading||x.verifying);
   $("print-batch").disabled=$("csv").disabled=$("source-csv").disabled=busy;
 }
 function renderList(){
@@ -51,7 +51,7 @@ function renderList(){
   $("workspace").hidden=!items.length;
   $("welcome").hidden=!!items.length;
   $("stat-total").textContent=items.length;
-  $("stat-progress").textContent="已处理 "+done.length+" / "+items.length;
+  $("stat-progress").textContent="已检查 "+items.filter(x=>x.result?.receipt).length+" / "+items.length;
   $("progress").hidden=done.length===items.length;
   $("progress").firstElementChild.style.width=(100*done.length/(items.length||1))+"%";
   const countFor=kind=>done.some(x=>x.result)?done.filter(x=>verdict(x,kind)==="yes").length:"—";
@@ -81,7 +81,7 @@ function renderList(){
   }
   $("empty-list").hidden=!!visible.length;
   if(visible.length)$("inspector").hidden=false;
-  const fixtures=done.filter(x=>x.sample&&visible.includes(x));
+  const fixtures=done.filter(x=>x.result&&x.sample&&visible.includes(x));
   const exp=fixtures.filter(x=>verdict(x,"explicit")===x.sample.expected_explicit).length;
   const imp=fixtures.filter(x=>verdict(x,"implicit")===x.sample.expected_implicit).length;
   $("truth-summary").textContent=fixtures.length?
@@ -91,8 +91,8 @@ function renderList(){
 
 // Each suggestion keeps the file-level findings separate from a human decision.
 function conclusion(item){
-  if(item.error)return ["检查失败",item.error,item.retryable?"重试本件":"重新导入",item.retryable?"retry":"upload"];
-  if(!item.result)return ["正在检查","正在读取画面文字和文件字段。"];
+  if(item.error)return ["检查未完成",item.error,item.retryable?"重试本件":"重新导入",item.retryable?"retry":"upload"];
+  if(!item.result)return ["正在检查","正在请求视觉模型，并核对文件字段。"];
   const exp=item.review||verdict(item,"explicit"),imp=verdict(item,"implicit");
   if(exp==="review")return ["画面文字待复核","放大原图后，在下方记录你的判断。","放大核对","preview"];
   if(imp==="review")return ["文件声明待复核","现有字段需要核实，已锁定补写。","查看字段","evidence"];
@@ -108,6 +108,7 @@ function renderFinding(item){
   const complete=registered(item);
   $("finding-title").textContent=title;
   $("finding-note").textContent=note;
+  $("remove-failed").hidden=running||!item.error;
   $("finding-action").hidden=!action;
   $("finding-action").disabled=running&&["retry","upload"].includes(target);
   $("finding-action").textContent=action||"";
@@ -183,27 +184,13 @@ function renderPatch(item){
     "再次回读检查本页副本。下载后可另选文件核对，不加入原件清单。";
   $("copy-result").textContent=item.verifying?"正在核对文件…":item.copyCheck?.message||"";
 }
-function cloudReference(item){
-  // A local import can only select the immutable server trial if byte-identical.
-  // Never send the imported blob, its name, its hash or its metadata.
-  if(config.trial_hash && item?.result?.sha256===config.trial_hash)return "ferry";
-  return item?.sample?.id||"";
-}
-function updateCloud(){
-  const item=selected;
-  if(!item)return;
-  const ref=cloudReference(item);
-  $("optional").hidden=config.hosted||(!config.samples.length&&!config.trial_hash);
-  const liveAllowed=config.cloud_live && config.cloud_samples.includes(ref);
-  const model=config.cloud_model||"qwen4-max";
-  $("cloud-mode").value="live";
-  $("cloud-mode").hidden=true;
-  $("cloud-title").textContent="可选云端读标 · "+model;
-  $("cloud").disabled=!liveAllowed||Boolean(item.clouding)||!config.ocr_ready;
-  $("cloud").textContent=item.clouding?"正在读取…":"调用一次视觉复核";
-  $("cloud-message").textContent=!ref?"个人导入的作品不发送云端。":liveAllowed?
-    "仅发送服务端内置公开样例的画面，调用将消耗额度。":"未启用。请使用 launcher.py --cloud 启动，仅支持公开样例。";
-  $("cloud-result").textContent=item.clouding?"读标中，请稍候…":item.cloudResult||"";
+function renderVision(item){
+  const proof=item.cloudEvidence, local=item.result?.explicit;
+  $("vision-proof").hidden=!proof;
+  if(!proof)return;
+  $("cloud-title").textContent=proof.model+" · 画面"+statuses[proof.status];
+  $("cloud-message").textContent=[proof.basis,proof.text&&"原文 "+proof.text,proof.location&&"位置 "+proof.location].filter(Boolean).join(" · ");
+  $("cloud-result").textContent="本机 OCR · "+statuses[local.ocr_status]+" · "+local.ocr_basis;
 }
 function renderDetail(fill=false){
   const item=selected;
@@ -243,19 +230,15 @@ function renderDetail(fill=false){
   $("review-status").disabled=!r;
   $("review-help").textContent=item.review?"已记录复核意见，自动判定保留。可在素材来源中填写复核备注。":"复核意见随 CSV 单列导出，原件自动判定始终保留。";
   if(fill){
-    $("cloud-mode").value="live";
     renderSources();
   }
   if(fill || item.lastResult!==r){
-    const canRequest=!!(r && config.cloud_live && config.cloud_samples.includes(cloudReference(item)));
-    $("optional").open=canRequest;
-    // Put a live model next to the evidence. Keep local evidence independent of cloud review.
-    $("inspect-panel").insertBefore($("optional"),canRequest?document.querySelector(".row.review"):null);
+    $("vision-proof").open=!!r;
     item.lastResult=r;
   }
   updateSourceState();
   renderPatch(item);
-  updateCloud();
+  renderVision(item);
 }
 function tab(name){
   document.querySelectorAll("[data-tab]").forEach(button=>{
@@ -288,17 +271,17 @@ function select(item,open=false){
 function refresh(){renderList();renderDetail();}
 function setRunning(flag){
   running=flag;
-  for(const id of ["sample-load","start-upload","upload-btn","trial-load"])$(id).disabled=flag||!config.ocr_ready;
+  for(const id of ["sample-load","start-upload","upload-btn","trial-load"])$(id).disabled=flag||!config.ocr_ready||config.hosted;
   $("filter").disabled=flag;
 }
-async function api(path,blob,signal){
+async function api(path,blob,signal,headers={}){
   const controller=new AbortController();
   const abort=()=>controller.abort();
   signal?.addEventListener("abort",abort,{once:true});
-  const timer=setTimeout(abort,65000);
+  const timer=setTimeout(abort,path==="/api/inspect"?150000:65000);
   try{
     if(signal?.aborted)abort();
-    const response=await fetch(path,{method:"POST",body:blob,signal:controller.signal,redirect:"error"});
+    const response=await fetch(path,{method:"POST",body:blob,headers,signal:controller.signal,redirect:"error"});
     if([401,403].includes(response.status)&&config.hosted)throw Error("访问受限，请核对登录状态并先导出已有登记。");
     if(response.status===413)throw Error("文件超过服务上限，请改用较小的图片。");
     const data=await response.json();
@@ -306,7 +289,7 @@ async function api(path,blob,signal){
     return data;
   }catch(error){
     if(error.name==="AbortError"||error instanceof TypeError||error instanceof SyntaxError){
-      const message=path.startsWith("/api/cloud-read")?"云端响应中断，可能已扣费，请核对调用记录。":"处理服务未响应，请检查连接或登录状态后重试。";
+      const message=path==="/api/inspect"?"云端响应中断，可能已扣费，请核对调用记录。":"处理服务未响应，请检查连接或登录状态后重试。";
       throw Object.assign(Error(message),{retryable:true});
     }
     throw error;
@@ -317,13 +300,17 @@ async function api(path,blob,signal){
 async function inspectItem(item){
   item.error="";item.retryable=false;
   try{
-    const result=await api("/api/inspect",item.blob,activeBatch.signal);
-    if(!["yes","no","review"].includes(result?.explicit?.status)||
+    const scope=item.trial?"trial":item.sample?"sample:"+item.sample.id:"authorized-pixels";
+    const result=await api("/api/inspect",item.blob,activeBatch.signal,{"X-SAIG-Inspection":scope});
+    if(result?.vision?.source!=="api"||!result.vision.model||!result.receipt||
+       !["yes","no","review"].includes(result.vision.status)||
+       !["yes","no","review"].includes(result?.explicit?.status)||
        !["yes","no","review"].includes(result?.implicit?.status)||
        !Array.isArray(result.explicit.lines)||!Array.isArray(result.explicit.matches)||
        !Array.isArray(result.implicit.fields)||!/^[a-f0-9]{64}$/.test(result.sha256))
       throw Object.assign(Error("识别结果不完整，请重试本件。"),{retryable:true});
     item.result=result;
+    item.cloudEvidence=result.vision;
   }catch(error){item.error=error.message;item.retryable=Boolean(error.retryable);}
 }
 function entry(name,blob,sample){
@@ -381,9 +368,11 @@ async function loadTrial(){
     if(token===generation&&selected===trial&&mobile.matches)select(trial,true);
   }catch(error){if(token===generation){setRunning(false);tell(error.message,true);}}
 }
-function allowTransfer(count){
-  return !config.hosted||window.confirm("将 "+count+" 个文件（含图片和元数据）上传至本商户的识别服务。\n请确认有权上传，且不含个人隐私、受限考题或其他受限数据。");
+function approveImages(count){
+  if(config.hosted){tell("此环境禁止外发图片，未启动检查。",true);return false;}
+  return window.confirm("导入并检查 "+count+" 张图片？每张向比赛视觉模型发送一次移除文件元数据的画面，可能计费。画面中的文字和人脸仍然可见。请确认你有权发送这些画面，且图片不含个人隐私、受限原图或商业秘密。取消将停止导入。");
 }
+
 async function loadFiles(files){
   if(running||!config.ocr_ready)return;
   const accepted=[],errors=[];
@@ -394,7 +383,7 @@ async function loadFiles(files){
     else accepted.push(file);
   }
   if(!accepted.length){if(errors.length)tell(errors.join("；"),true);return;}
-  if(!allowTransfer(accepted.length))return;
+  if(!approveImages(accepted.length))return;
   setRunning(true);const token=generation;
   await batch(accepted.map(file=>entry(file.name,file,null)),token);
   if(errors.length&&token===generation)tell(errors.join("；"),true);
@@ -405,7 +394,7 @@ function reset(){
   activeBatch=new AbortController();
   items.forEach(x=>URL.revokeObjectURL(x.url));
   items=[];selected=null;setRunning(false);
-  $("filter").value="all";$("cloud-mode").value="live";
+  $("filter").value="all";
   document.body.classList.remove("show-detail");
   document.querySelectorAll("details").forEach(d=>d.open=false);
   $("notification").hidden=true;
@@ -430,10 +419,10 @@ function download(blob,name){
 }
 async function mark(){
   const item=selected,token=generation;
-  if(!item?.confirm||item.patching||item.patch)return;
+  if(!item?.confirm||!item.result?.receipt||item.patching||item.patch)return;
   item.patching=true;renderPatch(item);updateExport();
   try{
-    const result=await api("/api/mark?confirmed=yes&demo="+(item.sample?"yes":"no"),item.blob,activeBatch.signal);
+    const result=await api("/api/mark?confirmed=yes&demo="+(item.sample?"yes":"no"),item.blob,activeBatch.signal,{"X-SAIG-Receipt":item.result.receipt});
     if(!result.preserved||result.original_sha256!==item.result.sha256||result.implicit.status!=="yes")throw Error("原件或声明核验失败");
     const bytes=Uint8Array.from(atob(result.png),c=>c.charCodeAt(0));
     item.patchBlob=new Blob([bytes],{type:item.result.format==="PNG"?"image/png":"image/jpeg"});
@@ -458,7 +447,7 @@ async function reread(){
 }
 async function verifyCopy(file){
   const item=selected, token=generation;
-  if(!file||!item?.patch||item.verifying||!allowTransfer(1))return;
+  if(!file||!item?.patch||item.verifying||config.hosted)return;
   item.verifying=true;item.copyCheck=null;renderPatch(item);updateExport();
   try{
     if(!file.size||file.size>16*1024*1024)throw Error("文件为空或超过 16 MB");
@@ -480,6 +469,7 @@ function csvCell(input){
   return '"'+value.replaceAll('"','""')+'"';
 }
 function exportCSV(){
+  if(running||!items.length||items.some(x=>!x.result?.receipt))return tell("请先完成全部模型检查。",true);
   const rows=[["作品编号","作品名","素材序号","素材来源","作者或提供者","授权依据","复核备注","显式自动判定","隐式自动判定","显式人工复核","副本声明","原件 SHA-256","副本 SHA-256","风险提醒","数据类型","处理异常","云端视觉模型","云端显式判定","云端原文","云端位置"]];
   rows[0].push("最近下载文件核对","所选文件 SHA-256","显式依据","隐式依据");
   for(const x of items){
@@ -487,7 +477,7 @@ function exportCSV(){
       statuses[verdict(x,"explicit")],statuses[verdict(x,"implicit")],statuses[x.review]||"未复核",
       x.patch?"已回读有标识":"未补写",x.result?.sha256,x.patch?.sha256,risk(x).join(" "),
       x.trial?"AI 生成试用图":x.sample?"自制构造样例":"本机导入",x.error,x.cloudEvidence?.model,
-      statuses[x.cloudEvidence?.status]||"未调用",x.cloudEvidence?.text,x.cloudEvidence?.location,
+      statuses[x.cloudEvidence?.status]||"待检查",x.cloudEvidence?.text,x.cloudEvidence?.location,
       x.copyCheck?.message||"未核对",x.copyCheck?.sha256,x.result?.explicit.basis,x.result?.implicit.basis]));
   }
   download(new Blob(["\uFEFF"+rows.map(row=>row.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),"印迹-作品来源登记.csv");
@@ -507,7 +497,7 @@ function printReport(){
   }
   line(report,"h1","印迹 · 作品标识自查报告");
   if($("print-batch").disabled){
-    line(report,"p","正在处理本批作品，请等待任务完成后再打印。");
+    line(report,"p","本批有未完成的模型检查，请先核对授权并重试。");
     return;
   }
   line(report,"p",new Date().toLocaleString("zh-CN")+"　全部 "+items.length+" 件　待人工复核 "+
@@ -519,6 +509,7 @@ function printReport(){
     line(item,"p","原件显式 "+statuses[verdict(x,"explicit")]+"　隐式 "+statuses[verdict(x,"implicit")]+
       "　人工复核显式 "+(statuses[x.review]||"未复核")+"　"+(x.patch?"副本已补标并回读":"未补写"));
     if(x.error)line(item,"p","检查失败　"+x.error);
+    if(x.cloudEvidence)line(item,"p","视觉模型 "+x.cloudEvidence.model+" · "+statuses[x.cloudEvidence.status]+" · "+x.cloudEvidence.basis);
     if(x.result)line(item,"p","原件 SHA-256　"+x.result.sha256);
     if(x.patch){
       line(item,"p","副本 SHA-256　"+x.patch.sha256);
@@ -549,10 +540,22 @@ $("back").onclick=()=>{
   document.body.classList.remove("show-detail");scrollTo(0,lastScroll);
   ($("rows").querySelector(".selected")||$("filter")).focus({preventScroll:true});
 };
+$("remove-failed").onclick=()=>{
+  if(running||!selected?.error)return;
+  if(items.length===1)return reset();
+  const index=items.indexOf(selected);
+  if(index<0)return;
+  URL.revokeObjectURL(selected.url);
+  items.splice(index,1);
+  $("filter").value="all";
+  $("notification").hidden=true;
+  select(items[Math.min(index,items.length-1)]);
+  $("work-title").focus({preventScroll:true});
+};
 $("finding-action").onclick=async event=>{
   const target=event.currentTarget.dataset.target;
   if(target==="retry"){
-    if(running||!selected?.retryable||!allowTransfer(1))return;
+    if(running||!selected?.retryable)return;
     const token=generation;
     setRunning(true);
     const check=inspectItem(selected);refresh();
@@ -677,21 +680,6 @@ $("reuse-source").onclick=()=>{
   tell("已填入来源、作者和授权依据，请核对本件的授权范围。");
 };
 $("csv").onclick=$("source-csv").onclick=exportCSV;
-$("cloud-mode").onchange=updateCloud;
-$("cloud").onclick=async()=>{
-  const item=selected,token=generation;
-  const ref=cloudReference(item);
-  if(!item||!ref||item.clouding)return;
-  if(!config.cloud_live||!config.cloud_samples.includes(ref)||!window.confirm("将提交内置公开样例画面，调用一次比赛视觉服务，可能消耗额度。继续吗？"))return;
-  item.clouding=true;updateCloud();updateExport();
-  try{
-    const path="/api/cloud-read?confirmed=yes&sample=";
-    const value=await api(path+encodeURIComponent(ref),new Blob(),activeBatch.signal);
-    item.cloudEvidence={...value.result,model:value.model};
-    item.cloudResult=value.mode+" · "+value.model+" · "+statuses[value.result.status]+" · "+value.result.basis+" · 原文 "+(value.result.text||"无")+" · 位置 "+(value.result.location||"未提供");
-  }catch(error){item.cloudResult=error.message;}
-  finally{item.clouding=false;if(token===generation){updateCloud();updateExport();}}
-};
 function scale(value){
   const area=$("view-area"),image=$("view-image");
   const fit=Math.min(area.clientWidth/image.naturalWidth,area.clientHeight/image.naturalHeight);
@@ -759,13 +747,14 @@ async function initialize(){
         };
         example.src="/trial.png";
       }else if(hasSamples&&!example.hasAttribute("src"))example.src="/samples/21.png";
-      $("mode-label").textContent=config.hosted?"商户服务":config.cloud_live?"可选 "+config.cloud_model:"本机检查";
-      $("engine").textContent=(config.hosted?"商户服务 · ":"")+config.ocr+" · 原件自动判定";
+      $("mode-label").textContent=config.hosted?"商户服务":config.cloud_live?config.cloud_model+" · 逐图检查":"模型待配置";
+      $("engine").textContent=(config.hosted?"商户服务 · ":"")+config.cloud_model+" · "+config.ocr+" · 逐图检查";
       if(config.ocr_ready){
         tip.textContent=(config.jpeg?"PNG / JPEG":"仅 PNG，JPEG 组件不可用")+" · 可多选 · 单张 ≤16 MB、1600 万像素";
         if(!config.jpeg)for(const id of ["upload","copy-file"])$(id).accept="image/png,.png";
         if(!config.text_reader)tip.textContent+=config.glyph_reader?"。仅识别常见中文字形，其余请人工复核。":"。OCR 不可用，画面文字须人工复核。";
         if(config.han_limited)tip.textContent+="。中文分字库未加载，请人工复核画面文字。";
+        if(!config.cloud_live)tip.textContent+="。"+config.cloud_message;
         setRunning(false);
         return;
       }

@@ -213,12 +213,12 @@ dialog::backdrop{background:#092d32a8;backdrop-filter:blur(4px)}
 
 #mode-label{font-weight:500}
 #trial-load{font-size:13px;padding:8px 0;margin-top:6px}
-#optional{background:#f2f7f5;border:1px solid #dbe8e3;border-radius:10px;padding:10px 13px;margin:0 0 12px;overflow-wrap:anywhere}
-#optional summary{font-size:13px;color:var(--teal)}
-#optional .actions>*{font-size:13px;padding:8px 10px;max-width:100%}
+#vision-proof{background:#f2f7f5;border:1px solid #dbe8e3;border-radius:10px;padding:10px 13px;margin:0 0 12px;overflow-wrap:anywhere}
+#vision-proof summary{font-size:13px;color:var(--teal)}
+#vision-proof .actions>*{font-size:13px;padding:8px 10px;max-width:100%}
 #cloud-result:empty{display:none}
 #cloud-result{color:var(--ink);border-top:1px solid var(--line);padding-top:8px;margin-bottom:1px}
-@media(max-width:580px){#optional .actions>*{width:100%}#mode-label{font-size:11px}.nav{gap:9px}}
+@media(max-width:580px){#vision-proof .actions>*{width:100%}#mode-label{font-size:11px}.nav{gap:9px}}
 
 /* SAIG GRAPHITE */
 @media screen {
@@ -251,7 +251,7 @@ dialog::backdrop{background:#092d32a8;backdrop-filter:blur(4px)}
   html[data-saig-tone] button.plain{color:var(--ink);background:transparent;border-color:transparent;padding-inline:4px}
   html[data-saig-tone] :is(button,select,a,input,summary,tr,[tabindex="0"]):focus-visible{outline:2px solid var(--ink);outline-offset:3px}
   html[data-saig-tone] :is(.table-scroll,tr[data-id]):focus-visible{outline-offset:-3px}
-  html[data-saig-tone] :is(.hero,.stats,.explainer,.panel,.source-card,.risk,.file-summary,.success),html[data-saig-tone] .pair article,html[data-saig-tone] #optional {
+  html[data-saig-tone] :is(.hero,.stats,.explainer,.panel,.source-card,.risk,.file-summary,.success),html[data-saig-tone] .pair article,html[data-saig-tone] #vision-proof {
     box-shadow:none;background:transparent;border:0;border-radius:0;color:var(--ink)
   }
   html[data-saig-tone] header{background:var(--sheet);border-color:var(--line)}
@@ -308,7 +308,7 @@ dialog::backdrop{background:#092d32a8;backdrop-filter:blur(4px)}
   html[data-saig-tone] .workbench{grid-template-columns:minmax(398px,1fr) minmax(0,1.36fr);gap:24px}
   html[data-saig-tone] .panel{background:var(--sheet);border-radius:12px}
   html[data-saig-tone] .list-header{padding:16px 20px}
-  html[data-saig-tone] :is(.list-header select,.review select,#optional .actions>*){font-size:14px;line-height:20px;padding:8px 10px}
+  html[data-saig-tone] :is(.list-header select,.review select,#vision-proof .actions>*){font-size:14px;line-height:20px;padding:8px 10px}
   html[data-saig-tone] .table-scroll{max-height:clamp(340px,calc(100vh - 380px),720px)}
   html[data-saig-tone] :is(th,td){font-size:14px;line-height:20px;padding:8px 2px;border-color:var(--line);color:var(--ink)}
   html[data-saig-tone] th{color:var(--muted);background:var(--faint);height:40px}
@@ -354,18 +354,18 @@ dialog::backdrop{background:#092d32a8;backdrop-filter:blur(4px)}
   html[data-saig-tone] #inspector .detail-head .controls{font-size:14px}
   html[data-saig-tone] #inspector .detail-head .controls button{height:40px}
   html[data-saig-tone] #drop-zone:focus-within{background:var(--faint)}
-  html[data-saig-tone] #inspect-panel:not(:has(#optional[open])) .row.review{padding-top:12px}
+  html[data-saig-tone] #inspect-panel:not(:has(#vision-proof[open])) .row.review{padding-top:12px}
   html[data-saig-tone] .finding .help{overflow-wrap:anywhere}
   html[data-saig-tone] #finding-action{font-size:14px}
   html[data-saig-tone] .pair{display:block;margin:0 0 12px}
   html[data-saig-tone] .pair article{display:grid;grid-template-columns:5em minmax(0,1fr) 4em;align-items:baseline;gap:12px;border-top:1px solid var(--line);padding:11px 0}
   html[data-saig-tone] .pair article>div{font-size:16px;text-align:right;font-weight:600}
-  html[data-saig-tone] #inspect-panel:not(:has(#optional[open])) .pair{margin-bottom:0}
+  html[data-saig-tone] #inspect-panel:not(:has(#vision-proof[open])) .pair{margin-bottom:0}
   html[data-saig-tone] .pair :is(h3,p){margin:0;font-size:16px;line-height:24px}
   html[data-saig-tone] .pair p{color:var(--muted);font-size:14px;line-height:20px}
   html[data-saig-tone] .pair .badge{font-size:16px;line-height:24px}
-  html[data-saig-tone] :is(#optional,details){padding:10px 0;border-top:1px solid var(--line)}
-  html[data-saig-tone] :is(summary,#optional summary){color:var(--ink);font-size:16px;line-height:24px;padding:8px 0}
+  html[data-saig-tone] :is(#vision-proof,details){padding:10px 0;border-top:1px solid var(--line)}
+  html[data-saig-tone] :is(summary,#vision-proof summary){color:var(--ink);font-size:16px;line-height:24px;padding:8px 0}
   html[data-saig-tone] #cloud-result{color:var(--ink);border-color:var(--line)}
   html[data-saig-tone] .row.review{border-top:1px solid var(--line);padding-top:14px;background:none;color:var(--ink);flex-wrap:wrap}
   html[data-saig-tone] :is(pre,.hash){color:var(--ink);font:inherit;font-size:14px;line-height:20px}
@@ -413,7 +413,7 @@ dialog::backdrop{background:#092d32a8;backdrop-filter:blur(4px)}
   html[data-saig-tone] #preview-image{max-height:36vh}
   html[data-saig-tone] .toolbar .help{overflow-wrap:anywhere}
   html[data-saig-tone] .show-detail .workbench{margin-top:16px}
-  html[data-saig-tone] :is(button,input:not([type=checkbox]),select,summary,#zoom,#optional .actions>*){min-height:44px}
+  html[data-saig-tone] :is(button,input:not([type=checkbox]),select,summary,#zoom,#vision-proof .actions>*){min-height:44px}
   html[data-saig-tone] .controls button{width:44px}
   html[data-saig-tone] #back{padding:8px 2px}
   html[data-saig-tone] .row.review label{font-size:14px}

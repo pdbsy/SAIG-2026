@@ -1,8 +1,8 @@
-"""Local, standard-library web launcher. Only an explicit --cloud enables paid requests."""
+"""Local web launcher. Model operations use existing server-side authorization."""
 import argparse
 import errno
-import getpass
 import hashlib
+import json
 from http.client import HTTPConnection, HTTPException
 import os
 from pathlib import Path
@@ -11,7 +11,6 @@ import re
 import subprocess
 import sys
 import threading
-import warnings
 
 ROOT = Path(__file__).resolve().parent
 HOST = "127.0.0.1"
@@ -27,9 +26,6 @@ REQUIRED = (
     'image_files.py',
     'launcher.py',
     'local_text.py',
-    'samples/21.png',
-    'samples/22.png',
-    'samples/23.png',
     'samples/manifest.json',
     'server.py',
     'static/af-crayon-hand.woff2',
@@ -50,8 +46,20 @@ class SetupError(Exception):
     pass
 
 
+def expected_sample_ids():
+    try:
+        rows = json.loads((ROOT / "samples/manifest.json").read_text(encoding="utf-8"))
+        ids = [row["id"] for row in rows]
+    except (OSError, ValueError, KeyError, TypeError):
+        raise SetupError("样例清单缺失或格式异常，请重新完整解压。") from None
+    if ids not in ([f"{index:02}" for index in range(1, 21)], ["21", "22", "23"]):
+        raise SetupError("样例清单与开发版或公开版的编号范围不一致。")
+    return ids
+
+
 def check_files():
-    for name in REQUIRED:
+    required = REQUIRED + tuple(f"samples/{sample}.png" for sample in expected_sample_ids())
+    for name in required:
         path = ROOT / name
         if not path.is_file() or not path.stat().st_size:
             raise SetupError(f"缺少 {name}，请重新完整解压。")
@@ -67,40 +75,23 @@ def check_files():
                     or hashlib.sha256(path.read_bytes()).hexdigest() != digest):
                 raise SetupError("文件校验失败，请重新下载完整项目，或核对本地修改。")
             checked.add(name)
-        if not checked.issuperset(REQUIRED):
+        if not checked.issuperset(required):
             raise SetupError("文件清单不完整，请重新下载。")
 
 
 def configure(cloud, check):
     if "SAIG_TENANT" in os.environ:
         raise SetupError("托管部署需独立网关。请用未设置 SAIG_TENANT 的本机终端。")
-    os.environ["SAIG_ENABLE_CLOUD"] = "0"
-    if not cloud:
-        for name in ("SAIG_API_KEY", "SAIG_IMAGE_API_KEY"):
-            os.environ.pop(name, None)
-        print("本机模式，不调用付费接口。需要比赛服务时可用 --cloud。")
-        return
-    name = "SAIG_API_KEY"
-    key = os.getenv(name, "").strip()
-    if not key and not check and sys.stdin.isatty():
-        print("仅输入比赛网关的个人授权，输入隐藏，仅本次运行有效。按 Ctrl+C 取消。")
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("error", getpass.GetPassWarning)
-                key = getpass.getpass("SAIG API Key > ").strip()
-        except (EOFError, getpass.GetPassWarning):
-            raise SetupError("当前终端不能隐藏输入。请换用系统终端。") from None
-    if not key:
-        raise SetupError(f"未配置 {name}。请在交互终端用 --cloud 启动并隐藏输入，或去掉 --cloud。")
-    if not re.fullmatch(r"[!-~]{1,512}", key) or key.lower().startswith(("sk-proj-", "sk-svcacct-", "sk-admin-")):
-        raise SetupError("授权格式不适用于比赛网关，请检查后重试。")
-    os.environ[name] = key
-    model = os.getenv("SAIG_VISION_MODEL", "qwen3.8-flash")
+    key = os.getenv("SAIG25_API_KEY", "").strip() or os.getenv("SAIG_API_KEY", "").strip()
+    if key:
+        os.environ["SAIG_API_KEY"] = key
+        print("已有服务端比赛授权，仅在用户主动请求时调用，启动不联网。")
+    else:
+        print("比赛模型授权未配置，请设置 SAIG25_API_KEY 或 SAIG_API_KEY 后重启。")
+    model = os.getenv("SAIG_VISION_MODEL", "qwen4-max")
     if model not in ("qwen3.8-flash", "qwen4-max"):
-        raise SetupError("仅支持 qwen3.8-flash 或 qwen4-max。")
+        print("视觉模型配置无效，请核对 SAIG_VISION_MODEL 后重启。")
     os.environ["SAIG_VISION_MODEL"] = model
-    os.environ["SAIG_ENABLE_CLOUD"] = "1"
-    print("仅校验了授权格式，未联网。手动使用比赛服务可能计费。")
 
 
 def create(port, cloud, check, temp):
@@ -141,8 +132,17 @@ def serve(http, check, browser):
             try:
                 conn.request("GET", path)
                 res = conn.getresponse()
-                if res.status != 200 or not res.read():
+                payload = res.read()
+                if res.status != 200 or not payload:
                     raise SetupError("页面或数据未就绪，请检查文件与端口。")
+                if path == PROBE:
+                    try:
+                        samples = [row["id"] for row in json.loads(payload)["samples"]]
+                    except (ValueError, KeyError, TypeError):
+                        raise SetupError("样例接口响应异常。") from None
+                    if samples != expected_sample_ids():
+                        raise SetupError("样例接口与文件清单不一致，请核对本版服务端。")
+                    print("已核对样例", len(samples), "张。")
             finally:
                 conn.close()
         if hasattr(http, "preparation"):
@@ -172,7 +172,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="在临时端口检查页面和依赖，不调用付费接口")
     parser.add_argument("--no-browser", action="store_true", help="打印网址，不自动打开页面")
     parser.add_argument("--port", type=int, default=8725, help="本机端口，0 表示自动分配")
-    parser.add_argument("--cloud", action="store_true", help="手动启用比赛服务，可能计费")
+    parser.add_argument("--cloud", action="store_true", help="兼容原云端参数，授权由服务端运行环境提供")
     args = parser.parse_args()
     if sys.version_info < (3, 11):
         raise SetupError("请安装 Python 3.11 或更新版本。")

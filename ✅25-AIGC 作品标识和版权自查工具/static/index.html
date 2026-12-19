@@ -35,21 +35,21 @@
       <div class="hero">
         <div class="intro">
           <h1>作品标识自查</h1>
-          <p>核对画面中的 AI 标识和文件里的生成声明，登记每件作品的素材来源。</p>
+          <p>导入后由 Qwen 逐张检查画面标识，本机核对文件声明。每张调用一次比赛 API，可能计费。</p>
           <div id="drop-zone">
-            <button id="start-upload" class="primary" disabled aria-describedby="format-tip"><svg aria-hidden="true"><use href="#icon-up"/></svg>导入图片</button>
-            <span id="drop-tip">或将图片拖到这里</span>
+            <button id="start-upload" class="primary" disabled aria-describedby="format-tip"><svg aria-hidden="true"><use href="#icon-up"/></svg>导入并检查</button>
+            <span id="drop-tip">仅限有权发送且不含隐私或受限信息的图片</span>
             <p id="format-tip" class="help" role="status">正在准备识别引擎…</p>
-            <p id="hosted-tip" class="help" hidden>图片将上传至本商户的处理服务，不发送给外部模型。请仅选择有权上传且不含受限信息的图片。登记内容仅在本页暂存。</p>
+            <p id="hosted-tip" class="help" hidden>此托管环境禁止外发图片，无法进行比赛模型检查。</p>
           </div>
           <button id="retry-init" type="button" hidden>重新连接识别服务</button>
-          <div class="row sample-action" hidden><span class="help">没有现成图片？</span><button id="sample-load" class="plain" disabled>载入 3 张样例<svg aria-hidden="true"><use href="#icon-right"/></svg></button></div>
+          <div class="row sample-action" hidden><span class="help">使用虚构画面</span><button id="sample-load" class="plain" disabled>检查 3 张样例<svg aria-hidden="true"><use href="#icon-right"/></svg></button></div>
         </div>
         <figure class="example" hidden>
           <div class="row plate-heading"><span>小字标识示例</span><span class="help" id="example-source">自制样例</span></div>
           <div class="artwork"><img id="example-image" alt="沿海样例，右下角有 AI GENERATED"></div>
           <figcaption class="row"><span id="example-caption">右下角 · AI GENERATED</span>
-            <button id="trial-load" class="plain" hidden disabled>试用《江上轮渡》<svg aria-hidden="true"><use href="#icon-right"/></svg></button>
+            <button id="trial-load" class="plain" hidden disabled>检查《江上轮渡》<svg aria-hidden="true"><use href="#icon-right"/></svg></button>
           </figcaption>
         </figure>
       </div>
@@ -64,7 +64,7 @@
         <div><h1 tabindex="-1" id="work-title">作品检查</h1><div id="engine" class="help"></div></div>
         <div class="actions">
           <button id="reset" class="plain">重置</button>
-          <button id="upload-btn"><svg><use href="#icon-up"/></svg>导入图片</button>
+          <button id="upload-btn"><svg><use href="#icon-up"/></svg>导入并检查</button>
           <button id="print-batch" disabled>打印整批</button>
           <button id="csv" class="primary" disabled><svg><use href="#icon-down"/></svg>导出来源 CSV</button>
         </div>
@@ -105,16 +105,16 @@
             <div class="finding" role="status">
               <div><h3 id="finding-title">正在检查</h3><p class="help" id="finding-note"></p></div>
               <button id="finding-action" hidden></button>
+              <button id="remove-failed" class="plain" hidden>移除此失败项</button>
             </div>
             <div class="pair">
               <article><h3>显式标识</h3><p id="exp-basis"></p><div id="exp-result"></div></article>
               <article><h3>隐式标识</h3><p id="imp-basis"></p><div id="imp-result"></div></article>
               <article><h3>素材来源</h3><p id="source-basis"></p><div id="source-result"></div></article>
             </div>
-            <details id="optional">
-              <summary id="cloud-title">可选云端读标 · 需单独启用</summary>
+            <details id="vision-proof" open>
+              <summary id="cloud-title">视觉模型检查依据</summary>
               <p id="cloud-message" class="help"></p>
-              <div class="actions"><select id="cloud-mode" aria-label="读标模式"><option value="live" disabled>真实云端 · 消耗额度</option></select><button id="cloud" disabled>运行云端模拟</button></div>
               <p id="cloud-result" class="help" role="status"></p>
             </details>
             <div class="row review"><label for="review-status">人工复核显式标识</label><select id="review-status"><option value="">未复核</option><option value="yes">确认有标识</option><option value="no">确认未见标识</option><option value="review">仍不确定</option></select></div>

@@ -268,6 +268,21 @@ def model_view(raw):
 
 
 def main():
+    if len(sys.argv)>1 and sys.argv[1]=="vision-jpeg":
+        # Decode pixels only. Re-encoding omits EXIF, XMP, comments and file names.
+        raw=sys.stdin.buffer.read()
+        image=cv2.imdecode(np.frombuffer(raw,np.uint8),cv2.IMREAD_COLOR)
+        if image is None or image.shape[0]*image.shape[1]>16_000_000:
+            raise ValueError("无法解码 JPEG")
+        longest=max(image.shape[:2])
+        if longest>2560:
+            ratio=2560/longest
+            image=cv2.resize(image,None,fx=ratio,fy=ratio,interpolation=cv2.INTER_AREA)
+        ok,encoded=cv2.imencode(".png",image)
+        if not ok:
+            raise ValueError("无法创建视觉检查图")
+        sys.stdout.buffer.write(encoded.tobytes())
+        return
     if len(sys.argv)>1 and sys.argv[1]=="model-view":
         sys.stdout.buffer.write(model_view(sys.stdin.buffer.read()))
         return
