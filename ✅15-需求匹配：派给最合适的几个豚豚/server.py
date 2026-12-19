@@ -215,7 +215,7 @@ def main():
     parser.add_argument("--port", type=int, default=8715)
     args = parser.parse_args()
     with LocalServer(("127.0.0.1", args.port), Handler) as server:
-        print(f"SAIG #15 http://127.0.0.1:{args.port}/", flush=True)
+        print(f"SAIG #15 http://127.0.0.1:{server.server_port}/", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
