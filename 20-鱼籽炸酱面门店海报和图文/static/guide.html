@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>陶仙居鱼籽炸酱面 · 一页使用说明</title>
+<style>
+*{box-sizing:border-box}body{background:#eeeae3;margin:0;color:#244035;font:15px/1.65 "PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:210mm;margin:auto;background:#fffdf6;padding:14mm 15mm}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:15px}
+header{border-bottom:2px solid #234737;padding-bottom:8px;font-weight:600}
+h1,h2,p,figure{margin:0}h1,h2{font-family:"Songti SC",serif;font-weight:700}
+h1{font-size:36px;line-height:1.3;margin:20px 0 8px}h2{font-size:22px;line-height:1.25;margin-bottom:7px}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 0 24px}
+figure{width:32%;flex:none;text-align:center;color:#814130;font-size:11px}
+img{width:49%;height:auto;vertical-align:middle}figcaption{margin-top:4px}
+code{font:13px/1.6 Menlo,monospace}
+.intro{background:#183f32;color:#fff3d6;padding:15px 20px;border-radius:3px}
+.intro div+div{margin-top:4px}
+section{border-bottom:1px solid #ccc5ac;padding:18px 0 15px;display:grid;grid-template-columns:46px 1fr}
+b{font:700 24px Georgia;color:#ab381e}
+strong{font-weight:600;color:#9b341e}.fine{font-size:13px;line-height:1.75}
+footer{font-size:12px;color:#645c50;margin-top:18px}
+nav{max-width:210mm;margin:auto;padding:10px 15px}a{color:#8d3621}
+@media screen and (max-width:690px){main{padding:20px}h1{font-size:27px}.hero{display:block}figure{width:65%;margin:16px auto 0}section{grid-template-columns:36px 1fr}code{overflow-wrap:anywhere}}
+@media screen and (max-width:480px){
+  html[data-saig-tone] header{flex-direction:column;gap:3px;align-items:flex-start}
+  html[data-saig-tone] :is(header,footer) span:last-child{font-size:14px;color:var(--af-text-secondary);white-space:nowrap}
+  html[data-saig-tone] .intro code{display:block;overflow-wrap:anywhere}
+  html[data-saig-tone] .intro{padding:12px}
+}
+@page{size:210mm 297mm;margin:0}
+@media print{main{width:210mm;min-height:296mm;padding:11mm 15mm}section{padding:13px 0 11px}.hero{padding:12px 0}h1{margin-top:8px}nav{display:none}body{print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body>
+<nav><a href="/">返回门店设计室</a></nav>
+<main><div class="saig-guide-switch"><saig-appearance data-saig-switch></saig-appearance></div>
+<header><span>陶仙居鱼籽炸酱面</span><span>SAIG 20　/　使用说明</span></header>
+<div class="hero">
+  <div><h1>门店设计室</h1><p>把一碗面的两种画面，做成门店印刷品和手机图文。<br>先选物料，再改文字，核对后按用途导出。</p></div>
+  <figure><img src="/bowl.png" alt="整碗插画"> <img src="/lift.png" alt="挑面插画"><figcaption>AI 生成插画 · 非实拍</figcaption></figure>
+</div>
+<div class="intro"><div>在本题源码目录启动　<code>python3 -B server.py --port 8720</code></div>
+<div>浏览器访问　<code>http://127.0.0.1:8720/</code>　默认离线演示，无需密钥。</div></div>
+<section><b>01</b><div><h2>选一张物料</h2><p>电脑点左侧缩略图，手机横滑顶部列表。菜单可切换「完整菜单」与「标价三款」。点顶部「小红书」可看六幅独立插画、复制笔记和下载原图。</p></div></section>
+<section><b>02</b><div><h2>编辑与校对</h2><p>菜单分组内每行填写一道菜。可改店名、招牌菜、单位和挑面标题。选择图文后，可单独改配文。默认采用<strong>报道参考价</strong>，仅显示三项可核对的历史价格。演示价格只用于校样。修正格式或禁词错误后即可导出。</p></div></section>
+<section><b>03</b><div><h2>保存可编辑文件</h2><p>点「导出物料包」获取 9 个内嵌插画的 SVG、菜单 PNG、6 张 1080 × 1440 图文及逐张配文。展开「项目导入与云端预览」，选择包内的 <code>project.json</code> 即可接着编辑。重置样例前先保存自己的版本。</p></div></section>
+<section><b>04</b><div><h2>印前复核</h2><p>「打印 / PDF」按原尺寸输出，关闭页眉页脚和额外边距。海报为 A2（420 × 594 毫米），菜单为 A4（210 × 297 毫米）。图上右下角均有 AI 标识，店家需核对实际出品和配文。</p><p class="fine" style="margin-top:9px">彩绘原图各 1254 × 1254 像素，A2 两幅主图约 93 和 76 PPI，完整菜单约 362 PPI，三款版约 244 PPI。交付件为 RGB 成品尺寸，出血和色彩按印厂要求另行确认。近看细节可选全矢量版，再做实物打样。</p></div></section>
+<section><b>05</b><div><h2>查看可选的云端底图</h2><p>展开页面的云端预览，选择「云端底图」查看授权状态。只有主动点击生成按钮，服务端才会发送固定的虚构菜品描述。生成图带有 AI 标识，仅在页面预览，已编辑的素材仍用本地插画。</p></div></section>
+<footer><span>素材来自本项目的八张 AI 彩绘与原创矢量图。</span><span>1 / 1</span></footer>
+</main>
+</body>
+</html>

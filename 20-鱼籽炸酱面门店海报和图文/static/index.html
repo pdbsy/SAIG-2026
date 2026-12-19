@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>陶仙居鱼籽炸酱面 · 门店设计室</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/editor.js"></script>
+
+  <script src="/appearance.js"></script>
+  <link rel="stylesheet" href="/appearance.css">
+</head>
+<body class="studio">
+<header class="topbar">
+  <div class="brand">
+    <svg aria-hidden="true" viewBox="0 0 48 48" width="42" height="42" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+      <path d="M5 23h38c-3 10-10 15-19 15S8 33 5 23Z" fill="none"/>
+      <path d="M16 41h16M14 18c-4-5 5-6 1-11M22 18c-4-5 5-6 1-11M29 19 41 5M34 19l11-9"/>
+      <path d="M10 27h28" stroke="currentColor" stroke-width="1"/>
+    </svg>
+    <div class="brand-title"><strong>门店设计室</strong><small id="brand-shop">陶仙居鱼籽炸酱面</small></div>
+  </div>
+  <span class="mode-tag"><i></i>本地演示</span>
+  <div class="header-actions" inert><button id="reset" class="button ghost">重置<span>样例</span></button><button id="open-posts" class="button ghost">小红书<span>图文</span></button><button id="package" class="button primary"><svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 2v11m-5-5 5 5 5-5M3 13v4h14v-4"/></svg>导出物料包</button></div>
+  <saig-appearance data-saig-switch></saig-appearance>
+</header>
+<div id="startup" role="status"><span id="startup-text">正在准备设计室，若长时间未显示请重试。</span><a href="/">重新载入</a></div>
+<main class="workbench" inert hidden>
+  <nav class="library" aria-label="物料列表">
+    <div class="nav-section"><h2>门店印刷 <span>3</span></h2><div id="print-nav" class="nav-list"></div></div>
+    <div class="nav-section"><h2>小红书图文 <span>6</span></h2><div id="social-nav" class="nav-list"></div></div>
+  </nav>
+  <section class="workspace" id="canvas" aria-label="画布预览" tabindex="-1">
+    <div class="canvas-top"><div class="headline"><span id="breadcrumb"></span><h1 id="canvas-title" aria-live="polite">整碗海报</h1></div><span id="dimensions"></span></div>
+    <div class="stage" id="stage" aria-label="预览作品，可用左右方向键翻页">
+      <button id="prev" aria-label="上一张" class="arrow"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 4 7 12 15 20"/></svg></button>
+      <button id="preview" class="artboard" aria-label="放大当前作品" aria-haspopup="dialog"></button>
+      <button id="next" aria-label="下一张" class="arrow"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 4 17 12 9 20"/></svg></button>
+    </div>
+    <button id="preview-alert" class="error" type="button" hidden></button>
+    <div class="canvas-bottom">
+      <div class="page-tools"><span id="preview-note"></span><button id="zoom" class="link-button" aria-haspopup="dialog"><svg width="18" height="18" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 5.5 5.5 M6 10h8M10 6v8"/></svg>放大</button></div><div class="export-actions"><button id="export-svg" class="button ghost">SVG<span> 源文件</span></button><button id="export-png" class="button ghost">PNG<span> 图片</span></button><button id="print" class="button dark">打印 / PDF</button></div></div>
+    <a class="edit-link" href="#controls">编辑这张 ↓</a>
+  </section>
+  <aside id="controls" class="controls" tabindex="-1" aria-label="编辑与检查">
+    <a class="preview-link" href="#canvas">↑ 返回预览</a>
+    <section id="menu-panel" hidden>
+      <h2>武汉过早菜单</h2>
+      <div class="segmented" role="group" aria-label="菜单版式"><button id="all-menu" aria-pressed="true">完整菜单</button><button id="featured" aria-pressed="false">标价三款</button></div>
+      <p class="help" id="menu-help">鄱阳街店 12 道早点，3 项附公开参考价。其余只列菜名，现价和供应待核实。</p>
+      <dl class="price-list" id="price-list" aria-label="本页列出的价格"></dl>
+      <details id="edit-menu"><summary>编辑其他菜品</summary>
+        <p class="help">每行一道，每道最多十字。清空一组可隐藏该栏。</p>
+        <label for="menu0">炸酱面（最多 5 道）</label><textarea id="menu0" rows="5"></textarea>
+        <label for="menu1">烧梅（最多 3 道）</label><textarea id="menu1" rows="3"></textarea>
+        <label for="menu2">其他早点（最多 3 道）</label><textarea id="menu2" rows="3"></textarea>
+      </details>
+      <details><summary>菜名和价格来源</summary><div class="help" id="menu-info"></div></details>
+      <div class="rule"></div>
+    </section>
+    <section id="caption-panel" hidden>
+      <div class="section-heading"><label for="caption">本张配文</label><button id="copy-caption" class="link-button">复制配文</button></div>
+      <textarea id="caption" maxlength="100" rows="4" aria-describedby="caption-note"></textarea>
+      <div class="help" id="caption-note">复制和导出时自动附上店名与 AI 标识。</div>
+      <div class="rule"></div>
+    </section>
+    <form id="edit-form" novalidate>
+      <div class="section-heading"><h2>门店信息</h2><span id="save-state" aria-live="polite"></span></div>
+      <label for="shop">店铺名称</label><input id="shop" name="shop" maxlength="12" required>
+      <div class="field-row"><div><label for="dish">菜品名称</label><input id="dish" name="dish" maxlength="10" required></div>
+        <div><label for="spec">菜单单位</label><input id="spec" name="spec" maxlength="12" required></div></div>
+      <label for="tagline">挑面海报标题</label><input id="tagline" name="tagline" maxlength="16" required>
+      <h3>价格显示</h3>
+      <div class="segmented" role="group" aria-label="价格显示"><button type="button" id="reference" aria-pressed="true">报道参考价</button><button type="button" id="priced" aria-pressed="false">演示价格</button></div>
+      <div id="price-row" hidden><label for="price">演示价（元）</label><input aria-describedby="price-help form-error" id="price" name="price" type="number" inputmode="decimal" min="0.01" max="999.99" step="0.01" required></div>
+      <p class="help" id="price-help"></p>
+      <div id="form-error" class="error" role="alert" hidden></div>
+    </form>
+    <div class="rule"></div>
+    <h2>印刷插画</h2>
+    <div class="segmented" role="group" aria-label="印刷主视觉"><button id="illustrated" aria-pressed="true">彩绘插画</button><button id="vector" aria-pressed="false">全矢量插画</button></div>
+    <div class="help" id="source-info" aria-live="polite">正在载入八张本地插画…</div>
+    <div class="rule"></div>
+    <h2>导出检查</h2><div id="checklist" class="checklist"></div>
+    <p class="help">规则检查常见禁词。发布前请复核菜品、文案及印厂规格。</p>
+    <div class="rule"></div>
+    <details id="more"><summary>项目导入与云端预览</summary>
+      <label for="import-file">恢复物料包里的项目 JSON</label>
+      <input type="file" id="import-file" accept=".json,application/json">
+      <div class="segmented" role="group" aria-label="图片模式"><button id="local-mode" aria-pressed="true">本地素材</button><button id="cloud-mode" aria-pressed="false">云端底图</button></div>
+      <div id="mode-info" class="help" aria-live="polite">当前版面使用本地素材。</div>
+      <div id="cloud-controls" hidden>
+        <button id="cloud-generate" class="button ghost cloud-button" disabled>生成 1 张虚构菜品底图</button>
+        <p class="help">只发送固定的虚构菜品提示词。生成可能消耗额度，结果仅供预览。</p>
+        <p id="cloud-status" class="help" role="status"></p>
+        <figure id="cloud-preview" hidden>
+          <canvas id="cloud-canvas" role="img" aria-label="AI 生成的虚构菜品示意图"></canvas>
+          <figcaption>AI 生成 · 虚构菜品示意 · 非实拍</figcaption>
+        </figure>
+      </div>
+    </details>
+    <div class="control-links"><a class="guide-link" href="/guide" target="_blank" rel="noopener">一页使用说明 ↗</a><a class="preview-link" href="#canvas">↑ 返回预览</a></div>
+  </aside>
+</main>
+<dialog id="zoom-dialog" aria-labelledby="zoom-title">
+  <div class="section-heading"><h2 id="zoom-title">预览</h2>
+    <div class="zoom-tools"><button id="zoom-size" class="button ghost" aria-pressed="false">看细节</button><button id="zoom-close" class="button dark" autofocus>返回</button></div>
+  </div>
+  <div id="zoom-scroll" tabindex="0" aria-label="放大预览"><div id="zoom-art"></div></div>
+</dialog>
+<dialog id="posts-dialog" aria-labelledby="posts-title">
+  <div class="section-heading"><h2 id="posts-title">小红书图文</h2><button id="close-posts" class="button ghost">返回编辑</button></div>
+  <p class="help">6 幅独立插画，点击任一张可编辑配文。</p>
+  <div class="post-layout">
+    <div id="post-grid"></div>
+    <section class="note-column">
+      <h3>整篇笔记</h3>
+      <p id="full-note"></p>
+      <div class="export-actions"><button id="copy-note" class="button ghost">复制笔记</button><button id="download-posts" class="button primary">下载六图和文案</button></div>
+      <p role="status" class="help" id="note-status"></p>
+    </section>
+  </div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="print-area" aria-hidden="true"></div>
+<style id="print-page-style" media="print"></style>
+</body></html>
